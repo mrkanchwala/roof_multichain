@@ -22,6 +22,8 @@ export type CoveredWalletResponse = {
   send_to?: string | null;
   expires_at?: number | null;
   proof_tx?: string | null;
+  /** B52: the pending check's link code (the proof page). */
+  code?: string | null;
   onchain?: string | null;
 };
 
@@ -49,8 +51,10 @@ export async function addCoveredWallet(
   return postJson(`${POOL.apiBase}/covered-wallets`, { staker, chain, wallet, timestamp, signature });
 }
 
-export function confirmCoveredWallet(staker: string, chain: CoverChain, wallet: string): Promise<CoveredWalletResponse> {
-  return postJson(`${POOL.apiBase}/covered-wallets/confirm`, { staker, chain, wallet }, SCAN_MS);
+export function confirmCoveredWallet(
+  staker: string, chain: CoverChain, wallet: string, proofTx?: string | null,
+): Promise<CoveredWalletResponse> {
+  return postJson(`${POOL.apiBase}/covered-wallets/confirm`, { staker, chain, wallet, proof_tx: proofTx ?? null }, SCAN_MS);
 }
 
 export async function fileClaim(client: AppClient, staker: string, txHashes: string[]): Promise<FileClaimResult> {

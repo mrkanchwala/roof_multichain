@@ -31,6 +31,7 @@ const SITE_KEYS = {
   pages: ['faq', 'whitepaper', 'protocols', 'integrate', 'liquidity'],
   integrate: ['max_multiple', 'cover_after', 'claim_within', 'time_gate', 'cooldown', 'vesting', 'max_covered', 'max_claim_txs', 'proof_window'],
   chains: ['enabled', 'default'],
+  proof: ['poll_secs', 'poll_secs_manual', 'path', 'phone_wallets'],
   scan: ['label', 'placeholder', 'button', 'button_running', 'protocol_open', 'protocol_close', 'protocol_placeholder',
     'small_print', 'yes', 'no', 'unsure', 'cover_line', 'protocol_note', 'protocol_link', 'errors'],
 } as const

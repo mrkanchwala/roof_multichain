@@ -63,6 +63,54 @@ max_covered = "3"
 max_claim_txs = "20"
 proof_window = "30 minutes"
 
+[proof]
+# B52 (14 Dec): the covered wallet's send-to-yourself. The page asks "proven yet?" every `poll_secs`
+# after a send it made itself (it holds the transaction id, so the check is one read), and every
+# `poll_secs_manual` after a copy-and-send (no id, the backend scans the wallet). Stops at expiry.
+poll_secs = 10
+poll_secs_manual = 15
+# The proof page a phone wallet opens inside its own browser: <path>/<code>.
+path = "/prove"
+
+# Phone wallets with their own "open this page inside the app" link. {url} = the proof page, URL-encoded;
+# {bare} = the same without https://; {ref} = this site, URL-encoded. Phantom, Solflare and Backpack links
+# are from their docs; MetaMask, Trust and Coinbase are checked in the founder's phone test.
+[[proof.phone_wallets]]
+id = "phantom"
+name = "Phantom"
+chains = ["solana", "eth", "sepolia"]
+link = "https://phantom.com/ul/browse/{url}?ref={ref}"
+
+[[proof.phone_wallets]]
+id = "solflare"
+name = "Solflare"
+chains = ["solana"]
+link = "https://solflare.com/ul/v1/browse/{url}?ref={ref}"
+
+[[proof.phone_wallets]]
+id = "backpack"
+name = "Backpack"
+chains = ["solana"]
+link = "https://backpack.app/ul/v1/browse/{url}?ref={ref}"
+
+[[proof.phone_wallets]]
+id = "metamask"
+name = "MetaMask"
+chains = ["eth", "sepolia"]
+link = "https://metamask.app.link/dapp/{bare}"
+
+[[proof.phone_wallets]]
+id = "trust"
+name = "Trust"
+chains = ["eth", "solana"]
+link = "https://link.trustwallet.com/open_url?url={url}"
+
+[[proof.phone_wallets]]
+id = "coinbase"
+name = "Coinbase Wallet"
+chains = ["eth", "sepolia", "solana"]
+link = "https://go.cb-w.com/dapp?cb_url={url}"
+
 [links]
 feedback = "https://docs.google.com/forms/d/1qD9IrIkfs39Wupaw5y-zvCS46Ppq4JQiIsRgV9D3s80/viewform"
 x = "https://x.com/safu_staking"

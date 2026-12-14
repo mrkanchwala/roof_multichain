@@ -138,26 +138,6 @@ export function CoverOpenStep({ done, status, count, rows, children }: {
   );
 }
 
-/** The self-send that proves a covered wallet is yours. */
-export function ProofBox({ chain, wallet, amount, asset, expiresAt, busy, onSent, onCancel }: {
-  chain: string; wallet: string; amount?: string | null; asset?: string | null; expiresAt?: number | null; busy: boolean;
-  onSent: () => void; onCancel: () => void;
-}) {
-  return (
-    <div className="step-pending">
-      <div className="k">Confirm this {chain} wallet is yours</div>
-      Open <b>{shortAddr(wallet)}</b> in your wallet app and send exactly <b>{amount} {asset}</b> to that same address, then press Sent. A send from any other wallet won't count.
-      {expiresAt ? ` Expires ${new Date(expiresAt * 1000).toLocaleTimeString()}.` : ""}
-      <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={onSent}>
-        {busy ? "Checking..." : "Sent"}
-      </button>
-      <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={onCancel}>
-        Cancel
-      </button>
-    </div>
-  );
-}
-
 export function AddWalletForm<C extends string>({ chains, chain, setChain, value, setValue, placeholder, busy, onAdd, max, where }: {
   chains: readonly { id: C; label: string }[]; chain: C; setChain: (c: C) => void; value: string; setValue: (v: string) => void;
   placeholder: string; busy: boolean; onAdd: () => void; max: number; where: string;
@@ -178,7 +158,7 @@ export function AddWalletForm<C extends string>({ chains, chain, setChain, value
         {busy ? "Checking..." : "Add covered wallet"}
       </button>
       <div className="step-hint">
-        Up to {max} wallets {where}. Each one sends a tiny amount to itself to prove it's yours.
+        Up to {max} wallets {where}. Each one sends a tiny amount to itself to prove it's yours, in one confirm.
         Add them before anything happens.{" "}
         <a href={faqAnswerHref(FAQ_ANSWER.addCovered)}>What's a covered wallet?</a>
       </div>

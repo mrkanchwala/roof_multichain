@@ -174,6 +174,8 @@ export type CoveredWalletResponse = {
   send_to?: string | null;
   expires_at?: number | null;
   proof_tx?: string | null;
+  /** B52: the pending check's link code (the proof page). */
+  code?: string | null;
   onchain?: string | null;
 };
 
@@ -185,8 +187,10 @@ export async function addCoveredWallet(
   return postJson("/covered-wallets", { staker, chain, wallet, timestamp, ...(await signFor(client, staker, message)) });
 }
 
-export async function confirmCoveredWallet(staker: string, chain: string, wallet: string): Promise<CoveredWalletResponse> {
-  return postJson("/covered-wallets/confirm", { staker, chain, wallet }, SCAN_MS);
+export async function confirmCoveredWallet(
+  staker: string, chain: string, wallet: string, proofTx?: string | null,
+): Promise<CoveredWalletResponse> {
+  return postJson("/covered-wallets/confirm", { staker, chain, wallet, proof_tx: proofTx ?? null }, SCAN_MS);
 }
 
 // B19 (2026-10-28): the count is public (one registry hash per wallet), so no signature. The wallets

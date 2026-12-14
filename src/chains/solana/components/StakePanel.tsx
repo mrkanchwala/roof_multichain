@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useAction, useClient } from "../lib/client";
 import { claimYield, stake, withdraw } from "../lib/actions";
+import { ProofBox } from "../../../shell/proof/ProofBox";
+import { poolParam, proofTarget } from "../../../shell/proof/target";
+import { PROOF_NET } from "../lib/proofNet";
 import { addCoveredWallet, confirmCoveredWallet } from "../lib/claimApi";
 import type { CoverChain, CoveredWalletResponse } from "../lib/claimApi";
 import { num, setting } from "../lib/pool";
@@ -11,7 +14,7 @@ import { usePool } from "../lib/usePool";
 import { toFriendlyError } from "../lib/friendly-error";
 import { TxStatus } from "./TxStatus";
 import {
-  AddAnotherLink, AddWalletForm, CoverFoldedStep, CoverLockedStep, CoverOpenStep, ProofBox, StakeDoneStep, StakeManageStep,
+  AddAnotherLink, AddWalletForm, CoverFoldedStep, CoverLockedStep, CoverOpenStep,  StakeDoneStep, StakeManageStep,
   StakeOpenStep, StepStats, WalletMsg, coverRows, coverStatus, shortAddr,
 } from "../../../shell/components/StakeSteps";
 
@@ -142,18 +145,17 @@ export function StakePanel() {
     }
   }
 
-  async function confirmSent() {
-    if (!pending || !staker) return;
-    setWalletBusy(true);
-    setWalletMsg(null);
+  // B52: the proof box asks this after its own send (with the tx id) and every few seconds after.
+  async function confirmProof(proofTx?: string | null): Promise<boolean> {
+    if (!pending || !staker) return false;
     try {
-      const r = await confirmCoveredWallet(staker, pending.chain, pending.wallet);
-      if (r.status === "registered") registered(r);
-      else setWalletMsg("Not on-chain yet. Give it a few seconds after sending, then press Sent again.");
+      const r = await confirmCoveredWallet(staker, pending.chain, pending.wallet, proofTx);
+      if (r.status !== "registered") return false;
+      registered(r);
+      return true;
     } catch (e) {
       setWalletMsg(toFriendlyError(e).message);
-    } finally {
-      setWalletBusy(false);
+      return false;
     }
   }
 
@@ -233,8 +235,8 @@ export function StakePanel() {
         ) : (
           <CoverOpenStep done={protectedNow} status={status} count={n} rows={rows}>
             {pending ? (
-              <ProofBox chain={chainLabel(pending.chain)} wallet={pending.wallet} amount={pending.amount} asset={pending.asset}
-                expiresAt={pending.expires_at} busy={walletBusy} onSent={confirmSent} onCancel={() => setPending(null)} />
+              <ProofBox target={proofTarget(pending)} net={PROOF_NET} pool={poolParam()}
+                confirm={confirmProof} onCancel={() => setPending(null)} />
             ) : full || n === null ? null : n === 0 || addOpen ? (
               <AddWalletForm chains={CHAINS} chain={newChain} setChain={(c) => (setNewChain(c), setWalletMsg(null))}
                 value={newWallet} setValue={setNewWallet} placeholder={CHAINS.find((c) => c.id === newChain)!.placeholder}

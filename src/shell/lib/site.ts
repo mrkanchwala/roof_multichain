@@ -22,6 +22,8 @@ export interface SiteConfig {
     max_claim_txs: string;
     proof_window: string;
   };
+  /** The covered wallet's send-to-yourself (hq/site.toml [proof], B52). */
+  proof: { poll_secs: number; poll_secs_manual: number; path: string; phone_wallets: PhoneWallet[] };
   /** Shown partners only (vite.config.ts drops `show = false`), in hq/site.toml order. */
   partners: Partner[];
 }
@@ -43,6 +45,14 @@ export interface ScanCopy {
   protocol_note: string;
   protocol_link: string;
   errors: Record<string, string>;
+}
+
+/** A phone wallet that opens a page inside its own browser (hq/site.toml [[proof.phone_wallets]]). */
+export interface PhoneWallet {
+  id: string;
+  name: string;
+  chains: string[];
+  link: string;
 }
 
 export interface Partner {

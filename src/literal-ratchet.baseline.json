@@ -1,7 +1,8 @@
 {
-  "chains/solana/lib/program.ts": 3,
+  "chains/shared/solana-ids.ts": 1,
+  "chains/solana/lib/program.ts": 2,
   "chains/stellar/components/ClaimsPanel.tsx": 4,
-  "chains/stellar/lib/crosschain.ts": 3,
+  "chains/stellar/lib/crosschain.ts": 2,
   "chains/stellar/lib/friendly-error.ts": 1,
   "chains/stellar/lib/network.ts": 1,
   "chains/stellar/lib/soroban.ts": 1,

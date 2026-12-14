@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ChainAdapter } from "../types";
+import { PROOF_API_BASE, PROOF_NET } from "./lib/proofNet";
 import { BackPanel } from "./components/BackPanel";
 import { ClaimFilePanel } from "./components/ClaimFilePanel";
 import { ClaimsPanel } from "./components/ClaimsPanel";
@@ -93,4 +94,5 @@ export const stellar: ChainAdapter = {
   Hero,
   panels: { stake: StakePanel, back: BackPanel, file: FilePanel, collect: ClaimsPanel },
   Numbers,
+  proof: { apiBase: PROOF_API_BASE, net: PROOF_NET },
 };
