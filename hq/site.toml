@@ -42,8 +42,17 @@ PUBLIC_SCAN_BUSY_TODAY = "Today's free scans are used up. Come back tomorrow."
 BUSY = "The scanner is busy. Try again in a minute."
 SCAN_UNAVAILABLE = "The scanner is unavailable right now. Try again later."
 
+[pages]
+# Browser-tab and search-result title of each page with its own address (B53). The home page keeps
+# the <title> in index.html.
+faq = "FAQ | SAFU Staking"
+whitepaper = "Whitepaper | SAFU Staking"
+protocols = "For protocols | SAFU Staking"
+integrate = "Integrate SAFU | SAFU Staking"
+liquidity = "Liquidity | SAFU Staking"
+
 [integrate]
-# "Integrate SAFU" page (#integrate). Rule values shown to partners (new pool rules).
+# "Integrate SAFU" page (/integrate). Rule values shown to partners (new pool rules).
 max_multiple = "15x"
 cover_after = "7 days"
 claim_within = "30 days"

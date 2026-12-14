@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { LinkedInIcon, TelegramIcon, XIcon } from "./Icons";
-import { LINKS, LIQUIDITY_HASH } from "../lib/links";
+import { HOME_PATH, LINKS, LIQUIDITY_HREF, PAGE_PATH, homeSectionHref } from "../lib/links";
 import type { View } from "../lib/links";
 
 const NAV: { label: string; href: string; view?: View; external?: boolean }[] = [
-  { label: "FAQ", href: "#faq", view: "faq" },
-  { label: "Whitepaper", href: "#whitepaper", view: "whitepaper" },
-  { label: "Liquidity", href: LIQUIDITY_HASH, view: "liquidity" },
-  { label: "About", href: "#about" },
-  { label: "For protocols", href: "#protocols", view: "protocols" },
-  { label: "Partners", href: "#partners" },
+  { label: "FAQ", href: PAGE_PATH.faq, view: "faq" },
+  { label: "Whitepaper", href: PAGE_PATH.whitepaper, view: "whitepaper" },
+  { label: "Liquidity", href: LIQUIDITY_HREF, view: "liquidity" },
+  { label: "About", href: homeSectionHref("about") },
+  { label: "For protocols", href: PAGE_PATH.protocols, view: "protocols" },
+  { label: "Partners", href: homeSectionHref("partners") },
   { label: "Feedback", href: LINKS.feedback, external: true },
 ];
 
@@ -46,7 +46,7 @@ export function SiteHeader({ wallet, view }: { wallet: ReactNode; view: View }) 
   return (
     <header>
       <div className="wrap">
-        <a className="logo" href="#" aria-label="SAFU Staking home">
+        <a className="logo" href={HOME_PATH} aria-label="SAFU Staking home">
           <img src="/logo.png" alt="SAFU" />
           <span className="name">SAFU Staking</span>
           <span className="fam">Multichain</span>

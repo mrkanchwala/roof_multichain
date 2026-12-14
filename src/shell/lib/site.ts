@@ -8,6 +8,8 @@ export interface SiteConfig {
   links: { feedback: string; x: string; telegram: string; linkedin: string; github: string; bd_intake: string; calendly: string; telegram_bd: string; sandbox_web: string; api_docs: string; sdk_kit: string; sdk_widget: string };
   chains: { enabled: string[]; default: string; labels: Record<string, string> };
   scan: ScanCopy;
+  /** Title of each page with its own address (hq/site.toml [pages]). */
+  pages: { faq: string; whitepaper: string; protocols: string; integrate: string; liquidity: string };
   /** "Integrate SAFU" page rule values (hq/site.toml [integrate]). */
   integrate: {
     max_multiple: string;

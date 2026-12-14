@@ -8,13 +8,13 @@ import { Protocols } from "./shell/components/Protocols";
 import { Faq } from "./shell/components/Faq";
 import { ScanBar } from "./shell/components/ScanBar";
 import { SITE } from "./shell/lib/site";
-import { SCAN_ID, scrollToFaqAnswer, viewFromHash } from "./shell/lib/links";
+import { HOME_PATH, PAGE_PATH, SCAN_ID, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
 import type { View } from "./shell/lib/links";
 import type { ChainAdapter, PoolTab } from "./chains/types";
 
 // The Liquidity tab runs the pool model in web workers: its own chunk, loaded only when opened.
 const Liquidity = lazy(() => import("./shell/liquidity/Liquidity"));
-// The partner page (#integrate): its own chunk, loaded only when opened.
+// The partner page (/integrate): its own chunk, loaded only when opened.
 const Integrate = lazy(() => import("./shell/integrate/Integrate"));
 
 // The four dapp tabs every pool has (2026-09-24); each adapter supplies the panel behind a tab.
@@ -25,35 +25,85 @@ const TABS: { id: PoolTab; label: string }[] = [
   { id: "collect", label: "Collect payout" },
 ];
 
+// The home page title, as index.html sets it (read once, before any page changes it).
+const HOME_TITLE = document.title;
+
 // Sections of the main page that have their own nav link (the hash stays on the main view).
 const MAIN_SECTIONS = ["about", "partners", SCAN_ID];
 
-/** URL hash → page (#faq, #whitepaper, #protocols), so explainer pages can be linked and back works. */
-function useHashView(): [View, (v: View) => void] {
-  const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
+/** An old "#faq"-style address on the home page → its own page (B53), without adding a history entry. */
+function redirectOldHash() {
+  const { pathname, search, hash } = window.location;
+  const moved = isHomePath(pathname) ? movedFromHash(hash) : null;
+  if (moved) history.replaceState(null, "", moved.path + search + moved.hash);
+}
+
+function currentView(): View {
+  return viewFromLocation(window.location.pathname);
+}
+
+/** A click on a link to this app's own page or section: no page load, the pool's ?chain= stays. */
+function appLinkTarget(e: MouseEvent): URL | null {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
+  const a = (e.target as Element | null)?.closest?.("a");
+  if (!a || a.target || a.hasAttribute("download")) return null;
+  const url = new URL(a.href, window.location.href);
+  // A link that sets ?chain= (the pool switcher) must load that pool's code: leave it to the browser.
+  if (url.origin !== window.location.origin || url.search || !isAppPath(url.pathname)) return null;
+  return url;
+}
+
+/** Address → page (/faq, /whitepaper, /protocols, /integrate, /liquidity; old # links redirect), so each page can be
+ *  linked and indexed and back works. `go` moves to another address inside the app. */
+function useView(): [View, (href: string) => void] {
+  const [nav, setNav] = useState(() => {
+    redirectOldHash();
+    return { view: currentView(), n: 0 };
+  });
 
   useEffect(() => {
-    const onHash = () => {
-      setView(viewFromHash(window.location.hash));
-      scrollToFaqAnswer(window.location.hash); // already on the FAQ: the view doesn't change
+    const sync = () => {
+      redirectOldHash();
+      setNav((p) => ({ view: currentView(), n: p.n + 1 }));
     };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    const onClick = (e: MouseEvent) => {
+      const url = appLinkTarget(e);
+      if (!url) return;
+      e.preventDefault();
+      history.pushState(null, "", url.pathname + window.location.search + url.hash);
+      sync();
+    };
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+      document.removeEventListener("click", onClick);
+    };
   }, []);
 
-  // New page: start at the top, except a main-page section link ("#about", "#partners"), which lands on it.
+  // After each move: a home-page section link ("/#about") lands on it, "/faq#<id>" on that answer,
+  // anything else starts at the top.
   useEffect(() => {
-    const section = MAIN_SECTIONS.find((id) => window.location.hash === `#${id}`);
-    if (view === "main" && section) {
+    setPageMeta(nav.view, SITE.pages, SITE.site.url, HOME_TITLE);
+    const { hash } = window.location;
+    const section = MAIN_SECTIONS.find((id) => hash === `#${id}`);
+    if (nav.view === "main" && section) {
       document.getElementById(section)?.scrollIntoView();
-    } else if (view === "faq" && scrollToFaqAnswer(window.location.hash)) {
-      // "#faq/<id>": landed on that answer
+    } else if (nav.view === "faq" && scrollToFaqAnswer(hash)) {
+      // landed on that answer
     } else {
       window.scrollTo(0, 0);
     }
-  }, [view]);
+  }, [nav]);
 
-  return [view, setView];
+  const go = (href: string) => {
+    history.pushState(null, "", href + window.location.search);
+    setNav((p) => ({ view: currentView(), n: p.n + 1 }));
+  };
+
+  return [nav.view, go];
 }
 
 /** Whitepaper, FAQ and For protocols are the same for every pool: no switcher, no pool-specific copy (founder 16 Nov). */
@@ -70,10 +120,10 @@ function ExplainerPage({ view, onBack }: { view: View; onBack: () => void }) {
 }
 
 /** The pool switcher (B42): one button per enabled chain, hidden when only one is enabled. Switching loads
- *  the other pool's page (`?chain=`), so its own wallet code loads; the hash (#faq …) is kept. */
+ *  the other pool's page (`?chain=`), so its own wallet code loads. Shown on the home page only. */
 function ChainSwitcher({ current }: { current: string }) {
   if (SITE.chains.enabled.length < 2) return null;
-  const href = (id: string) => `?chain=${id}${window.location.hash}`;
+  const href = (id: string) => `${HOME_PATH}?chain=${id}`;
   return (
     <div className="chain-switch" role="group" aria-label="Pool">
       {SITE.chains.enabled.map((id) => (
@@ -106,15 +156,12 @@ function Dapp({ adapter, tab, setTab }: { adapter: ChainAdapter; tab: PoolTab; s
 }
 
 export default function App({ adapter }: { adapter: ChainAdapter }) {
-  const [view, setView] = useHashView();
+  const [view, go] = useView();
   // Held here, not in Dapp, so the chosen tab survives a visit to the FAQ or whitepaper.
   const [tab, setTab] = useState<PoolTab>("stake");
   const { Badge, Wallet, Hero, Numbers } = adapter;
 
-  const backToApp = () => {
-    history.pushState(null, "", window.location.pathname + window.location.search);
-    setView("main");
-  };
+  const backToApp = () => go(HOME_PATH);
 
   const header = <SiteHeader wallet={<Wallet />} view={view} />;
 
@@ -159,10 +206,10 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
           <ChainSwitcher current={adapter.id} />
           <Hero />
           <div className="hero-links">
-            <a href="#faq">
+            <a href={PAGE_PATH.faq}>
               Read the FAQ <span>→</span>
             </a>
-            <a href="#whitepaper">
+            <a href={PAGE_PATH.whitepaper}>
               Read the whitepaper <span>→</span>
             </a>
           </div>

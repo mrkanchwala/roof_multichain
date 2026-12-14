@@ -1,4 +1,5 @@
 import { SITE } from "../lib/site";
+import { PAGE_PATH } from "../lib/links";
 import { groupPartners } from "../lib/partners";
 
 // nofollow: partner links never pass our search ranking on (founder, 16 Nov).
@@ -27,7 +28,7 @@ export function PartnersSection() {
             </div>
           ))}
         </div>
-        <a className="partners-integrate" href="#integrate">
+        <a className="partners-integrate" href={PAGE_PATH.integrate}>
           Integrate SAFU in your app →
         </a>
       </div>

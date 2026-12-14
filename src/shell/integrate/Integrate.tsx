@@ -1,9 +1,9 @@
-// "Integrate SAFU" (#integrate), founder 2026-12-05: how a partner app puts SAFU inside its product.
+// "Integrate SAFU" (/integrate), founder 2026-12-05: how a partner app puts SAFU inside its product.
 // Order: what you add → app type → technical details (incl. the two wallets) → mockups → call.
 // Copy and statuses live in ./content.ts; the mockups in ./Mockups.tsx.
 import { useState } from "react";
 import { DetailsLayout } from "../components/DetailsLayout";
-import { LINKS } from "../lib/links";
+import { LINKS, PAGE_PATH } from "../lib/links";
 import { APP_TYPES, COVERED_CHAINS, RULES, SECTIONS, STATUS, type Status } from "./content";
 import { Mockups } from "./Mockups";
 import { Chip, Flow, Options, Specs, Trust } from "./Tech";
@@ -184,7 +184,7 @@ function Contact() {
 
 export default function Integrate({ onBack }: { onBack: () => void }) {
   return (
-    <DetailsLayout sections={SECTIONS} cross={{ label: "For protocols →", href: "#protocols" }} onBack={onBack}>
+    <DetailsLayout sections={SECTIONS} cross={{ label: "For protocols →", href: PAGE_PATH.protocols }} onBack={onBack}>
       <Hero />
       <WhatYouAdd />
       <div className="slide" id="in-types">
