@@ -6,6 +6,8 @@
 import { SCAN_MS, postJson } from "../../../shell/lib/http";
 import type { AppClient } from "./client";
 import { POOL } from "./pool";
+import { SESSION_PATH, withStakerPass } from "../../../shell/lib/stakerSession";
+import type { StakerPass } from "../../../shell/lib/stakerSession";
 
 /** Chains a covered wallet can be on. Ethereum is Sepolia while the pool is on devnet. */
 export type CoverChain = "solana" | "sepolia";
@@ -40,15 +42,23 @@ export type FileClaimResult = {
 
 const now = () => Math.floor(Date.now() / 1000);
 
+/** One signature for a pass. Byte-identical with backend/colosseum_app.py's covered_wallets_session. */
+async function stakerPass(client: AppClient, staker: string): Promise<StakerPass> {
+  const timestamp = now();
+  const signature = await client.signMessage(`SAFU_SOLANA_SESSION:v1:${staker}:${timestamp}`);
+  const r = await postJson<{ session: string; expires_at: number }>(`${POOL.apiBase}${SESSION_PATH}`, { staker, timestamp, signature });
+  return { session: r.session, expiresAt: r.expires_at };
+}
+
 export async function addCoveredWallet(
   client: AppClient,
   staker: string,
   chain: CoverChain,
   wallet: string,
 ): Promise<CoveredWalletResponse> {
-  const timestamp = now();
-  const signature = await client.signMessage(`SAFU_SOLANA_COVERED_WALLET:v2:${staker}:${chain}:${wallet}:${timestamp}`);
-  return postJson(`${POOL.apiBase}/covered-wallets`, { staker, chain, wallet, timestamp, signature });
+  // B52: one signature per visit (backend staker_session.py); the pass then adds every wallet.
+  return withStakerPass(`solana-pool:${staker}`, () => stakerPass(client, staker),
+    (session) => postJson<CoveredWalletResponse>(`${POOL.apiBase}/covered-wallets`, { staker, chain, wallet, session }));
 }
 
 export function confirmCoveredWallet(

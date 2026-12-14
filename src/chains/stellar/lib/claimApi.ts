@@ -67,6 +67,8 @@ async function signAuthProof(staker: string, message: string): Promise<string> {
 // their safu-account (a contract, which can't sign messages), so their own wallet signs the plain
 // message and the backend checks it against the account's owner (backend/owner_auth.py).
 import type { AppClient } from "./client";
+import { SESSION_PATH, withStakerPass } from "../../../shell/lib/stakerSession";
+import type { StakerPass } from "../../../shell/lib/stakerSession";
 
 async function signFor(client: AppClient, staker: string, message: string): Promise<Record<string, string>> {
   if (client.kind === "stellar") return { signature: await signAuthProof(staker, message) };
@@ -179,12 +181,22 @@ export type CoveredWalletResponse = {
   onchain?: string | null;
 };
 
+// B52: one signature per visit. Byte-identical with backend/app.py's covered_wallets_session.
+async function stakerPass(client: AppClient, staker: string): Promise<StakerPass> {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const message = `SAFU_SESSION:v1:${staker}:${timestamp}`;
+  const r = await postJson<{ session: string; expires_at: number }>(
+    SESSION_PATH, { staker, timestamp, ...(await signFor(client, staker, message)) });
+  return { session: r.session, expiresAt: r.expires_at };
+}
+
+const passKey = (staker: string) => `stellar-pool:${staker}`;
+
 export async function addCoveredWallet(
   client: AppClient, staker: string, chain: string, wallet: string,
 ): Promise<CoveredWalletResponse> {
-  const timestamp = Math.floor(Date.now() / 1000);
-  const message = `SAFU_COVERED_WALLET:v1:${staker}:${chain}:${wallet}:${timestamp}`;
-  return postJson("/covered-wallets", { staker, chain, wallet, timestamp, ...(await signFor(client, staker, message)) });
+  return withStakerPass(passKey(staker), () => stakerPass(client, staker),
+    (session) => postJson<CoveredWalletResponse>("/covered-wallets", { staker, chain, wallet, session }));
 }
 
 export async function confirmCoveredWallet(
@@ -204,9 +216,7 @@ export async function countCoveredWallets(staker: string): Promise<number> {
 }
 
 export async function listMyCoveredWallets(client: AppClient, staker: string): Promise<CoveredWalletTail[]> {
-  const timestamp = Math.floor(Date.now() / 1000);
-  // Byte-identical with backend/app.py's list_my_covered_wallets.
-  const message = `SAFU_COVERED_LIST:v1:${staker}:${timestamp}`;
-  const body = await postJson<{ wallets: CoveredWalletTail[] }>("/covered-wallets/mine", { staker, timestamp, ...(await signFor(client, staker, message)) });
+  const body = await withStakerPass(passKey(staker), () => stakerPass(client, staker),
+    (session) => postJson<{ wallets: CoveredWalletTail[] }>("/covered-wallets/mine", { staker, session }));
   return body.wallets;
 }
