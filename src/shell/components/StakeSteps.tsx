@@ -177,7 +177,7 @@ export function AddAnotherLink({ onClick }: { onClick: () => void }) {
 export function WalletMsg({ text }: { text: string | null }) {
   if (!text) return null;
   return (
-    <div className="tx-status" style={{ marginTop: 8 }}>
+    <div className="tx-status msg" style={{ marginTop: 8 }}>
       <div>{text}</div>
     </div>
   );

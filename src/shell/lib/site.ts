@@ -24,6 +24,11 @@ export interface SiteConfig {
   };
   /** The covered wallet's send-to-yourself (hq/site.toml [proof], B52). */
   proof: { poll_secs: number; poll_secs_manual: number; path: string; phone_wallets: PhoneWallet[] };
+  /** The staker sign-in for covered wallets (hq/site.toml [signin], B52 15 Dec). */
+  signin: {
+    domain: string; uri: string; statement: string; nonce_seconds: number;
+    stellar_memo: string; stellar_data_name: string; chain_words: Record<SignInKind, string>;
+  };
   /** Shown partners only (vite.config.ts drops `show = false`), in hq/site.toml order. */
   partners: Partner[];
 }
@@ -48,6 +53,9 @@ export interface ScanCopy {
 }
 
 /** A phone wallet that opens a page inside its own browser (hq/site.toml [[proof.phone_wallets]]). */
+/** Who signs a staker sign-in: a Stellar key, an EVM owner, or a Solana key (backend signer kinds). */
+export type SignInKind = "evm" | "solana" | "stellar";
+
 export interface PhoneWallet {
   id: string;
   name: string;

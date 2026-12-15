@@ -1,10 +1,11 @@
-// B52 (founder 14 Dec): one staking-wallet signature per visit for covered wallets. The backend
-// (staker_session.py) trades one signature for a short pass bound to that staker; adding (and on the
-// Stellar pool, listing) covered wallets then sends the pass instead of asking the wallet again.
-// Kept in memory only: a reload asks once more. Claims never use it.
+// B52: one staking-wallet sign-in per 30 minutes for covered wallets. The backend (staker_routes.py)
+// trades one readable sign-in (signInMessage.ts), or on the Solana pool the stake itself, for a pass
+// bound to that staker; adding (and on the Stellar pool, listing) covered wallets then sends the pass
+// instead of asking the wallet again. Kept in memory only (founder 15 Dec, decision 3: a reload asks
+// once more, so an injected script can never read a stored pass). Claims never use it.
 import { ApiError } from "./http";
 
-/** A pass from POST <api>/covered-wallets/session. */
+/** A pass from POST <api>/covered-wallets/signin or /stake-pass. */
 export type StakerPass = { session: string; expiresAt: number };
 
 /** Ask for a new pass this many seconds before the old one runs out. */
@@ -44,5 +45,13 @@ export function clearStakerPasses(): void {
   passes.clear();
 }
 
-/** The path both claim APIs serve the pass on (backend staker_session.SESSION_PATH). */
-export const SESSION_PATH = "/covered-wallets/session";
+/** Keep a pass the page got without asking (the stake itself) or right after connecting. */
+export function storePass(key: string, pass: StakerPass): void {
+  passes.set(key, pass);
+}
+
+/** True while `key` holds a pass that is not about to run out. */
+export function hasLivePass(key: string): boolean {
+  const pass = passes.get(key);
+  return pass !== undefined && pass.expiresAt - RENEW_BEFORE_S > nowS();
+}

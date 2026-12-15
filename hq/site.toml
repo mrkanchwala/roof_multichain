@@ -111,6 +111,21 @@ name = "Coinbase Wallet"
 chains = ["eth", "sepolia", "solana"]
 link = "https://go.cb-w.com/dapp?cb_url={url}"
 
+[signin]
+# B52 (founder 15 Dec): the readable sign-in a staker signs for covered wallets. MUST match the claim
+# API's hq/signin_message.toml + hq/stellar_witness.toml (the shared fixture test checks the text).
+domain = "safustaking.com"
+uri = "https://safustaking.com"
+statement = "Add and view your SAFU covered wallets for 30 minutes. This does not move funds or approve any spending."
+nonce_seconds = 300
+stellar_memo = "SAFU sign-in, moves no funds"
+stellar_data_name = "safustaking.com sign-in"
+
+[signin.chain_words]
+evm = "Ethereum"
+solana = "Solana"
+stellar = "Stellar"
+
 [links]
 feedback = "https://docs.google.com/forms/d/1qD9IrIkfs39Wupaw5y-zvCS46Ppq4JQiIsRgV9D3s80/viewform"
 x = "https://x.com/safu_staking"

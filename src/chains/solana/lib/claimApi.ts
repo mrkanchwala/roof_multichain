@@ -6,7 +6,8 @@
 import { SCAN_MS, postJson } from "../../../shell/lib/http";
 import type { AppClient } from "./client";
 import { POOL } from "./pool";
-import { SESSION_PATH, withStakerPass } from "../../../shell/lib/stakerSession";
+import { hasLivePass, storePass, withStakerPass } from "../../../shell/lib/stakerSession";
+import { STAKE_PASS_PATH, buildSignIn, fetchNonce, postSignIn } from "../../../shell/lib/signInMessage";
 import type { StakerPass } from "../../../shell/lib/stakerSession";
 
 /** Chains a covered wallet can be on. Ethereum is Sepolia while the pool is on devnet. */
@@ -42,13 +43,43 @@ export type FileClaimResult = {
 
 const now = () => Math.floor(Date.now() / 1000);
 
-/** One signature for a pass. Byte-identical with backend/colosseum_app.py's covered_wallets_session. */
+/** One readable sign-in for a 30-minute pass (backend staker_routes.py): the staking wallet signs it. */
 async function stakerPass(client: AppClient, staker: string): Promise<StakerPass> {
-  const timestamp = now();
-  const signature = await client.signMessage(`SAFU_SOLANA_SESSION:v1:${staker}:${timestamp}`);
-  const r = await postJson<{ session: string; expires_at: number }>(`${POOL.apiBase}${SESSION_PATH}`, { staker, timestamp, signature });
-  return { session: r.session, expiresAt: r.expires_at };
+  const { nonce, issuedAt } = await fetchNonce(POOL.apiBase);
+  const message = buildSignIn("solana", staker, nonce, issuedAt);
+  const signature = await client.signMessage(message);
+  return postSignIn(POOL.apiBase, { staker, message, signature, owner_chain: "solana", owner: staker });
 }
+
+const passKey = (staker: string) => `solana-pool:${staker}`;
+
+/** Founder 15 Dec (decision 4): a staked wallet with no covered wallet signs in right after
+ *  connecting, so adding needs no prompt. No-op while a pass is live (e.g. from the stake itself). */
+export async function signInForCover(client: AppClient, staker: string): Promise<void> {
+  if (hasLivePass(passKey(staker))) return;
+  storePass(passKey(staker), await stakerPass(client, staker));
+}
+
+/** The stake tx carried hex(sha256(secret)) as a memo (lib/stakePass.ts): the secret proves this page
+ *  staked, so the pass comes with no prompt. Best effort: on any refusal the connect sign-in runs instead. */
+export async function passFromStake(staker: string, tx: string, secret: string): Promise<boolean> {
+  for (let i = 0; i < STAKE_PASS_TRIES; i++) {
+    try {
+      const r = await postJson<{ session: string; expires_at: number }>(
+        `${POOL.apiBase}${STAKE_PASS_PATH}`, { staker, tx, secret });
+      storePass(passKey(staker), { session: r.session, expiresAt: r.expires_at });
+      return true;
+    } catch {
+      // The claim API may not see a just-confirmed stake yet: wait and ask again.
+      await new Promise((res) => setTimeout(res, STAKE_PASS_WAIT_MS));
+    }
+  }
+  return false;
+}
+
+/** Asks for the stake pass up to this many times, this far apart (the stake has just confirmed). */
+const STAKE_PASS_TRIES = 3;
+const STAKE_PASS_WAIT_MS = 2_000;
 
 export async function addCoveredWallet(
   client: AppClient,
@@ -57,7 +88,7 @@ export async function addCoveredWallet(
   wallet: string,
 ): Promise<CoveredWalletResponse> {
   // B52: one signature per visit (backend staker_session.py); the pass then adds every wallet.
-  return withStakerPass(`solana-pool:${staker}`, () => stakerPass(client, staker),
+  return withStakerPass(passKey(staker), () => stakerPass(client, staker),
     (session) => postJson<CoveredWalletResponse>(`${POOL.apiBase}/covered-wallets`, { staker, chain, wallet, session }));
 }
 

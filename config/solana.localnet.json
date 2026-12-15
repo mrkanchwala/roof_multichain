@@ -4,6 +4,7 @@
   "poolCapLamports": 50000000000,
   "computeUnitLimit": 200000,
   "crankMinLamports": 10000000,
+  "memoProgram": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
   "marinade": {
     "program": "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD",
     "state": "8szGkuLTAux9XMgZ2vtY39jVSowEcpBfFfD8hXSEqdGC",

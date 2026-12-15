@@ -738,6 +738,12 @@ header .social {
   color: var(--brand-primary);
   word-break: normal;
 }
+/* A sentence for the user (WalletMsg): wrap between words; only an unbroken address wraps anywhere (B52:
+   break-all split "minutes" mid-word on a phone). */
+.tx-status.msg {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
 .tx-status-hint {
   color: var(--text-muted);
   margin-top: 4px;
@@ -1590,6 +1596,11 @@ body {
   margin-left: 0;
   color: var(--text);
   font-weight: 700;
+}
+/* Two inline links side by side ("Copy amount" "Copy address"): a clear gap, not one long underline (B52).
+   On the first link's right, so a link that wraps to the next line still starts flush left. */
+.step-link.inline:has(+ .step-link.inline) {
+  margin-right: 10px;
 }
 .step-hint {
   font-size: 13px;

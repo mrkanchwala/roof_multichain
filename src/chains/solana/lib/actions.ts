@@ -3,18 +3,21 @@
 // to the staking wallet itself.
 import { backerAddress, idlIx, legAccounts, send, stakeAddress } from "./program";
 import type { PoolRecord, Signer } from "./program";
+import { memoInstruction } from "./stakePass";
+import type { Instruction } from "@solana/kit";
 
-async function run(w: Signer, pool: PoolRecord | null, name: string, accounts: Record<string, string>, args?: Record<string, unknown>, leg = false) {
+async function run(w: Signer, pool: PoolRecord | null, name: string, accounts: Record<string, string>, args?: Record<string, unknown>, leg = false, extra: Instruction[] = []) {
   if (!w.address) throw new Error("Connect a wallet first.");
   if (leg && !pool) throw new Error("The pool isn't available right now. Try again in a minute.");
   const all = leg && pool ? { ...(await legAccounts(pool)), ...accounts } : accounts;
-  return send(w, [await idlIx(name, all, args)]);
+  return send(w, [await idlIx(name, all, args), ...extra]);
 }
 
 const me = (w: Signer) => w.address as string;
 
-export const stake = (w: Signer, pool: PoolRecord | null, lamports: bigint) =>
-  run(w, pool, "stake", { staker: me(w) }, { amount: lamports, beneficiary: me(w) }, true);
+/** B52: `memo` (stakePass.ts) rides in the same tx, so the stake itself unlocks adding covered wallets. */
+export const stake = (w: Signer, pool: PoolRecord | null, lamports: bigint, memo?: string) =>
+  run(w, pool, "stake", { staker: me(w) }, { amount: lamports, beneficiary: me(w) }, true, memo ? [memoInstruction(memo)] : []);
 /** `lamports` of principal (all of it, or a part that leaves at least the min stake) + all yield. */
 export const withdraw = (w: Signer, pool: PoolRecord | null, lamports: bigint) =>
   run(w, pool, "withdraw", { staker: me(w), beneficiary: me(w) }, { amount: lamports }, true);

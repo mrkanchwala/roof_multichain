@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAction, useClient } from "../lib/client";
 import { claimYield, stake, withdraw } from "../lib/actions";
 import { ProofBox } from "../../../shell/proof/ProofBox";
 import { poolParam, proofTarget } from "../../../shell/proof/target";
 import { PROOF_NET } from "../lib/proofNet";
-import { addCoveredWallet, confirmCoveredWallet } from "../lib/claimApi";
+import { addCoveredWallet, confirmCoveredWallet, passFromStake, signInForCover } from "../lib/claimApi";
+import { newStakeSecret } from "../lib/stakePass";
+import { useSignInForCover } from "../../../shell/lib/useSignInForCover";
 import type { CoverChain, CoveredWalletResponse } from "../lib/claimApi";
 import { num, setting } from "../lib/pool";
 import { unstakeFeeBps } from "../lib/program";
@@ -103,8 +105,20 @@ export function StakePanel() {
   const live = !!myStake && !myStake.forfeited;
   const done = () => refreshSoon(() => setRefreshKey((k) => k + 1));
 
+  // B52 (decision 4): staked, no covered wallet yet -> sign in once now, so adding asks nothing.
+  const signIn = useCallback((s: string) => signInForCover(client, s), [client]);
+  const { alreadyHandled } = useSignInForCover(staker, live, coveredCount, signIn);
   // Clear the amount only once it went through: a declined or failed send keeps it for a retry.
-  const stakeAction = useAction(() => stake(client, pool, lamports ?? 0n).then((r) => (setStakeAmount(""), r)).finally(done));
+  // B52: the stake carries a memo, so the stake itself unlocks adding (no prompt); if that pass can't
+  // be had, sign in once right after (decision 1).
+  const stakeAction = useAction(async () => {
+    const { secret, memo } = await newStakeSecret();
+    if (staker) alreadyHandled(staker);
+    const sig = await stake(client, pool, lamports ?? 0n, memo).finally(done);
+    setStakeAmount("");
+    if (staker && !(await passFromStake(staker, sig, secret))) signIn(staker).catch(() => undefined);
+    return sig;
+  });
   // Blank = the whole stake. A part must leave at least the min stake (checked here and on-chain).
   const withdrawLamports = withdrawAmount.trim() === "" ? (myStake?.amount ?? 0n) : parseSol(withdrawAmount);
   const withdrawProblem =
