@@ -8,6 +8,7 @@ import { getJson, postJson } from "./http";
 import { SITE } from "./site";
 import type { SignInKind } from "./site";
 import type { StakerPass } from "./stakerSession";
+import { takeConnectSignIn } from "./connectSignIn";
 
 export const NONCE_PATH = "/covered-wallets/nonce";
 export const SIGNIN_PATH = "/covered-wallets/signin";
@@ -37,4 +38,26 @@ export async function fetchNonce(apiBase: string): Promise<{ nonce: string; issu
 export async function postSignIn(apiBase: string, body: Record<string, string>): Promise<StakerPass> {
   const r = await postJson<{ session: string; expires_at: number }>(`${apiBase}${SIGNIN_PATH}`, body);
   return { session: r.session, expiresAt: r.expires_at };
+}
+
+/** The sign-in fields a wallet builds the text from itself (WalletConnect One-Click Auth, Sign In With
+ *  Solana). Same values as buildSignIn, so the claim API's parse + check accept either. */
+export function signInFields(nonce: string, issuedAt: number) {
+  const s = SITE.signin;
+  return {
+    domain: s.domain, uri: s.uri, statement: s.statement, version: "1", nonce,
+    issuedAt: iso(issuedAt), expirationTime: iso(issuedAt + s.nonce_seconds),
+  };
+}
+
+/** B52 one-prompt connect: the sign-in this wallet signed at connect (connectSignIn.ts) traded for a
+ *  pass, or null when there is none or the claim API refuses it (the caller then asks as before). */
+export async function passFromConnect(apiBase: string, kind: SignInKind, owner: string, staker: string): Promise<StakerPass | null> {
+  const held = takeConnectSignIn(apiBase, kind, owner);
+  if (!held) return null;
+  try {
+    return await postSignIn(apiBase, { staker, message: held.message, signature: held.signature, owner_chain: kind, owner });
+  } catch {
+    return null;
+  }
 }

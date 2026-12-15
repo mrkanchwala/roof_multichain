@@ -41,7 +41,7 @@ import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
 
 import { EVM_CHAIN_ID, NETWORK_PASSPHRASE } from "./network";
 import { SITE } from "../../../shell/lib/site";
-import { buildSignIn, fetchNonce, postSignIn } from "../../../shell/lib/signInMessage";
+import { buildSignIn, fetchNonce, passFromConnect, postSignIn } from "../../../shell/lib/signInMessage";
 import type { ChainId } from "./network";
 
 async function sha256(message: string): Promise<Uint8Array> {
@@ -200,6 +200,10 @@ async function stellarSignIn(staker: string, text: string): Promise<string> {
 /** One readable sign-in for a 30-minute pass (backend staker_routes.py). A `G…` staker signs the
  *  witness; a safu-account's EVM/Solana owner signs the text itself. */
 async function stakerPass(client: AppClient, staker: string): Promise<StakerPass> {
+  if ((client.kind === "evm" || client.kind === "solana") && client.address) {
+    const atConnect = await passFromConnect("", client.kind, client.address, staker);
+    if (atConnect) return atConnect;
+  }
   const { nonce, issuedAt } = await fetchNonce("");
   if (client.kind === "stellar") {
     const message = buildSignIn("stellar", staker, nonce, issuedAt);

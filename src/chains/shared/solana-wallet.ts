@@ -55,3 +55,31 @@ export async function signSolanaTransaction(session: SolanaSession, tx: Uint8Arr
   const [out] = await feature.signTransaction({ account: session.account, transaction: tx, chain });
   return out.signedTransaction;
 }
+
+/** Sign In With Solana input (wallet-standard `solana:signIn`): the wallet builds the readable sign-in
+ *  from these fields and fills in its own address. */
+export type SolanaSignInInput = {
+  domain: string; uri: string; statement: string; version: string; nonce: string;
+  issuedAt: string; expirationTime: string;
+};
+
+type SignInFeature = {
+  signIn: (...i: SolanaSignInInput[]) => Promise<{ account: WalletAccount; signedMessage: Uint8Array; signature: Uint8Array }[]>;
+};
+
+/** True when the wallet can connect and sign in with one prompt (Phantom, Solflare, Backpack). */
+export function canSignIn(opt: SolanaWalletOption): boolean {
+  return "solana:signIn" in opt.wallet.features;
+}
+
+/** B52 one-prompt connect: connect + readable sign-in in ONE wallet prompt. Returns the account and
+ *  exactly what the wallet signed (its own text, which the claim API parses), signature as hex. */
+export async function signInSolanaWallet(
+  opt: SolanaWalletOption, input: SolanaSignInInput,
+): Promise<{ account: WalletAccount; message: string; signature: string }> {
+  const feature = opt.wallet.features["solana:signIn"] as SignInFeature | undefined;
+  if (!feature) throw new Error("This wallet can't sign in with one prompt.");
+  const [out] = await feature.signIn(input);
+  if (!out?.account) throw new Error("The wallet returned no account.");
+  return { account: out.account, message: new TextDecoder().decode(out.signedMessage), signature: toHex(out.signature) };
+}

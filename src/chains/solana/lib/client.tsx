@@ -1,14 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
+  canSignIn,
   connectSolanaWallet,
+  signInSolanaWallet,
   onSolanaWalletRegistered,
   signSolanaMessage,
   signSolanaTransaction,
   solanaWallets,
 } from "../../shared/solana-wallet";
-import type { SolanaSession } from "../../shared/solana-wallet";
-import { WALLET_CHAIN } from "./pool";
+import type { SolanaSession, SolanaWalletOption } from "../../shared/solana-wallet";
+import { clearConnectSignIn, holdConnectSignIn, usableUntil } from "../../../shell/lib/connectSignIn";
+import { fetchNonce, signInFields } from "../../../shell/lib/signInMessage";
+import { POOL, WALLET_CHAIN } from "./pool";
 
 // Solana only: any wallet-standard wallet (chains/shared/solana-wallet.ts), on this pool's cluster.
 // No WalletConnect.
@@ -31,6 +35,24 @@ function lastWallet(): string | null {
   } catch {
     return null;
   }
+}
+
+// B52 one-prompt connect (founder 15 Dec): a wallet with Sign In With Solana connects AND signs the
+// readable sign-in in one prompt (shell/lib/connectSignIn.ts), so adding a covered wallet needs no
+// second prompt. Other wallets, or no one-time code, connect as before. Silent reconnect never signs.
+async function connectWithSignIn(opt: SolanaWalletOption) {
+  if (!canSignIn(opt)) return connectSolanaWallet(opt);
+  let fields;
+  try {
+    const { nonce, issuedAt } = await fetchNonce(POOL.apiBase);
+    fields = signInFields(nonce, issuedAt);
+  } catch {
+    return connectSolanaWallet(opt);
+  }
+  const until = usableUntil();
+  const { account, message, signature } = await signInSolanaWallet(opt, fields);
+  holdConnectSignIn({ apiBase: POOL.apiBase, kind: "solana", address: account.address, message, signature, usableUntil: until });
+  return account;
 }
 
 export type AppClient = {
@@ -56,10 +78,11 @@ export function ClientProvider({ children }: { children: ReactNode }) {
 
   const connect = useCallback(async (walletId?: string) => {
     setConnecting(true);
+    clearConnectSignIn();
     try {
       const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
       if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
-      const account = await connectSolanaWallet(opt);
+      const account = await connectWithSignIn(opt);
       solRef.current = { opt, account };
       setAddress(account.address);
       setWalletName(opt.name);
@@ -100,6 +123,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     const dis = solRef.current?.opt.wallet.features["standard:disconnect"] as { disconnect?: () => Promise<void> } | undefined;
     if (dis?.disconnect) void dis.disconnect();
     rememberWallet(null);
+    clearConnectSignIn();
     solRef.current = null;
     setAddress(null);
     setWalletName(null);

@@ -7,7 +7,7 @@ import { SCAN_MS, postJson } from "../../../shell/lib/http";
 import type { AppClient } from "./client";
 import { POOL } from "./pool";
 import { hasLivePass, storePass, withStakerPass } from "../../../shell/lib/stakerSession";
-import { STAKE_PASS_PATH, buildSignIn, fetchNonce, postSignIn } from "../../../shell/lib/signInMessage";
+import { STAKE_PASS_PATH, buildSignIn, fetchNonce, passFromConnect, postSignIn } from "../../../shell/lib/signInMessage";
 import type { StakerPass } from "../../../shell/lib/stakerSession";
 
 /** Chains a covered wallet can be on. Ethereum is Sepolia while the pool is on devnet. */
@@ -45,6 +45,8 @@ const now = () => Math.floor(Date.now() / 1000);
 
 /** One readable sign-in for a 30-minute pass (backend staker_routes.py): the staking wallet signs it. */
 async function stakerPass(client: AppClient, staker: string): Promise<StakerPass> {
+  const atConnect = client.address === staker ? await passFromConnect(POOL.apiBase, "solana", staker, staker) : null;
+  if (atConnect) return atConnect;
   const { nonce, issuedAt } = await fetchNonce(POOL.apiBase);
   const message = buildSignIn("solana", staker, nonce, issuedAt);
   const signature = await client.signMessage(message);
