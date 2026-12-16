@@ -7,11 +7,9 @@ import { Whitepaper } from "./shell/components/Whitepaper";
 import { Protocols } from "./shell/components/Protocols";
 import { Faq } from "./shell/components/Faq";
 import { ScanBar } from "./shell/components/ScanBar";
-import { SolanaIcon, StellarIcon } from "./shell/components/Icons";
 import { SITE } from "./shell/lib/site";
 import { HOME_PATH, SCAN_ID, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
 import type { View } from "./shell/lib/links";
-import type { ReactNode } from "react";
 import type { ChainAdapter, PoolTab } from "./chains/types";
 
 // The Liquidity tab runs the pool model in web workers: its own chunk, loaded only when opened.
@@ -124,7 +122,8 @@ function ExplainerPage({ view, onBack }: { view: View; onBack: () => void }) {
 /** The pool switcher (B42): one floating chain logo per enabled pool, left of the pool box (founder 16 Dec):
  *  grey when not chosen, the chain's own colour when chosen. Switching loads the other pool's page
  *  (`?chain=`), so its own wallet code loads. Hidden when only one pool is enabled. */
-const CHAIN_LOGO: Record<string, ReactNode> = { stellar: <StellarIcon />, solana: <SolanaIcon /> };
+// Official marks: Solana brand kit logomark (gradient), Stellar mark cut from the SCF partner logo (public/partners).
+const CHAIN_LOGO: Record<string, string> = { stellar: "/chains/stellar.png", solana: "/chains/solana.svg" };
 
 function ChainSwitcher({ current }: { current: string }) {
   if (SITE.chains.enabled.length < 2) return null;
@@ -134,7 +133,7 @@ function ChainSwitcher({ current }: { current: string }) {
       {SITE.chains.enabled.map((id) => (
         <a key={id} href={href(id)} data-chain={id} className={`chain-logo${id === current ? " active" : ""}`}
           aria-current={id === current} aria-label={SITE.chains.labels[id]} title={SITE.chains.labels[id]}>
-          {CHAIN_LOGO[id] ?? SITE.chains.labels[id]}
+          {CHAIN_LOGO[id] ? <img src={CHAIN_LOGO[id]} alt="" /> : SITE.chains.labels[id]}
         </a>
       ))}
     </nav>
