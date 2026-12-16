@@ -71,17 +71,18 @@ async function setup() {
   return { client, modal };
 }
 
-function namespaces(kind: Kind): Record<string, { methods: string[]; chains: string[]; events: string[] }> {
+// The Solana pool page (devnet) passes its own cluster; the Stellar page uses the one its pool file implies.
+function namespaces(kind: Kind, solChain: string = SOL_CHAIN): Record<string, { methods: string[]; chains: string[]; events: string[] }> {
   return kind === "evm"
     ? { eip155: { methods: ["eth_sendTransaction", "personal_sign"], chains: [...new Set([EVM_CHAIN, EVM_MAINNET])], events: ["chainChanged", "accountsChanged"] } }
-    : { solana: { methods: ["solana_signTransaction", "solana_signMessage"], chains: [...new Set([SOL_CHAIN, ...SOL_MAINNETS])], events: [] } };
+    : { solana: { methods: ["solana_signTransaction", "solana_signMessage"], chains: [...new Set([solChain, ...SOL_MAINNETS])], events: [] } };
 }
 
 /** The account to use and the chain id to send requests on. EVM: the pool's chain only. Solana: pool cluster if
  *  approved, else mainnet (same key, cluster-independent signatures). CAIP-10: `ns:ref:address`. */
-function accountFor(session: SessionTypes.Struct, kind: Kind): { address: string; chainId: string } | null {
+function accountFor(session: SessionTypes.Struct, kind: Kind, solChain: string): { address: string; chainId: string } | null {
   const accounts = Object.values(session.namespaces).flatMap((ns) => ns.accounts);
-  const order = kind === "evm" ? [EVM_CHAIN] : [...new Set([SOL_CHAIN, ...SOL_MAINNETS])];
+  const order = kind === "evm" ? [EVM_CHAIN] : [...new Set([solChain, ...SOL_MAINNETS])];
   for (const chain of order) {
     const hit = accounts.find((a) => a.startsWith(chain + ":"));
     if (hit) return { address: hit.slice(chain.length + 1), chainId: chain };
@@ -108,8 +109,8 @@ async function withModal<T>(m: NonNullable<typeof modal>, uri: string | undefine
 }
 
 /** The approved session as a WcSession, or a plain "wrong network" error (and the session dropped). */
-function toWcSession(c: NonNullable<typeof client>, session: SessionTypes.Struct, kind: Kind): WcSession {
-  const hit = accountFor(session, kind);
+function toWcSession(c: NonNullable<typeof client>, session: SessionTypes.Struct, kind: Kind, solChain: string = SOL_CHAIN): WcSession {
+  const hit = accountFor(session, kind, solChain);
   if (!hit) {
     void c.disconnect({ topic: session.topic, reason: { code: 6000, message: "Wrong network" } });
     const wallet = session.peer?.metadata?.name || "Your wallet";
@@ -124,11 +125,12 @@ function toWcSession(c: NonNullable<typeof client>, session: SessionTypes.Struct
   return { kind, address: hit.address, topic: session.topic, chainId: hit.chainId };
 }
 
-/** Opens the QR modal, waits for the phone wallet to approve. Rejects if the user closes it. */
-export async function connect(kind: Kind): Promise<WcSession> {
+/** Opens the QR modal, waits for the phone wallet to approve. Rejects if the user closes it. `solChain`: the
+ *  CAIP-2 Solana cluster to ask for first (the Solana pool page passes devnet's). */
+export async function connect(kind: Kind, solChain: string = SOL_CHAIN): Promise<WcSession> {
   const { client: c, modal: m } = await setup();
-  const { uri, approval } = await c.connect({ optionalNamespaces: namespaces(kind) });
-  return toWcSession(c, await withModal(m, uri, approval), kind);
+  const { uri, approval } = await c.connect({ optionalNamespaces: namespaces(kind, solChain) });
+  return toWcSession(c, await withModal(m, uri, approval), kind, solChain);
 }
 
 /** Fields of the readable sign-in (shell/lib/signInMessage.ts signInFields). */

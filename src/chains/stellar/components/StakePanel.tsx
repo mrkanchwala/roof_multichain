@@ -242,7 +242,7 @@ export function StakePanel() {
         />
       </div>
 
-      <div>
+      <div className="panel-side">
         <StepStats items={[
           { k: "Pool cap", v: bounds ? `$${bounds.cap.toLocaleString()}` : "--" },
           { k: "Total staked", v: `${fmtUsdc(poolStats.totalStaked)} USDC` },

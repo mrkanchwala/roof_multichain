@@ -157,7 +157,7 @@ export function StakePanel() {
         />
       </div>
 
-      <div>
+      <div className="panel-side">
         <StepStats items={[
           { k: "Pool cap", v: `${pool ? fmtUsdc(setting(pool, "POOL_CAP"), 0) : "--"} USDC` },
           { k: "Total staked", v: `${pool ? fmtUsdc(pool.total_staked) : "--"} USDC` },

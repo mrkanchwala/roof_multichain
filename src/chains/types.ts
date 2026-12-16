@@ -13,12 +13,8 @@ export interface ChainAdapter {
   Wallet: ComponentType;
   /** A notice above the header (network not live, pool unreachable), or nothing. */
   Badge: ComponentType;
-  /** The pool sentence under the shared headline. */
-  Hero: ComponentType;
   /** One component per dapp tab. */
   panels: Record<PoolTab, ComponentType>;
-  /** The "The pool" numbers section. */
-  Numbers: ComponentType;
   /** Where this pool's covered-wallet proof goes (B52): its claim API and each chain's network. */
   proof: { apiBase: string; net: ProofNet };
 }

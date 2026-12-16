@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
 import type { ChainAdapter } from "../types";
-import { SITE } from "../../shell/lib/site";
 import { PROOF_API_BASE, PROOF_NET } from "./lib/proofNet";
 import { BackPanel } from "./components/BackPanel";
 import { ClaimFilePanel } from "./components/ClaimFilePanel";
@@ -9,8 +7,6 @@ import { StakePanel } from "./components/StakePanel";
 import { WalletButton } from "./components/WalletButton";
 import { ClientProvider, useClient } from "./lib/client";
 import type { AppClient } from "./lib/client";
-import { useStakeBounds } from "./lib/useStakeBounds";
-import { fmtUsdc, readPoolStats } from "./lib/reads";
 import { isLive } from "./lib/soroban";
 
 function Wallet() {
@@ -19,15 +15,6 @@ function Wallet() {
 
 function Badge() {
   return isLive() ? null : <div className="devnet-badge">Testnet shell, contract not deployed yet</div>;
-}
-
-function Hero() {
-  return (
-    <p>
-      A shared USDC pool on Stellar. Cover wallets on Ethereum, Solana or Stellar. If crypto is stolen through
-      phishing, a bad approval or a stolen key, the payout lands automatically, up to {SITE.hero.max_multiple} your stake.
-    </p>
-  );
 }
 
 function FilePanel() {
@@ -39,59 +26,12 @@ function FilePanel() {
   );
 }
 
-function Numbers() {
-  const client = useClient<AppClient>();
-  const [stats, setStats] = useState({ totalStaked: 0n, totalStakers: 0 });
-  const bounds = useStakeBounds();
-
-  useEffect(() => {
-    let cancelled = false;
-    readPoolStats(client).then((s) => {
-      if (!cancelled) setStats(s);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [client]);
-
-  return (
-    <section className="numbers">
-      <div className="wrap">
-        <h2>The pool</h2>
-        <div className="sub">
-          Pool cap {bounds ? `$${bounds.cap.toLocaleString()}` : "--"}. Live numbers, read straight from the pool.
-        </div>
-        <div className="stat-grid">
-          <div className="stat-card">
-            <div className="v">{fmtUsdc(stats.totalStaked)}</div>
-            <div className="k">USDC staked</div>
-          </div>
-          <div className="stat-card">
-            <div className="v">{stats.totalStakers}</div>
-            <div className="k">Stakers</div>
-          </div>
-          <div className="stat-card">
-            <div className="v">{bounds ? `$${bounds.min}` : "--"}</div>
-            <div className="k">Min stake</div>
-          </div>
-          <div className="stat-card">
-            <div className="v">{bounds ? `$${bounds.max.toLocaleString()}` : "--"}</div>
-            <div className="k">Max stake</div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /** The Stellar pool (USDC on Stellar; Ethereum and Solana wallets stake in over CCTP). */
 export const stellar: ChainAdapter = {
   id: "stellar",
   Provider: ClientProvider,
   Wallet,
   Badge,
-  Hero,
   panels: { stake: StakePanel, back: BackPanel, file: FilePanel, collect: ClaimsPanel },
-  Numbers,
   proof: { apiBase: PROOF_API_BASE, net: PROOF_NET },
 };

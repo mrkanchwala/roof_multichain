@@ -113,8 +113,8 @@ export type WalletKind = "stellar" | "evm" | "solana";
 type Eip1193 = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
 export type EvmWalletOption = { id: string; name: string; icon?: string; provider: Eip1193 };
 
-/** Id used in the picker for the WalletConnect option on Ethereum and Solana. */
-export const WALLETCONNECT_ID = "walletconnect";
+import { WALLETCONNECT_ID } from "../../shared/walletconnect-id";
+export { WALLETCONNECT_ID };
 const EVM_CHAIN_HEX = "0x" + EVM_CHAIN_ID.toString(16);
 
 const evmFound = new Map<string, EvmWalletOption>();

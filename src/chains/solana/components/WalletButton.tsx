@@ -4,10 +4,11 @@ import type { AppClient } from "../lib/client";
 import { solanaWallets } from "../../shared/solana-wallet";
 import { toFriendlyError } from "../lib/friendly-error";
 import { POOL } from "../lib/pool";
-import { SolanaIcon } from "../../../shell/components/Icons";
+import { SolanaIcon, WalletConnectIcon } from "../../../shell/components/Icons";
+import { WALLETCONNECT_ID } from "../../shared/walletconnect-id";
 
-// One Connect button: the Solana wallets found in this browser. On a phone, open the site in the
-// wallet app's own browser (Phantom, Solflare), which shows up here the same way.
+// One Connect button: the Solana wallets found in this browser, then WalletConnect (scan with a phone
+// wallet), same as the Stellar page (founder 16 Dec). A wallet app's own browser shows up in the list too.
 
 function short(addr: string): string {
   return `${addr.slice(0, 4)}...${addr.slice(-4)}`;
@@ -95,8 +96,10 @@ export function WalletButton({ client }: { client: AppClient }) {
               <WalletRow key={w.id} name={w.name} icon={w.icon ? <img src={w.icon} alt="" /> : <SolanaIcon />} onClick={() => go(w.id)} />
             ))
           ) : (
-            <div className="wallet-empty">No Solana wallet found. On a phone, open this page in your wallet app's browser.</div>
+            <div className="wallet-empty">No browser wallet found</div>
           )}
+          <div className="wallet-divider" />
+          <WalletRow icon={<WalletConnectIcon />} name="WalletConnect" sub="Scan with your phone" onClick={() => go(WALLETCONNECT_ID)} />
           {error ? <div className="wallet-error">{error}</div> : null}
         </div>
       ) : null}

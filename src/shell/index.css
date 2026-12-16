@@ -412,8 +412,8 @@ header .social {
   flex-wrap: wrap;
 }
 
-/* B52 spec §8 home layout: pitch left, scanner right (stacked on a phone); the switcher and the reading
-   links sit under the pool box; "What is SAFU?" follows. */
+/* B52 spec §8 home layout, founder 16 Dec: pitch left, scanner right (stacked on a phone); the pool switcher
+   above the pool box, the reading links under it. */
 .hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -430,30 +430,18 @@ header .social {
     gap: 24px;
   }
 }
+.pool-switch {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 16px;
+}
 .pool-meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 16px;
   padding-bottom: 32px;
-}
-section.what-safu {
-  padding: 32px 0;
-  border-top: 1px solid var(--border);
-}
-section.what-safu h2 {
-  font-family: var(--font-display);
-  font-size: 20px;
-  margin-bottom: 12px;
-}
-section.what-safu p {
-  color: var(--text-muted);
-  font-size: 16px;
-  max-width: 720px;
-}
-.what-who {
-  margin-top: 12px;
 }
 .hero-links a {
   color: var(--text);
@@ -821,11 +809,6 @@ section.what-safu p {
   opacity: 0.7;
 }
 
-section.numbers {
-  padding: 44px 0;
-  border-top: 1px solid var(--border);
-}
-section.numbers h2,
 section.coverage h2,
 section.example h2,
 section.about h2,
@@ -835,7 +818,6 @@ section.partners h2 {
   font-weight: 700;
   margin-bottom: 4px;
 }
-section.numbers .sub,
 section.coverage .sub,
 section.example .sub,
 section.about .sub,
@@ -844,33 +826,6 @@ section.partners .sub {
   font-size: 13.5px;
   margin-bottom: 20px;
 }
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-}
-@media (max-width: 720px) {
-  .stat-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-.stat-card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
-}
-.stat-card .v {
-  font-family: var(--font-mono);
-  font-size: 22px;
-  color: var(--brand-primary);
-}
-.stat-card .k {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 4px;
-}
-
 section.coverage {
   padding: 44px 0;
   border-top: 1px solid var(--border);
@@ -1804,6 +1759,25 @@ body {
 }
 .step-stats .side-stat {
   margin: 0;
+}
+/* Founder 16 Dec: the 4 pool numbers in one narrow column, centred beside the steps (a 2x2 block at the top
+   left the rest of that side empty). Back to 2x2 once the panel stacks on a phone. */
+.panel-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.panel-side .step-stats {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 260px;
+  margin-bottom: 0;
+}
+@media (max-width: 720px) {
+  .panel-side .step-stats {
+    grid-template-columns: 1fr 1fr;
+    max-width: none;
+  }
 }
 
 /* Crimson sky, 2026-10-31 (founder): the deck + survey background, used on every SAFU surface

@@ -13,13 +13,9 @@ import { buildSolanaSelfSend, sameSelfSend, submitSolanaSigned } from "../proof/
 import { buildStellarSelfSend, stellarNet, submitStellar } from "../proof/stellarSend";
 import type { ProofNet, ProofTarget } from "../proof/types";
 import { WrongAccount, isEvm } from "../proof/types";
+import { SOLANA_WC_CHAIN } from "../../chains/shared/solana-ids";
 import { baseUnits } from "../proof/units";
 
-// CAIP-2 ids WalletConnect names chains by (protocol constants: the genesis-hash prefixes and Stellar's names).
-const SOLANA_CAIP: Record<string, string> = {
-  "solana:devnet": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", // hardcode-ok: CAIP-2 id of Solana devnet
-  "solana:mainnet": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", // hardcode-ok: CAIP-2 id of Solana mainnet
-};
 
 let client: Awaited<ReturnType<typeof SignClient.init>> | null = null;
 async function signClient() {
@@ -31,7 +27,7 @@ async function signClient() {
 function chainOf(target: ProofTarget, net: ProofNet): { ns: string; chain: string; method: string } {
   if (isEvm(target.chain)) return { ns: "eip155", chain: `eip155:${net.evmChainId[target.chain]}`, method: "eth_sendTransaction" };
   if (target.chain === "solana") {
-    const chain = SOLANA_CAIP[net.solana.walletChain];
+    const chain = SOLANA_WC_CHAIN[net.solana.walletChain];
     if (!chain) throw new Error("This Solana network can't be reached over WalletConnect.");
     return { ns: "solana", chain, method: "solana_signTransaction" };
   }

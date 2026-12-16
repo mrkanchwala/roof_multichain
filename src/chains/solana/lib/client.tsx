@@ -13,9 +13,15 @@ import type { SolanaSession, SolanaWalletOption } from "../../shared/solana-wall
 import { clearConnectSignIn, holdConnectSignIn, usableUntil } from "../../../shell/lib/connectSignIn";
 import { fetchNonce, signInFields } from "../../../shell/lib/signInMessage";
 import { POOL, WALLET_CHAIN } from "./pool";
+import { SOLANA_WC_CHAIN } from "../../shared/solana-ids";
+import { WALLETCONNECT_ID } from "../../shared/walletconnect-id";
+import type { WcSession } from "../../stellar/lib/walletconnect";
 
-// Solana only: any wallet-standard wallet (chains/shared/solana-wallet.ts), on this pool's cluster.
-// No WalletConnect.
+// Solana only, on this pool's cluster: any wallet-standard wallet (chains/shared/solana-wallet.ts), plus
+// WalletConnect for phone wallets (founder 16 Dec: same as the Stellar page). WalletConnect is the Stellar
+// page's own module (one copy, ~2 MB, dynamic import on first use); this page passes its cluster. A
+// WalletConnect wallet connects without the one-prompt sign-in: the page asks for the sign-in when needed.
+const loadWc = () => import("../../stellar/lib/walletconnect");
 
 // The last wallet connected here, so a reload reconnects to it without a popup (silent connect).
 const LAST_WALLET_KEY = "safu-solana:last-wallet";
@@ -75,14 +81,27 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const [walletName, setWalletName] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const solRef = useRef<SolanaSession | null>(null);
+  const wcRef = useRef<WcSession | null>(null);
 
   const connect = useCallback(async (walletId?: string) => {
     setConnecting(true);
     clearConnectSignIn();
     try {
+      if (walletId === WALLETCONNECT_ID) {
+        const chain = SOLANA_WC_CHAIN[WALLET_CHAIN];
+        if (!chain) throw new Error("This Solana network can't be reached over WalletConnect.");
+        const session = await (await loadWc()).connect("solana", chain);
+        wcRef.current = session;
+        solRef.current = null;
+        setAddress(session.address);
+        setWalletName("WalletConnect");
+        rememberWallet(null); // no silent reconnect for a phone session
+        return;
+      }
       const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
       if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
       const account = await connectWithSignIn(opt);
+      wcRef.current = null;
       solRef.current = { opt, account };
       setAddress(account.address);
       setWalletName(opt.name);
@@ -104,7 +123,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       done = true;
       connectSolanaWallet(opt, true)
         .then((account) => {
-          if (solRef.current) return; // the user connected by hand meanwhile
+          if (solRef.current || wcRef.current) return; // the user connected by hand meanwhile
           solRef.current = { opt, account };
           setAddress(account.address);
           setWalletName(opt.name);
@@ -122,6 +141,9 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const disconnect = useCallback(() => {
     const dis = solRef.current?.opt.wallet.features["standard:disconnect"] as { disconnect?: () => Promise<void> } | undefined;
     if (dis?.disconnect) void dis.disconnect();
+    const wc = wcRef.current;
+    if (wc) void loadWc().then((m) => m.disconnect(wc));
+    wcRef.current = null;
     rememberWallet(null);
     clearConnectSignIn();
     solRef.current = null;
@@ -131,12 +153,14 @@ export function ClientProvider({ children }: { children: ReactNode }) {
 
   const signMessage = useCallback(async (message: string | Uint8Array): Promise<string> => {
     const bytes = typeof message === "string" ? new TextEncoder().encode(message) : message;
+    if (wcRef.current) return (await loadWc()).signMessage(wcRef.current, bytes);
     const sol = solRef.current;
     if (!sol) throw new Error("Connect a wallet first.");
     return signSolanaMessage(sol, bytes);
   }, []);
 
   const solanaSignTransaction = useCallback(async (tx: Uint8Array): Promise<Uint8Array> => {
+    if (wcRef.current) return (await loadWc()).solanaSignTransaction(wcRef.current, tx);
     const sol = solRef.current;
     if (!sol) throw new Error("Connect a wallet first.");
     return signSolanaTransaction(sol, tx, WALLET_CHAIN);

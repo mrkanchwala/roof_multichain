@@ -120,8 +120,8 @@ function ExplainerPage({ view, onBack }: { view: View; onBack: () => void }) {
 }
 
 /** The pool switcher (B42): one button per enabled chain, hidden when only one is enabled. Switching loads
- *  the other pool's page (`?chain=`), so its own wallet code loads. Shown on the home page only, under the
- *  pool box (B52 spec §8). */
+ *  the other pool's page (`?chain=`), so its own wallet code loads. Shown on the home page only, above the
+ *  pool box (founder 16 Dec). */
 function ChainSwitcher({ current }: { current: string }) {
   if (SITE.chains.enabled.length < 2) return null;
   const href = (id: string) => `${HOME_PATH}?chain=${id}`;
@@ -160,7 +160,7 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
   const [view, go] = useView();
   // Held here, not in Dapp, so the chosen tab survives a visit to the FAQ or whitepaper.
   const [tab, setTab] = useState<PoolTab>("stake");
-  const { Badge, Wallet, Hero, Numbers } = adapter;
+  const { Badge, Wallet } = adapter;
 
   const backToApp = () => go(HOME_PATH);
 
@@ -195,8 +195,9 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
       <Badge />
       {header}
 
-      {/* B52 spec §8: the pitch on the left, the scanner on the right; the pool box under them; the pool
-          switcher and the reading links under the box; "What is SAFU?" after that. Stacked on a phone. */}
+      {/* B52 spec §8, founder 16 Dec: the pitch on the left, the scanner on the right; the pool switcher, then
+          the pool box; the reading links under the box. No short "What is SAFU?" or pool-numbers section: the
+          About section says it and the box shows the numbers. Stacked on a phone. */}
       <section className="hero">
         <div className="wrap hero-grid">
           <div className="hero-pitch">
@@ -213,10 +214,13 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
         </div>
       </section>
 
+      <div className="wrap pool-switch">
+        <ChainSwitcher current={adapter.id} />
+      </div>
+
       <Dapp adapter={adapter} tab={tab} setTab={setTab} />
 
       <div className="wrap pool-meta">
-        <ChainSwitcher current={adapter.id} />
         <div className="hero-links">
           <a href={PAGE_PATH.faq}>
             Read the FAQ <span>→</span>
@@ -227,18 +231,6 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
         </div>
       </div>
 
-      <section className="what-safu">
-        <div className="wrap">
-          <h2>What is SAFU?</h2>
-          <Hero />
-          <p className="what-who">
-            <b>Who it covers:</b> private wallets · treasury wallets · AI agent wallets · smart contract exploits
-            (in progress, after the audit)
-          </p>
-        </div>
-      </section>
-
-      <Numbers />
 
       <AboutSection />
 
