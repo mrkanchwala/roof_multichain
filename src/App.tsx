@@ -120,7 +120,8 @@ function ExplainerPage({ view, onBack }: { view: View; onBack: () => void }) {
 }
 
 /** The pool switcher (B42): one button per enabled chain, hidden when only one is enabled. Switching loads
- *  the other pool's page (`?chain=`), so its own wallet code loads. Shown on the home page only. */
+ *  the other pool's page (`?chain=`), so its own wallet code loads. Shown on the home page only, under the
+ *  pool box (B52 spec §8). */
 function ChainSwitcher({ current }: { current: string }) {
   if (SITE.chains.enabled.length < 2) return null;
   const href = (id: string) => `${HOME_PATH}?chain=${id}`;
@@ -194,29 +195,48 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
       <Badge />
       {header}
 
+      {/* B52 spec §8: the pitch on the left, the scanner on the right; the pool box under them; the pool
+          switcher and the reading links under the box; "What is SAFU?" after that. Stacked on a phone. */}
       <section className="hero">
-        <div className="wrap">
-          <h1>
-            {SITE.hero.headline}
-            <br />
-            <em>{SITE.hero.accent}</em>
-          </h1>
-          <p className="hero-tagline">{SITE.hero.tagline}</p>
-          <ScanBar />
-          <ChainSwitcher current={adapter.id} />
-          <Hero />
-          <div className="hero-links">
-            <a href={PAGE_PATH.faq}>
-              Read the FAQ <span>→</span>
-            </a>
-            <a href={PAGE_PATH.whitepaper}>
-              Read the whitepaper <span>→</span>
-            </a>
+        <div className="wrap hero-grid">
+          <div className="hero-pitch">
+            <h1>
+              {SITE.hero.headline}
+              <br />
+              <em>{SITE.hero.accent}</em>
+            </h1>
+            <p className="hero-tagline">{SITE.hero.tagline}</p>
+          </div>
+          <div className="hero-scan">
+            <ScanBar />
           </div>
         </div>
       </section>
 
       <Dapp adapter={adapter} tab={tab} setTab={setTab} />
+
+      <div className="wrap pool-meta">
+        <ChainSwitcher current={adapter.id} />
+        <div className="hero-links">
+          <a href={PAGE_PATH.faq}>
+            Read the FAQ <span>→</span>
+          </a>
+          <a href={PAGE_PATH.whitepaper}>
+            Read the whitepaper <span>→</span>
+          </a>
+        </div>
+      </div>
+
+      <section className="what-safu">
+        <div className="wrap">
+          <h2>What is SAFU?</h2>
+          <Hero />
+          <p className="what-who">
+            <b>Who it covers:</b> private wallets · treasury wallets · AI agent wallets · smart contract exploits
+            (in progress, after the audit)
+          </p>
+        </div>
+      </section>
 
       <Numbers />
 

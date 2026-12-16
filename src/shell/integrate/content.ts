@@ -39,7 +39,7 @@ export const APP_TYPES: AppType[] = [
     label: "Wallet app",
     note: "Ask users to stake from a fresh account in your app, kept apart from the accounts they cover.",
     steps: [
-      { name: "Stake", status: "testnet", d: "The user taps Protect and stakes from a fresh account on your usual confirm screen." },
+      { name: "Stake", status: "testnet", d: "The user taps Cover and stakes from a fresh account on your usual confirm screen." },
       { name: "Cover", status: "live", d: "They add the accounts and outside wallets where they keep larger amounts, each with a send to itself." },
       { name: "Claim", status: "live", d: "They tap “Crypto stolen?” and confirm the theft transaction, which SAFU then checks." },
       { name: "Payout", status: "live", d: "They approve and collect into the staking account." },
@@ -59,7 +59,7 @@ export const APP_TYPES: AppType[] = [
     id: "defi",
     label: "Swap, lending or bridge app",
     steps: [
-      { name: "Stake", status: "testnet", d: "After a swap or a deposit, the user adds protection, signed by the wallet connected to your app." },
+      { name: "Stake", status: "testnet", d: "After a swap or a deposit, the user adds cover, signed by the wallet connected to your app." },
       { name: "Cover", status: "live", d: `Up to ${RULES.max_covered} wallets where they keep larger amounts, each with a send to itself.` },
       { name: "Claim", status: "live", d: "They tap “Crypto stolen?” in your app and confirm the theft transaction." },
       { name: "Payout", status: "live", d: "They approve and collect with the staking wallet." },
@@ -94,7 +94,7 @@ export const flow = (pool: PoolRuleText): FlowStep[] => [
     name: "Stake",
     status: "live",
     signer: "The staking wallet in your app",
-    code: `// Soroban: protection pool
+    code: `// Soroban: the SAFU pool
 pool.stake(
   staker,       // the user's staking wallet
   amount,       // USDC
@@ -167,7 +167,7 @@ export const OPTIONS: BuildOption[] = [
     t: "Drop-in widget",
     status: "testnet",
     fit: "Fastest: no screens to build",
-    d: "Put the SAFU widget on a Protect screen. It shows the four steps in your colours and hands each transaction to your app to sign.",
+    d: "Put the SAFU widget on a Cover screen. It shows the four steps in your colours and hands each transaction to your app to sign.",
     actions: [
       { label: "Try the widget", href: LINKS.sandboxWeb },
       { label: "Download", href: LINKS.sdkWidget },

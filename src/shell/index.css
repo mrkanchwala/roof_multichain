@@ -375,13 +375,12 @@ header .social {
   max-width: 640px;
 }
 
-/* Pool switcher (B42): one pill per enabled pool, above the hero sentence and the explainer pages. */
+/* Pool switcher (B42): one pill per enabled pool, under the pool box (B52 spec §8). */
 .chain-switch {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
-  margin: 4px 0 16px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--bg-panel);
@@ -411,7 +410,50 @@ header .social {
   display: flex;
   gap: 24px;
   flex-wrap: wrap;
-  margin-top: 18px;
+}
+
+/* B52 spec §8 home layout: pitch left, scanner right (stacked on a phone); the switcher and the reading
+   links sit under the pool box; "What is SAFU?" follows. */
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+.hero-grid .scan-bar {
+  margin: 0;
+  max-width: none;
+}
+@media (max-width: 860px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+.pool-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 32px;
+}
+section.what-safu {
+  padding: 32px 0;
+  border-top: 1px solid var(--border);
+}
+section.what-safu h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  margin-bottom: 12px;
+}
+section.what-safu p {
+  color: var(--text-muted);
+  font-size: 16px;
+  max-width: 720px;
+}
+.what-who {
+  margin-top: 12px;
 }
 .hero-links a {
   color: var(--text);

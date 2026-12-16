@@ -32,7 +32,7 @@ tip = "~80,000 people robbed out of 40–70M active users (Chainalysis, a16z)."
 key = "2024"
 label = "2024"
 rate = 0.7
-tip = "~332,000 wallets drained out of 30–60M users (Scam Sniffer, a16z). Counts wallets, so it runs high."
+tip = "~332,000 wallets had crypto stolen, out of 30–60M users (Scam Sniffer, a16z). Counts wallets, so it runs high."
 
 [[years]]
 key = "worst"

@@ -17,7 +17,7 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
       {
         key: "what",
         q: "What is SAFU?",
-        a: "SAFU is a shared pool that pays you back if crypto is stolen from a wallet you registered. You stake into a pool and choose the wallets you want covered. If crypto is stolen from one of them, the pool pays you automatically, by rules fixed in advance.",
+        a: "SAFU is a shared pool that pays you back if crypto is stolen from a wallet you registered. You stake into a pool and choose the wallets you want covered. If crypto is stolen from one of them, the pool pays you automatically, up to 15x your stake, by rules fixed in advance. It covers private wallets, treasury wallets and AI agent wallets. Smart contract exploits come after the audit.",
       },
       {
         key: "losses",
@@ -47,8 +47,8 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
       },
       {
         key: "protocolHacks",
-        q: "Do you cover protocol hacks?",
-        a: "Our scanner detects six kinds: oracle price manipulation, admin key abuse, a break in a pool's math, a flash loan used to take over governance, a stolen protocol key, and a fake bridge message. A protocol can also stake and cover its hot wallets like anyone else.",
+        q: "Do you cover smart contract exploits?",
+        a: "Not yet: a pool where protocols cover smart contract exploits comes after the audit. Our scanner already detects six kinds today: oracle price manipulation, admin key abuse, a break in a pool's math, a flash loan used to take over governance, a stolen protocol key, and a fake bridge message. A protocol can stake now and cover its treasury and hot wallets like anyone else.",
       },
       {
         key: "decides",
@@ -70,13 +70,13 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
         id: FAQ_ANSWER.whichWallet,
         key: "whichWallet",
         q: "Which wallet should I stake from?",
-        a: "A fresh wallet that you keep safe, because payouts and withdrawals go back to the wallet you staked from. The wallets you want protected are registered separately as covered wallets, and you never connect those to this site.",
+        a: "A fresh wallet that you keep safe, because payouts and withdrawals go back to the wallet you staked from. The wallets you want covered are added separately. Each proves it's yours with one small send to itself, or with no send if it has sent funds to your staking wallet before.",
       },
       {
         id: FAQ_ANSWER.addCovered,
         key: "addCovered",
         q: "How do I add the wallets I want covered?",
-        a: "After staking, register the wallets you want covered. To show a wallet is yours, you send a tiny amount from that wallet to itself and we look for that transaction. You never sign a message with the covered wallet. Your staking wallet can't be one of its own covered wallets.",
+        a: "After staking, paste up to 3 wallet addresses and approve once in your staking wallet; the chain is read from each address. To show a wallet is yours, it sends a tiny amount to itself and we look for that transaction, or it needs no send if it has sent funds to your staking wallet before. You never sign a message with the covered wallet. Your staking wallet can't be one of its own covered wallets.",
       },
       {
         key: "withdraw",

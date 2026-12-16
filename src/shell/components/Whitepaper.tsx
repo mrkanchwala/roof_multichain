@@ -45,7 +45,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
             covered, on the pool's own chain or on other chains it supports. If crypto is stolen from one of those
             wallets, the pool pays automatically, up to 15 times the stake and capped at the real loss. The rules that
             decide a payout are written into the contract and the claim checks, and nobody votes on claims. Today SAFU
-            pays back crypto stolen from wallets, and our scanner also detects protocol hacks.
+            pays back crypto stolen from wallets, and our scanner already detects smart contract exploits, with cover for them after the audit.
           </p>
         </Slide>
 
@@ -263,7 +263,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
         <Slide id="wp-legal" title="SAFU is not insurance">
           <ul>
             <li>There's no insurer and no promise from a company. The pool contract pays out by its own published rules.</li>
-            <li>You pay no premium: you stake your own money and keep earning yield on it.</li>
+            <li>You don't pay for cover: you stake your own money and keep earning yield on it.</li>
             <li>No payout is guaranteed, because payouts are capped and paid only while the pool has the money.</li>
             <li>SAFU never holds your funds. They sit in the pool contract.</li>
           </ul>

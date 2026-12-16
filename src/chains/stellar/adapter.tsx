@@ -23,10 +23,8 @@ function Badge() {
 function Hero() {
   return (
     <p>
-      A shared USDC pool on Stellar. Register a wallet on Ethereum, Solana or
-      Stellar, and if crypto is stolen from it through phishing, an approval exploit or a
-      stolen key, the payout lands
-      automatically, in USDC.
+      A shared USDC pool on Stellar. Cover wallets on Ethereum, Solana or Stellar. If crypto is stolen through
+      phishing, a bad approval or a stolen key, the payout lands automatically, up to 15x your stake.
     </p>
   );
 }

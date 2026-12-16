@@ -161,7 +161,7 @@ export function ClaimFilePanel() {
 
       <div className="ramp-disclosure" style={{ marginBottom: 12 }}>
         One claim per stake. List every transaction from the same theft (up to {MAX_DRAINS}, any chains):
-        each is matched to one of your covered wallets, and the loss, hack time and tier are read from
+        each is matched to one of your covered wallets, and the loss, theft time and tier are read from
         the chains, never typed in. The total payout never exceeds your tier's ceiling.
       </div>
 

@@ -91,7 +91,7 @@ function Hero() {
       <div className="tag">For partners</div>
       <h1>Theft cover inside your app</h1>
       <div className="sub-line">
-        Your users stake once and protect up to {RULES.max_covered} wallets on {COVERED_CHAINS}. If crypto is
+        Your users stake once and cover up to {RULES.max_covered} wallets on {COVERED_CHAINS}. If crypto is
         stolen from one of them, code pays up to {pool.max_multiple} their stake, and they collect the payout in
         your app.
       </div>
@@ -115,7 +115,7 @@ function WhatYouAdd() {
         <div className="in-box">
           <h3>You add</h3>
           <ol>
-            <li>A Protect button</li>
+            <li>A Cover button</li>
             <li>Your wallet's usual signing for the transactions SAFU prepares</li>
             <li>A status line on each covered wallet</li>
           </ol>
@@ -123,7 +123,7 @@ function WhatYouAdd() {
         <div className="in-box">
           <h3>SAFU builds and runs</h3>
           <ul>
-            <li>The Protect screens</li>
+            <li>The Cover screens</li>
             <li>The pools and the ownership checks</li>
             <li>Theft detection and claims</li>
             <li>The payout schedule and the alerts</li>

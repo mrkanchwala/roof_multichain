@@ -80,7 +80,7 @@ const ACTION_HINTS: Record<string, string> = {
   PRICE_UNAVAILABLE: "We couldn't get a reliable price right now. Try again shortly.",
   HACK_TIME_UNAVAILABLE: "We couldn't read when this transaction happened. Check the transaction ID and try again.",
   TIER_UNASSESSABLE: "We couldn't check this wallet's history right now. Try again shortly.",
-  WALLET_INELIGIBLE: "This wallet didn't have enough history before the hack to be covered, so this loss can't be paid.",
+  WALLET_INELIGIBLE: "This wallet didn't have enough history before the theft to be covered, so this loss can't be paid.",
   "Signature expired": "The request took too long, or your device's clock is off. Try again.",
   "Signature does not match": "That signature doesn't match your staking wallet. Connect the wallet you staked with.",
   TooManyWallets: "You've already added the most wallets you can cover.",

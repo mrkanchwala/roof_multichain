@@ -20,7 +20,7 @@ export function AboutSection() {
             the pool covers. If crypto is stolen from one of them through phishing, a bad approval or a stolen key, you file a claim and fixed rules work out the
             payout. It's automatic: up to 15 times your stake depending on the wallet's tier, and never more than you
             actually lost, paid back to the wallet you staked from. Today SAFU pays back crypto stolen from wallets.
-            Our scanner also detects protocol hacks.
+            Our scanner already detects smart contract exploits, and cover for them comes after the audit.
           </p>
           <p>
             <b>How claims get checked.</b> Our scanner reads the theft transaction straight from the chain it happened

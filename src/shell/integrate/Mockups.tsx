@@ -1,5 +1,5 @@
 // Mockups: an example partner app ("Acme Wallet", a made-up brand) on phone and desktop, with the
-// SAFU widget on its Protect screen. The widget has its own Stake / Cover / Claim / Payout tabs and
+// SAFU widget on its Cover screen. The widget has its own Stake / Cover / Claim / Payout tabs and
 // takes the partner's accent colour (--mk-accent). Both frames share one selected tab.
 import { useState, type ComponentType } from "react";
 import { RULES, STEPS, type StepName } from "./content";
@@ -10,7 +10,7 @@ function StakeScreen() {
   const pool = usePoolRuleText();
   return (
     <div className="mk-screen">
-      <div className="mk-title">Protect your wallets</div>
+      <div className="mk-title">Cover your wallets</div>
       <div className="mk-card">
         <div className="mk-small">Stake from this account</div>
         <div className="mk-big">10 USDC</div>
@@ -19,7 +19,7 @@ function StakeScreen() {
         <li>Covers up to {RULES.max_covered} wallets</li>
         <li>Code pays up to {pool.max_multiple} your stake if crypto is stolen</li>
       </ul>
-      <div className="mk-btn">Stake and protect</div>
+      <div className="mk-btn">Stake and cover</div>
     </div>
   );
 }
@@ -87,7 +87,7 @@ const SCREEN: Record<StepName, ComponentType> = {
 
 type TabProps = { screen: StepName; onSelect: (s: StepName) => void };
 
-/** The SAFU widget as it sits inside the partner's Protect screen. */
+/** The SAFU widget as it sits inside the partner's Cover screen. */
 function Widget({ screen, onSelect, label }: TabProps & { label: string }) {
   const Screen = SCREEN[screen];
   return (
@@ -117,7 +117,7 @@ function Logo() {
   );
 }
 
-const NAV = ["Home", "Swap", "Protect", "Settings"];
+const NAV = ["Home", "Swap", "Cover", "Settings"];
 
 function Phone(props: TabProps) {
   return (
@@ -127,11 +127,11 @@ function Phone(props: TabProps) {
         <Logo />
         <span className="mk-avatar" aria-hidden="true" />
       </div>
-      <div className="mk-page-title">Protect</div>
+      <div className="mk-page-title">Cover</div>
       <Widget {...props} label="Phone widget" />
       <nav className="mk-tabbar" aria-hidden="true">
         {NAV.map((n) => (
-          <span key={n} className={n === "Protect" ? "active" : ""}>
+          <span key={n} className={n === "Cover" ? "active" : ""}>
             {n}
           </span>
         ))}
@@ -148,19 +148,19 @@ function Desktop(props: TabProps) {
         <i />
         <i />
         <i />
-        <span>app.acme.example/protect</span>
+        <span>app.acme.example/cover</span>
       </div>
       <div className="mk-desk">
         <div className="mk-side" aria-hidden="true">
           <Logo />
           {["Portfolio", ...NAV.slice(1)].map((n) => (
-            <span key={n} className={n === "Protect" ? "active" : ""}>
+            <span key={n} className={n === "Cover" ? "active" : ""}>
               {n}
             </span>
           ))}
         </div>
         <div className="mk-desk-main">
-          <div className="mk-page-title">Protect</div>
+          <div className="mk-page-title">Cover</div>
           <Widget {...props} label="Desktop widget" />
         </div>
       </div>
@@ -174,7 +174,7 @@ export function Mockups() {
   return (
     <div className="mk">
       <p>
-        An example app with SAFU on its Protect screen: the widget looks the same in every app type, takes your
+        An example app with SAFU on its Cover screen: the widget looks the same in every app type, takes your
         colours and switches when you tap Stake, Cover, Claim or Payout inside it.
       </p>
       <div className="mk-frames">

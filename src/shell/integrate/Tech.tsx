@@ -79,7 +79,7 @@ export function Flow() {
 /** Contract addresses (from the network config), audit status and how to reach us. */
 export function Trust() {
   const contracts = [
-    { k: "Protection pool", v: POOL.contracts.pool },
+    { k: "Pool contract", v: POOL.contracts.pool },
     { k: "Covered-wallet registry", v: POOL.contracts.registry },
   ];
   return (

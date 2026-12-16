@@ -89,7 +89,7 @@ function Gone() {
 function Done() {
   return (
     <div className="step-pending">
-      <div className="k">Done. This wallet is covered.</div>
+      <div className="k">This wallet is covered.</div>
       <a className="primary-action proof-wallet" href={backHref()}>Back to SAFU</a>
     </div>
   );

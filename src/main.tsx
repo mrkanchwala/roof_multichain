@@ -1,10 +1,11 @@
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import "./shell/index.css";
 import App from "./App.tsx";
 import { loadAdapter } from "./chains/registry";
 import { codeFromPath } from "./shell/proof/phoneLinks";
-import { ProvePage } from "./shell/proof/ProvePage";
+// The proof page carries every chain's send code (wallet kits): its own chunk, loaded only on /prove/<code>.
+const ProvePage = lazy(() => import("./shell/proof/ProvePage").then((m) => ({ default: m.ProvePage })));
 
 const root = createRoot(document.getElementById("root")!);
 
@@ -19,7 +20,13 @@ Promise.resolve()
     root.render(
       <StrictMode>
         <Provider>
-          {code ? <ProvePage code={code} {...adapter.proof} /> : <App adapter={adapter} />}
+          {code ? (
+            <Suspense fallback={null}>
+              <ProvePage code={code} {...adapter.proof} />
+            </Suspense>
+          ) : (
+            <App adapter={adapter} />
+          )}
         </Provider>
       </StrictMode>,
     );

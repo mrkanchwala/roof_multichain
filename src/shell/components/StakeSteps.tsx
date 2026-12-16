@@ -4,7 +4,7 @@ import { FAQ_ANSWER, faqAnswerHref } from "../lib/links";
 
 // The Stake tab's two steps, shared by every pool (B19 after the Tetra tester feedback, shared 16 Nov):
 //   1 Stake: open until staked, then one line; "Manage stake" reopens it.
-//   2 Cover your wallets: locked until staked; amber "Not protected yet" at 0, green once one is covered.
+//   2 Cover your wallets: locked until staked; amber "0/3 covered" at 0, green once one is covered.
 // Each pool's StakePanel owns its data and actions and passes them in; this file owns the layout and words.
 
 /** First and last 4 characters: a full address breaks the phone layout (B18). */
@@ -28,8 +28,8 @@ export function coverRows(known: CoverRow[], count: number | null): { rows: Cove
 export function coverStatus(staked: boolean, count: number | null, max: number): { text: string; cls: string } {
   if (!staked) return { text: `${count ?? 0}/${max}`, cls: "" };
   if (count === null) return { text: "Checking…", cls: "" };
-  if (count === 0) return { text: `0/${max} · Not protected yet`, cls: "warn" };
-  return { text: `${count}/${max} · Protected`, cls: "ok" };
+  if (count === 0) return { text: `0/${max} covered`, cls: "warn" };
+  return { text: `${count}/${max} covered`, cls: "ok" };
 }
 
 export function StakeOpenStep({ range, amount, setAmount, unit, canStake, running, label, onStake, status, children }: {
