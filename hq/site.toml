@@ -141,10 +141,10 @@ bd_intake = "https://docs.google.com/forms/d/e/1FAIpQLSefYrJjgxzJrHJe59U7BFottI7
 [chains]
 # The pools this build serves. Only enabled chains are bundled (B42 review A3: a disabled
 # chain's code and addresses must never reach the public site).
-# Solana off on this branch (B54, 9 Dec): config/solana.* now describe the USDC pool under audit
-# (safu_solana tag audit-freeze-2026-11-18); this site's Solana screens are the old SOL pool's. The
-# USDC pool's screens come in with the B10 switchover (SOLANA_USDC_SWITCHOVER.md).
-enabled = ["stellar"]
+# Solana on (founder 16 Dec, B52): the USDC pool under audit (safu_solana tag audit-freeze-2026-11-18,
+# config/solana.*) on devnet, with B54 live values and the B52 covered-wallet flow. One site for both
+# pools; solana.safustaking.com retires (B42 cleanup, via /deploy).
+enabled = ["stellar", "solana"]
 default = "stellar"
 
 [chains.labels]
@@ -156,11 +156,13 @@ solana = "solana.testnet"
 # Which Solana cluster's pool the site serves: picks config/solana.<cluster>.json. Must match the claim API's
 # SAFU_SOLANA_CLUSTER (deploy_colosseum.sh checks the server's). devnet = the USDC pool under audit (see [chains] note).
 cluster = "devnet"
+# Same-origin prefix of the Solana pool's claim API (nginx: location /api/solana/...).
+api_base = "/api/solana"
 
 [guards]
 # Strings that must never appear in the built site (checked after every build by scripts/check-dist.mjs).
-# The Solana USDC pool (B10) stays hidden until grant news; this is its program id (safu_solana target/idl).
-never_ship = ["6nE296ZjUgVifngxv1Z5jWp4xvBexaBiepFHA8UVYC7X"]
+# Founder 16 Dec: the Solana USDC pool (program 6nE296Zj...) is shown on the one site, so its id left this list.
+never_ship = []
 # Size budget per built JS file, in KB, uncompressed (CIE P-2, 16 Nov). Set just above today's sizes:
 # entry 258 KB, largest chunk 565 KB (the Stellar adapter). Growth past either fails the build; raise one
 # only on purpose, in the same commit as the code that needs it.

@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import type { FriendlyError } from "../lib/friendly-error";
 
 export type TxAction = {
+  isRunning?: boolean;
   isError: boolean;
   isSuccess?: boolean;
   error: unknown;
@@ -16,8 +17,11 @@ export type TxAction = {
 export function makeTxStatus(
   toFriendly: (error: unknown) => FriendlyError,
   explorerUrl: (ref: string) => string | null,
+  /** Optional line while the action runs (a pool that may ask the wallet twice says so). */
+  runningText?: string,
 ): ComponentType<{ action: TxAction }> {
   return function TxStatus({ action }) {
+    if (action.isRunning && runningText) return <div className="tx-status">{runningText}</div>;
     if (action.isError) {
       const friendly = toFriendly(action.error);
       if (friendly.cancelled) return null;

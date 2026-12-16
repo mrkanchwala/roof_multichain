@@ -83,14 +83,16 @@ function liquidityConfig() {
 // the same two files its claim API reads) are baked in only when hq/site.toml
 // enables Solana. __CHAIN_SOLANA__ is a build constant, so with Solana off the registry's import is dead
 // code and none of the Solana pool's code or addresses reach the bundle (review A3).
-function solanaDefines(chains: { enabled: string[]; solana?: { cluster?: string } }) {
+function solanaDefines(chains: { enabled: string[]; solana?: { cluster?: string; api_base?: string } }) {
   const on = chains.enabled.includes('solana')
   const cluster = chains.solana?.cluster
+  const apiBase = chains.solana?.api_base
   if (on && !cluster) throw new Error('hq/site.toml: [chains.solana] cluster is missing')
+  if (on && !apiBase) throw new Error('hq/site.toml: [chains.solana] api_base is missing')
   const read = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'))
   return {
     __CHAIN_SOLANA__: JSON.stringify(on),
-    __SOL_POOL__: on ? JSON.stringify(read(`./config/solana.${cluster}.json`)) : 'null',
+    __SOL_POOL__: on ? JSON.stringify({ ...read(`./config/solana.${cluster}.json`), apiBase }) : 'null',
     __SOL_IDL__: on ? JSON.stringify(read('./config/solana.idl.json')) : 'null',
   }
 }

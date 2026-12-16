@@ -7,11 +7,12 @@ import { StakePanel } from "./components/StakePanel";
 import { WalletButton } from "./components/WalletButton";
 import { ClientProvider, useClient } from "./lib/client";
 import { POOL } from "./lib/pool";
-import { fmtSol, stakeBounds } from "./lib/reads";
+import { fmtUsdc, stakeBounds } from "./lib/reads";
 import { usePool } from "./lib/usePool";
 
-// The Solana pool (B42, founder 16 Nov): the Colosseum devnet SOL pool that solana.safustaking.com served,
-// ported from safu_solana e32e0af + the 31 Oct wording patches. Not the USDC pool (hidden until the grant).
+// The Solana pool (B42 one site, B52 16 Dec): the Solana USDC pool under audit (safu_solana tag
+// audit-freeze-2026-11-18, program in config/solana.idl.json) on devnet, with B54's live values and B52's
+// shared covered-wallet flow. Replaces the Colosseum SOL pool that solana.safustaking.com served (founder 16 Dec).
 
 const NET = POOL.cluster === "devnet" ? "Solana devnet" : "a local Solana test chain";
 
@@ -28,9 +29,9 @@ function Badge() {
 function Hero() {
   return (
     <p>
-      A shared SOL pool on Solana. Stake, register the wallets you want covered, and if crypto is stolen from one
-      through phishing, a bad approval or a stolen key, the payout comes back to you in SOL. While it waits, the
-      pool's SOL earns staking yield through Marinade.
+      A shared USDC pool on Solana. Stake, register the wallets you want covered, and if crypto is stolen from one
+      through phishing, a bad approval or a stolen key, the payout comes back to you in USDC. While it waits, most of
+      the pool's USDC is lent on Kamino, and the yield is shared with stakers.
     </p>
   );
 }
@@ -47,10 +48,10 @@ function FilePanel() {
 function Numbers() {
   const { pool } = usePool();
   const stats = [
-    { v: pool ? fmtSol(pool.total_staked, 2) : "--", k: "SOL staked" },
+    { v: pool ? fmtUsdc(pool.total_staked) : "--", k: "USDC staked" },
     { v: pool ? pool.total_stakers.toString() : "--", k: "Stakers" },
-    { v: pool ? fmtSol(pool.total_backed, 2) : "--", k: "SOL backing" },
-    { v: pool ? fmtSol(stakeBounds(pool).max, 2) : "--", k: "Max stake (SOL)" },
+    { v: pool ? fmtUsdc(pool.total_backed) : "--", k: "USDC backing" },
+    { v: pool ? fmtUsdc(stakeBounds(pool).max) : "--", k: "Max stake (USDC)" },
   ];
   return (
     <section className="numbers">
@@ -70,7 +71,7 @@ function Numbers() {
   );
 }
 
-/** The Solana test pool (SOL on Solana devnet, Marinade yield). */
+/** The Solana USDC pool (devnet, Kamino yield). */
 export const solana: ChainAdapter = {
   id: "solana",
   Provider: ClientProvider,

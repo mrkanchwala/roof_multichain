@@ -9,17 +9,14 @@ export interface PoolConfig {
   rpcUrl: string;
   /** Same-origin chain-read path on the deployed site (the claim API relays it); unset = rpcUrl. */
   siteRpcPath?: string;
-  /** Same-origin prefix of this pool's claim API on the one site (nginx routes it to its backend). */
+  /** Same-origin prefix of this pool's claim API on the one site: hq/site.toml [chains.solana] api_base,
+   *  added at build time by vite.config.ts (nginx routes it to the Solana pool's backend). */
   apiBase: string;
-  /** Block-explorer link for a transaction, `{tx}` replaced by its signature. */
-  explorerTx: string;
-  poolCapLamports: number;
   computeUnitLimit: number;
-  /** The server counts matured backing of at least this many lamports; smaller amounts the backer presses. */
-  crankMinLamports: number;
+  /** Highest priority fee a transaction pays, micro-lamports per compute unit. */
+  maxComputeUnitPrice: number;
   /** SPL Memo v2: the stake carries the page's sign-in memo (B52 stake pass, lib/stakePass.ts). */
   memoProgram: string;
-  marinade: { program: string; state: string; msolMint: string };
 }
 
 export type IdlType =
@@ -35,13 +32,14 @@ export type IdlAccountItem = {
   writable?: boolean;
   signer?: boolean;
   address?: string;
+  optional?: boolean;
   pda?: { seeds: IdlSeed[]; program?: unknown };
   accounts?: IdlAccountItem[];
 };
 export interface Idl {
   address: string;
   constants: { name: string; type: string; value: string }[];
-  instructions: { name: string; discriminator: number[]; args: IdlField[]; accounts: IdlAccountItem[] }[];
+  instructions: { name: string; discriminator: number[]; args: IdlField[]; accounts: IdlAccountItem[]; returns?: IdlType }[];
   accounts: { name: string; discriminator: number[] }[];
   types: { name: string; type: { kind: "struct"; fields: IdlField[] } | { kind: "enum"; variants: { name: string }[] } }[];
   errors?: { code: number; name: string; msg?: string }[];
@@ -71,11 +69,17 @@ export function setting(pool: { settings: bigint[] }, name: string): bigint {
   return pool.settings[Number(num(`SETTING_${name}`))];
 }
 
+/** A pubkey constant from the IDL (Kamino's program id and null key). */
+export function pubkey(name: string): string {
+  return rawConstant(name).value;
+}
+
 /** A byte-string constant from the IDL (PDA seeds, the approval domain). */
 export function bytes(name: string): Uint8Array {
   return new Uint8Array(JSON.parse(rawConstant(name).value) as number[]);
 }
 
 export function explorerTx(sig: string): string {
-  return POOL.explorerTx.replace("{tx}", sig);
+  const q = POOL.cluster === "localnet" ? `cluster=custom&customUrl=${encodeURIComponent(POOL.rpcUrl)}` : `cluster=${POOL.cluster}`;
+  return `https://explorer.solana.com/tx/${sig}?${q}`;
 }

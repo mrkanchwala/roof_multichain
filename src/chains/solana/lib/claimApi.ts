@@ -1,6 +1,7 @@
 // Talks to backend/colosseum_app.py (the claim API). Message formats MUST stay byte-identical with it:
-//   SAFU_SOLANA_COVERED_WALLET:v2:{staker}:{chain}:{wallet}:{ts}
-//   SAFU_SOLANA_CLAIM:v1:{staker}:{tx1,tx2,...}:{ts}
+//   SAFU_SOLANA_COVERED_WALLET:v3:{cluster}:{staker}:{chain}:{wallet}:{ts}
+//   SAFU_SOLANA_CLAIM:v2:{cluster}:{staker}:{tx1,tx2,...}:{ts}
+// The cluster is named so a devnet signature never works on another cluster.
 // The staking wallet signs each one (Solana signMessage). Nothing about the payout is typed in: the
 // backend reads the loss, the hack time and the tier from the chain, and the oracle submits the claim.
 import { SCAN_MS, postJson } from "../../../shell/lib/http";
@@ -13,8 +14,8 @@ import type { BatchRowResult } from "../../../shell/cover/rows";
 import { STAKE_PASS_PATH, buildSignIn, fetchNonce, passFromConnect, postSignIn } from "../../../shell/lib/signInMessage";
 import type { StakerPass } from "../../../shell/lib/stakerSession";
 
-/** Chains a covered wallet can be on. Ethereum is Sepolia while the pool is on devnet. */
-export type CoverChain = "solana" | "sepolia";
+/** Chains a covered wallet can be on. Ethereum is Sepolia and Stellar is testnet while the pool is on devnet. */
+export type CoverChain = "solana" | "sepolia" | "stellar";
 
 export type CoveredWalletResponse = {
   staker: string;
@@ -39,7 +40,7 @@ export type FileClaimResult = {
   tx_signature: string;
   staker: string;
   wallets: string[];
-  entitlement_lamports: number;
+  entitlement_usdc: number; // USDC base units
   tier: string;
   demo_mode: Record<string, string>;
 };
@@ -128,6 +129,6 @@ export function confirmCoveredWallet(
 export async function fileClaim(client: AppClient, staker: string, txHashes: string[]): Promise<FileClaimResult> {
   const tx_hashes = txHashes.map((t) => t.trim());
   const timestamp = now();
-  const signature = await client.signMessage(`SAFU_SOLANA_CLAIM:v1:${staker}:${tx_hashes.join(",")}:${timestamp}`);
+  const signature = await client.signMessage(`SAFU_SOLANA_CLAIM:v2:${POOL.cluster}:${staker}:${tx_hashes.join(",")}:${timestamp}`);
   return postJson(`${POOL.apiBase}/claim`, { staker, tx_hashes, timestamp, signature }, SCAN_MS);
 }

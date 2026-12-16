@@ -1,48 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAction, useClient } from "../lib/client";
 import { claimYield, stake, withdraw } from "../lib/actions";
-import { ProofBox } from "../../../shell/proof/ProofBox";
-import { poolParam, proofTarget } from "../../../shell/proof/target";
+import { poolParam } from "../../../shell/proof/target";
 import { PROOF_NET } from "../lib/proofNet";
-import { addCoveredWallet, confirmCoveredWallet, passFromStake, signInForCover } from "../lib/claimApi";
+import { coverAdapters, coverPassUntil, passFromStake } from "../lib/claimApi";
 import { newStakeSecret } from "../lib/stakePass";
-import { useSignInForCover } from "../../../shell/lib/useSignInForCover";
-import type { CoverChain, CoveredWalletResponse } from "../lib/claimApi";
 import { num, setting } from "../lib/pool";
-import { unstakeFeeBps } from "../lib/program";
-import { fmtSol, parseSol, readCoveredCount, readCoveredWallets, readMyStake, refreshSoon, rememberCoveredWallet, stakeBounds, withdrawCheck } from "../lib/reads";
-import type { CoveredWallet, MyStake } from "../lib/reads";
+import { fmtUsdc, parseUsdc, readCoveredCount, readMyStake, refreshSoon, stakeBounds, tierRatios, withdrawCheck } from "../lib/reads";
+import type { MyStake } from "../lib/reads";
 import { usePool } from "../lib/usePool";
 import { toFriendlyError } from "../lib/friendly-error";
 import { TxStatus } from "./TxStatus";
-import {
-  AddAnotherLink, AddWalletForm, CoverFoldedStep, CoverLockedStep, CoverOpenStep,  StakeDoneStep, StakeManageStep,
-  StakeOpenStep, StepStats, WalletMsg, coverRows, coverStatus, shortAddr,
-} from "../../../shell/components/StakeSteps";
+import { CoverFlow } from "../../../shell/cover/CoverFlow";
+import { StakeDoneStep, StakeManageStep, StakeOpenStep, StepStats } from "../../../shell/components/StakeSteps";
 
-// Stake tab. SOL goes into the pool, which deploys most of it to Marinade (mSOL) for yield. Payouts
-// (withdrawal, yield, claim payouts) go back to the staking wallet. Covered wallets are separate
-// wallets proven by a self-transfer; the staking wallet itself can never be one (burn-wallet staking,
-// same rule as the multichain site, enforced by the claim API too).
+// Stake tab of the Solana USDC pool (safu_solana tag audit-freeze-2026-11-18, B10 + B54 live values).
+// USDC goes into the pool, which lends most of it on Kamino for yield. Above the max stake, the rest of a
+// deposit goes in as backing (the program splits it). Payouts (withdrawal, yield, claim payouts) go back to
+// the staking wallet. Covered wallets: the shared B52 flow (shell/cover/CoverFlow.tsx), the same one the
+// Stellar pool uses: 1 Stake -> 2 Add covered wallets (one approval for up to 3) -> 3 Prove it's yours.
+// The cap comes from the program's IDL; the claim API enforces the same number.
 const MAX_COVERED_WALLETS = Number(num("MAX_COVERED_WALLETS"));
-const WALLETS_TEXT = MAX_COVERED_WALLETS === 1 ? "1 wallet" : `${MAX_COVERED_WALLETS} wallets`;
-// Covered wallets can be on Solana or Ethereum, any mix. The API checks the same address formats.
-const CHAINS: { id: CoverChain; label: string; placeholder: string; valid: (a: string) => boolean }[] = [
-  { id: "solana", label: "Solana", placeholder: "Solana wallet address", valid: (a) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a) },
-  { id: "sepolia", label: "Ethereum (Sepolia)", placeholder: "Ethereum address (0x...)", valid: (a) => /^0x[0-9a-fA-F]{40}$/.test(a) },
-];
-const chainLabel = (id?: string) => CHAINS.find((c) => c.id === (id ?? "solana"))?.label ?? id ?? "Solana";
-const RATIOS = [num("TIER_A_RATIO"), num("TIER_B_RATIO"), num("TIER_C_RATIO")];
-
-export function FeeNote({ bps }: { bps: number | null }) {
-  if (bps === null) return null;
-  return (
-    <div className="ramp-disclosure" style={{ marginTop: 8 }}>
-      If the pool has to unstake mSOL to pay you, Marinade's fee on that part comes out of the payment
-      (about {(bps / 100).toFixed(2)}% right now). Usually the pool has enough SOL on hand and there is no fee.
-    </div>
-  );
-}
 
 export function StakePanel() {
   const client = useClient();
@@ -50,20 +28,11 @@ export function StakePanel() {
   const [refreshKey, setRefreshKey] = useState(0);
   const { pool } = usePool(refreshKey);
   const [myStake, setMyStake] = useState<MyStake | null>(null);
-  const [feeBps, setFeeBps] = useState<number | null>(null);
-  const [coveredWallets, setCoveredWallets] = useState<CoveredWallet[]>([]);
-
-  const [stakeAmount, setStakeAmount] = useState("");
-  const [withdrawAmount, setWithdrawAmount] = useState("");
-  const [newWallet, setNewWallet] = useState("");
-  const [newChain, setNewChain] = useState<CoverChain>("solana");
-  const [pending, setPending] = useState<CoveredWalletResponse | null>(null);
-  const [walletMsg, setWalletMsg] = useState<string | null>(null);
-  const [walletBusy, setWalletBusy] = useState(false);
   // The program's own count (any browser); null = still checking or the read failed, which never shows green.
   const [coveredCount, setCoveredCount] = useState<number | null>(null);
+  const [stakeAmount, setStakeAmount] = useState("");
+  const [withdrawAmount, setWithdrawAmount] = useState("");
   const [manageOpen, setManageOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,18 +50,9 @@ export function StakePanel() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!pool || !staker) {
-        setMyStake(null);
-        setCoveredWallets(staker ? readCoveredWallets(staker) : []);
-        return;
-      }
+      if (!pool || !staker) return setMyStake(null);
       const s = await readMyStake(pool, staker).catch(() => null);
-      const fee = s && s.amount > 0n ? await unstakeFeeBps(pool, s.amount + s.yieldOwed).catch(() => null) : null;
-      if (!cancelled) {
-        setMyStake(s);
-        setFeeBps(fee);
-        setCoveredWallets(readCoveredWallets(staker));
-      }
+      if (!cancelled) setMyStake(s);
     })();
     return () => {
       cancelled = true;
@@ -100,176 +60,109 @@ export function StakePanel() {
   }, [pool, staker]);
 
   const bounds = pool ? stakeBounds(pool) : null;
-  const lamports = parseSol(stakeAmount);
-  const amountValid = !!bounds && lamports !== null && lamports >= bounds.min && lamports <= bounds.max;
+  const units = parseUsdc(stakeAmount);
+  const amountValid = !!bounds && units !== null && units >= bounds.min;
+  const overflow = bounds && units !== null && units > bounds.max ? units - bounds.max : 0n;
   const live = !!myStake && !myStake.forfeited;
   const done = () => refreshSoon(() => setRefreshKey((k) => k + 1));
 
-  // B52 (decision 4): staked, no covered wallet yet -> sign in once now, so adding asks nothing.
-  const signIn = useCallback((s: string) => signInForCover(client, s), [client]);
-  const { alreadyHandled } = useSignInForCover(staker, live, coveredCount, signIn);
+  // B52: the stake carries a memo, so the stake itself unlocks adding (no prompt). If that pass can't be
+  // had, step 2's one approval asks for it (spec §1: no unasked sign-in after staking).
   // Clear the amount only once it went through: a declined or failed send keeps it for a retry.
-  // B52: the stake carries a memo, so the stake itself unlocks adding (no prompt); if that pass can't
-  // be had, sign in once right after (decision 1).
   const stakeAction = useAction(async () => {
     const { secret, memo } = await newStakeSecret();
-    if (staker) alreadyHandled(staker);
-    const sig = await stake(client, pool, lamports ?? 0n, memo).finally(done);
+    const sig = await stake(client, pool, units ?? 0n, memo).finally(done);
     setStakeAmount("");
-    if (staker && !(await passFromStake(staker, sig, secret))) signIn(staker).catch(() => undefined);
+    if (staker) await passFromStake(staker, sig, secret);
     return sig;
   });
   // Blank = the whole stake. A part must leave at least the min stake (checked here and on-chain).
-  const withdrawLamports = withdrawAmount.trim() === "" ? (myStake?.amount ?? 0n) : parseSol(withdrawAmount);
+  const withdrawUnits = withdrawAmount.trim() === "" ? (myStake?.amount ?? 0n) : parseUsdc(withdrawAmount);
   const withdrawProblem =
-    live && pool ? (withdrawLamports === null ? "Enter an amount in SOL." : withdrawCheck(pool, myStake.amount, withdrawLamports)) : null;
-  const withdrawAction = useAction(() => withdraw(client, pool, withdrawLamports ?? 0n).then((r) => (setWithdrawAmount(""), r)).finally(done));
+    live && pool ? (withdrawUnits === null ? "Enter an amount in USDC." : withdrawCheck(pool, myStake.amount, withdrawUnits)) : null;
+  const withdrawAction = useAction(() => withdraw(client, pool, withdrawUnits ?? 0n).then((r) => (setWithdrawAmount(""), r)).finally(done));
   const takeYieldAction = useAction(() => claimYield(client, pool).finally(done));
 
-  function registered(r: CoveredWalletResponse) {
-    if (!staker) return;
-    const row = rememberCoveredWallet(staker, r.chain, r.wallet, r.registered_at ?? Math.floor(Date.now() / 1000));
-    setCoveredWallets((cur) => (cur.some((w) => (w.chain ?? "solana") === row.chain && w.wallet === row.wallet) ? cur : [...cur, row]));
-    setPending(null);
-    setNewWallet("");
-    setWalletMsg(r.onchain && r.onchain !== "written" ? "Registered. The on-chain copy will follow shortly." : "Registered.");
-    setAddOpen(false);
-    done();
-  }
-
-  async function addWallet() {
-    setWalletMsg(null);
-    if (!staker) return setWalletMsg("Connect a wallet first.");
-    if (!live) return setWalletMsg("Stake first, then add the wallets you want covered.");
-    if (coveredWallets.length >= MAX_COVERED_WALLETS) return setWalletMsg(`You can cover at most ${WALLETS_TEXT}.`);
-    const w = newWallet.trim();
-    if (!w) return setWalletMsg("Enter a wallet address.");
-    const chain = CHAINS.find((c) => c.id === newChain)!;
-    if (!chain.valid(w)) return setWalletMsg(`That isn't a valid ${chain.label} address. Check it and try again.`);
-    if (w === staker) return setWalletMsg("A covered wallet can't be your staking wallet. Cover the wallets that hold your money.");
-    setWalletBusy(true);
-    try {
-      const r = await addCoveredWallet(client, staker, newChain, w);
-      if (r.status === "registered") registered(r);
-      else setPending(r);
-    } catch (e) {
-      setWalletMsg(toFriendlyError(e).message);
-    } finally {
-      setWalletBusy(false);
-    }
-  }
-
-  // B52: the proof box asks this after its own send (with the tx id) and every few seconds after.
-  async function confirmProof(proofTx?: string | null): Promise<boolean> {
-    if (!pending || !staker) return false;
-    try {
-      const r = await confirmCoveredWallet(staker, pending.chain, pending.wallet, proofTx);
-      if (r.status !== "registered") return false;
-      registered(r);
-      return true;
-    } catch (e) {
-      setWalletMsg(toFriendlyError(e).message);
-      return false;
-    }
-  }
-
-  const n = coveredCount;
-  const protectedNow = live && n !== null && n > 0;
-  const full = n !== null && n >= MAX_COVERED_WALLETS;
-  const status = coverStatus(live, n, MAX_COVERED_WALLETS);
-  const { rows } = coverRows(
-    coveredWallets.map((w) => ({ key: `${w.chain ?? "solana"}-${w.wallet}`, label: chainLabel(w.chain), addr: shortAddr(w.wallet) })),
-    n,
-  );
+  const ratios = pool ? tierRatios(pool, myStake) : null;
 
   return (
     <div className="panel">
       <div>
-        {!myStake ? (
-          <StakeOpenStep
-            range={bounds ? `${fmtSol(bounds.min, 2)}–${fmtSol(bounds.max, 2)} SOL` : " "}
-            amount={stakeAmount} setAmount={setStakeAmount} unit="SOL"
-            canStake={!!staker && amountValid} running={stakeAction.isRunning}
-            label="Stake" onStake={() => stakeAction.dispatch()} status={<TxStatus action={stakeAction} />}
-          />
-        ) : !manageOpen ? (
-          <StakeDoneStep
-            title={myStake.forfeited ? "Stake used to pay a claim" : `Staked ${fmtSol(myStake.amount)} SOL`}
-            onManage={() => setManageOpen(true)}
-          />
-        ) : (
-          <StakeManageStep
-            onClose={() => setManageOpen(false)}
-            rows={[
-              { k: "Staked", v: `${fmtSol(myStake.amount)} SOL` },
-              { k: "Yield earned", v: `${fmtSol(myStake.yieldOwed, 6)} SOL` },
-              ...(myStake.forfeited ? [{ k: "Status", v: "Used to pay a claim" }] : []),
-            ]}
-          >
-            {live ? (
-              <>
-                <div className="field-group" style={{ marginTop: 8 }}>
-                  <div className="field-label">
-                    <span>Withdraw</span>
-                    <span>blank = all of it</span>
-                  </div>
-                  <div className="field-input">
-                    <input placeholder={fmtSol(myStake.amount)} value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} inputMode="decimal" aria-label="Amount to withdraw in SOL" />
-                    <span className="unit">SOL</span>
-                  </div>
-                  {withdrawAmount.trim() !== "" && withdrawProblem ? <div className="ramp-disclosure">{withdrawProblem}</div> : null}
+        <CoverFlow
+          pool="solana" staker={staker} staked={live} walletName={client.walletName ?? "your wallet"}
+          stakingWallets={[staker]} evm="sepolia" max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
+          passUntil={staker ? coverPassUntil(staker) : null} net={PROOF_NET} poolParam={poolParam()}
+          adapters={coverAdapters(client, staker)} onCovered={done} error={(e) => toFriendlyError(e).message}
+          lockedHint={myStake?.forfeited ? "This stake paid a claim, so its cover has ended. A wallet that had a claim paid can't stake again." : undefined}
+          stakeStep={!myStake ? (
+            <StakeOpenStep
+              range={bounds ? `${fmtUsdc(bounds.min)}–${fmtUsdc(bounds.max)} USDC` : " "}
+              amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
+              canStake={!!staker && amountValid} running={stakeAction.isRunning}
+              label="Stake" onStake={() => stakeAction.dispatch()} status={<TxStatus action={stakeAction} />}
+            >
+              {overflow > 0n && bounds ? (
+                <div className="step-hint">
+                  {fmtUsdc(bounds.max)} USDC becomes your stake (the max) and the other {fmtUsdc(overflow)} USDC backs the
+                  pool: it shares in the yield but gives no coverage, and taking it out works like any backing.
                 </div>
-                {myStake.yieldOwed > 0n ? (
-                  <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={takeYieldAction.isRunning} onClick={() => takeYieldAction.dispatch()}>
-                    {takeYieldAction.isRunning ? "Sending..." : `Take ${fmtSol(myStake.yieldOwed, 6)} SOL yield, keep my stake`}
+              ) : null}
+            </StakeOpenStep>
+          ) : !manageOpen ? (
+            <StakeDoneStep
+              title={myStake.forfeited ? "Stake used to pay a claim" : `Staked ${fmtUsdc(myStake.amount)} USDC`}
+              onManage={() => setManageOpen(true)}
+            />
+          ) : (
+            <StakeManageStep
+              onClose={() => setManageOpen(false)}
+              rows={[
+                { k: "Staked", v: `${fmtUsdc(myStake.amount)} USDC` },
+                { k: "Yield earned", v: `${fmtUsdc(myStake.yieldOwed, 6)} USDC` },
+                ...(myStake.forfeited ? [{ k: "Status", v: "Used to pay a claim" }] : []),
+              ]}
+            >
+              {live ? (
+                <>
+                  <div className="field-group">
+                    <div className="field-label">
+                      <span>Withdraw</span>
+                      <span>blank = all of it</span>
+                    </div>
+                    <div className="field-input">
+                      <input placeholder={fmtUsdc(myStake.amount)} value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)}
+                        inputMode="decimal" aria-label="Amount to withdraw in USDC" />
+                      <span className="unit">USDC</span>
+                    </div>
+                    {withdrawAmount.trim() !== "" && withdrawProblem ? <div className="ramp-disclosure">{withdrawProblem}</div> : null}
+                  </div>
+                  {myStake.yieldOwed > 0n ? (
+                    <button className="secondary-action cover-main" disabled={takeYieldAction.isRunning} onClick={() => takeYieldAction.dispatch()}>
+                      {takeYieldAction.isRunning ? "Sending..." : `Take ${fmtUsdc(myStake.yieldOwed, 6)} USDC yield, keep my stake`}
+                    </button>
+                  ) : null}
+                  <TxStatus action={takeYieldAction} />
+                  <button className="secondary-action cover-main" disabled={!!withdrawProblem || withdrawAction.isRunning} onClick={() => withdrawAction.dispatch()}>
+                    {withdrawAction.isRunning ? "Withdrawing..." : withdrawAmount.trim() === "" ? "Withdraw all + yield" : "Withdraw this + all yield"}
                   </button>
-                ) : null}
-                <TxStatus action={takeYieldAction} />
-                <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={!!withdrawProblem || withdrawAction.isRunning} onClick={() => withdrawAction.dispatch()}>
-                  {withdrawAction.isRunning ? "Withdrawing..." : withdrawAmount.trim() === "" ? "Withdraw all + yield" : "Withdraw this + all yield"}
-                </button>
-                <TxStatus action={withdrawAction} />
-                <FeeNote bps={feeBps} />
-                <div className="step-warn">
-                  Withdrawing all of it ends cover for your wallets; a part shrinks your cover with it. Money open claims still
-                  need stays in the pool until they're paid.
-                </div>
-              </>
-            ) : null}
-          </StakeManageStep>
-        )}
-
-        {myStake && manageOpen ? (
-          <CoverFoldedStep done={protectedNow} status={status} />
-        ) : !live ? (
-          <CoverLockedStep
-            status={status} ended={!myStake && n !== null && n > 0}
-            hint={myStake?.forfeited ? "This stake paid a claim, so its cover has ended. A wallet that had a claim paid can't stake again." : undefined}
-          />
-        ) : (
-          <CoverOpenStep done={protectedNow} status={status} count={n} rows={rows}>
-            {pending ? (
-              <ProofBox target={proofTarget(pending)} net={PROOF_NET} pool={poolParam()}
-                confirm={confirmProof} onCancel={() => setPending(null)} />
-            ) : full || n === null ? null : n === 0 || addOpen ? (
-              <AddWalletForm chains={CHAINS} chain={newChain} setChain={(c) => (setNewChain(c), setWalletMsg(null))}
-                value={newWallet} setValue={setNewWallet} placeholder={CHAINS.find((c) => c.id === newChain)!.placeholder}
-                busy={walletBusy} onAdd={addWallet} max={MAX_COVERED_WALLETS} where="on Solana or Ethereum" />
-            ) : (
-              <AddAnotherLink onClick={() => setAddOpen(true)} />
-            )}
-            <div className="step-hint">A loss on Ethereum is paid in SOL at the SOL price when the theft was detected.</div>
-            <WalletMsg text={walletMsg} />
-          </CoverOpenStep>
-        )}
+                  <TxStatus action={withdrawAction} />
+                  <div className="step-warn">
+                    Withdrawing all of it ends cover for your wallets; a part shrinks your cover with it. Money open claims still
+                    need stays in the pool until they're paid, so a withdrawal can wait. It's never lost.
+                  </div>
+                </>
+              ) : null}
+            </StakeManageStep>
+          )}
+        />
       </div>
 
       <div>
         <StepStats items={[
-          { k: "Pool cap", v: `${pool ? fmtSol(setting(pool, "POOL_CAP"), 0) : "--"} SOL` },
-          { k: "Total staked", v: `${pool ? fmtSol(pool.total_staked, 2) : "--"} SOL` },
+          { k: "Pool cap", v: `${pool ? fmtUsdc(setting(pool, "POOL_CAP"), 0) : "--"} USDC` },
+          { k: "Total staked", v: `${pool ? fmtUsdc(pool.total_staked) : "--"} USDC` },
           { k: "Stakers", v: pool ? pool.total_stakers.toString() : "--" },
-          { k: "Cover", v: `Up to ${RATIOS[0].toString()}x` },
+          { k: "Cover", v: ratios ? `Up to ${ratios[0].toString()}x` : "--" },
         ]} />
       </div>
     </div>
