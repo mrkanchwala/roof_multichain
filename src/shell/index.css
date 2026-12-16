@@ -375,40 +375,65 @@ header .social {
   max-width: 640px;
 }
 
-/* Pool switcher (B42): one pill per enabled pool, under the pool box (B52 spec §8). */
-.chain-switch {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-panel);
+/* Pool switcher (founder 16 Dec): the chain logos float left of the pool box, no frame and no words.
+   Grey when not chosen, the chain's own colour with a soft glow when chosen. A row above the box on a phone. */
+.pool-stage {
+  position: relative;
 }
-.chain-opt {
-  padding: 8px 16px;
-  border-radius: 999px;
-  font-size: 13.5px;
-  font-weight: 600;
+.chain-logos {
+  position: absolute;
+  top: 72px;
+  left: max(0px, calc(50% - 490px - 72px));
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.chain-logo {
+  --chain-color: var(--text);
+  display: block;
+  width: 36px;
+  height: 36px;
   color: var(--text-muted);
-  text-decoration: none;
+  opacity: 0.4;
+  filter: grayscale(1);
+  transition: opacity 0.2s, color 0.2s, filter 0.2s, transform 0.2s;
 }
-.chain-opt:hover {
-  color: var(--text);
+.chain-logo[data-chain="solana"] {
+  --chain-color: #14f195;
 }
-.chain-opt.active {
-  color: var(--text);
-  background: var(--bg-panel-alt);
-  box-shadow: inset 0 -2px 0 var(--brand-primary);
+.chain-logo[data-chain="stellar"] {
+  --chain-color: #ffffff;
 }
-.chain-opt:focus-visible {
+.chain-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.chain-logo:hover {
+  opacity: 0.75;
+  transform: scale(1.08);
+}
+.chain-logo.active {
+  color: var(--chain-color);
+  opacity: 1;
+  filter: drop-shadow(0 0 10px var(--chain-color));
+}
+.chain-logo:focus-visible {
   outline: 2px solid var(--brand-primary);
-  outline-offset: 2px;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+@media (max-width: 1180px) {
+  .chain-logos {
+    position: static;
+    flex-direction: row;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
 }
 
-
-/* B52 spec §8 home layout, founder 16 Dec: pitch left, scanner right (stacked on a phone); the pool switcher
-   on the left above the pool box, both in one narrower centred column (.pool-col). */
+/* B52 spec §8 home layout, founder 16 Dec: pitch left, scanner right (stacked on a phone); the pool box in one
+   narrower centred column (.pool-col), the chain logos floating at its left. */
 .hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -429,11 +454,6 @@ header .social {
   max-width: 980px;
   margin-left: auto;
   margin-right: auto;
-}
-.pool-switch {
-  display: flex;
-  justify-content: flex-start;
-  padding-bottom: 16px;
 }
 
 /* Hero scan bar (M34): one box + Scan, a result card. Matches the hero text width; the label stays small so

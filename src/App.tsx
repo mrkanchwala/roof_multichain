@@ -7,9 +7,11 @@ import { Whitepaper } from "./shell/components/Whitepaper";
 import { Protocols } from "./shell/components/Protocols";
 import { Faq } from "./shell/components/Faq";
 import { ScanBar } from "./shell/components/ScanBar";
+import { SolanaIcon, StellarIcon } from "./shell/components/Icons";
 import { SITE } from "./shell/lib/site";
 import { HOME_PATH, SCAN_ID, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
 import type { View } from "./shell/lib/links";
+import type { ReactNode } from "react";
 import type { ChainAdapter, PoolTab } from "./chains/types";
 
 // The Liquidity tab runs the pool model in web workers: its own chunk, loaded only when opened.
@@ -119,20 +121,23 @@ function ExplainerPage({ view, onBack }: { view: View; onBack: () => void }) {
   return <Faq onBack={onBack} />;
 }
 
-/** The pool switcher (B42): one button per enabled chain, hidden when only one is enabled. Switching loads
- *  the other pool's page (`?chain=`), so its own wallet code loads. Shown on the home page only, above the
- *  pool box (founder 16 Dec). */
+/** The pool switcher (B42): one floating chain logo per enabled pool, left of the pool box (founder 16 Dec):
+ *  grey when not chosen, the chain's own colour when chosen. Switching loads the other pool's page
+ *  (`?chain=`), so its own wallet code loads. Hidden when only one pool is enabled. */
+const CHAIN_LOGO: Record<string, ReactNode> = { stellar: <StellarIcon />, solana: <SolanaIcon /> };
+
 function ChainSwitcher({ current }: { current: string }) {
   if (SITE.chains.enabled.length < 2) return null;
   const href = (id: string) => `${HOME_PATH}?chain=${id}`;
   return (
-    <div className="chain-switch" role="group" aria-label="Pool">
+    <nav className="chain-logos" aria-label="Pool">
       {SITE.chains.enabled.map((id) => (
-        <a key={id} href={href(id)} className={`chain-opt${id === current ? " active" : ""}`} aria-current={id === current}>
-          {SITE.chains.labels[id]}
+        <a key={id} href={href(id)} data-chain={id} className={`chain-logo${id === current ? " active" : ""}`}
+          aria-current={id === current} aria-label={SITE.chains.labels[id]} title={SITE.chains.labels[id]}>
+          {CHAIN_LOGO[id] ?? SITE.chains.labels[id]}
         </a>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -140,7 +145,8 @@ function Dapp({ adapter, tab, setTab }: { adapter: ChainAdapter; tab: PoolTab; s
   const Panel = adapter.panels[tab];
   return (
     <section className="dapp">
-      <div className="wrap">
+      <div className="wrap pool-stage">
+        <ChainSwitcher current={adapter.id} />
         <div className="dapp-shell pool-col">
           <div className="tabs">
             {TABS.map((t) => (
@@ -195,8 +201,8 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
       <Badge />
       {header}
 
-      {/* B52 spec §8, founder 16 Dec: the pitch on the left, the scanner on the right; the pool switcher, then
-          the pool box, both in one narrower centred column; no reading links under the box (the header has FAQ and
+      {/* B52 spec §8, founder 16 Dec: the pitch on the left, the scanner on the right; the pool box in one
+          narrower centred column with the chain logos floating at its left; no reading links under the box (the header has FAQ and
           Whitepaper). No short "What is SAFU?" or pool-numbers section: the About section says it and the box
           shows the numbers. Stacked on a phone. */}
       <section className="hero">
@@ -215,11 +221,6 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
         </div>
       </section>
 
-      <div className="wrap">
-        <div className="pool-col pool-switch">
-          <ChainSwitcher current={adapter.id} />
-        </div>
-      </div>
 
       <Dapp adapter={adapter} tab={tab} setTab={setTab} />
 
