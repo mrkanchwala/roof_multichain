@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAction, useClient } from "../lib/client";
 import { claimYield, stake, withdraw } from "../lib/actions";
-import { addCoveredWallet, confirmCoveredWallet } from "../lib/claimApi";
+import { ProofBox } from "../../../shell/proof/ProofBox";
+import { poolParam, proofTarget } from "../../../shell/proof/target";
+import { PROOF_NET } from "../lib/proofNet";
+import { addCoveredWallet, confirmCoveredWallet, passFromStake, signInForCover } from "../lib/claimApi";
+import { newStakeSecret } from "../lib/stakePass";
+import { useSignInForCover } from "../../../shell/lib/useSignInForCover";
 import type { CoverChain, CoveredWalletResponse } from "../lib/claimApi";
 import { num, setting } from "../lib/pool";
 import { unstakeFeeBps } from "../lib/program";
@@ -11,7 +16,7 @@ import { usePool } from "../lib/usePool";
 import { toFriendlyError } from "../lib/friendly-error";
 import { TxStatus } from "./TxStatus";
 import {
-  AddAnotherLink, AddWalletForm, CoverFoldedStep, CoverLockedStep, CoverOpenStep, ProofBox, StakeDoneStep, StakeManageStep,
+  AddAnotherLink, AddWalletForm, CoverFoldedStep, CoverLockedStep, CoverOpenStep,  StakeDoneStep, StakeManageStep,
   StakeOpenStep, StepStats, WalletMsg, coverRows, coverStatus, shortAddr,
 } from "../../../shell/components/StakeSteps";
 
@@ -100,8 +105,20 @@ export function StakePanel() {
   const live = !!myStake && !myStake.forfeited;
   const done = () => refreshSoon(() => setRefreshKey((k) => k + 1));
 
+  // B52 (decision 4): staked, no covered wallet yet -> sign in once now, so adding asks nothing.
+  const signIn = useCallback((s: string) => signInForCover(client, s), [client]);
+  const { alreadyHandled } = useSignInForCover(staker, live, coveredCount, signIn);
   // Clear the amount only once it went through: a declined or failed send keeps it for a retry.
-  const stakeAction = useAction(() => stake(client, pool, lamports ?? 0n).then((r) => (setStakeAmount(""), r)).finally(done));
+  // B52: the stake carries a memo, so the stake itself unlocks adding (no prompt); if that pass can't
+  // be had, sign in once right after (decision 1).
+  const stakeAction = useAction(async () => {
+    const { secret, memo } = await newStakeSecret();
+    if (staker) alreadyHandled(staker);
+    const sig = await stake(client, pool, lamports ?? 0n, memo).finally(done);
+    setStakeAmount("");
+    if (staker && !(await passFromStake(staker, sig, secret))) signIn(staker).catch(() => undefined);
+    return sig;
+  });
   // Blank = the whole stake. A part must leave at least the min stake (checked here and on-chain).
   const withdrawLamports = withdrawAmount.trim() === "" ? (myStake?.amount ?? 0n) : parseSol(withdrawAmount);
   const withdrawProblem =
@@ -142,18 +159,17 @@ export function StakePanel() {
     }
   }
 
-  async function confirmSent() {
-    if (!pending || !staker) return;
-    setWalletBusy(true);
-    setWalletMsg(null);
+  // B52: the proof box asks this after its own send (with the tx id) and every few seconds after.
+  async function confirmProof(proofTx?: string | null): Promise<boolean> {
+    if (!pending || !staker) return false;
     try {
-      const r = await confirmCoveredWallet(staker, pending.chain, pending.wallet);
-      if (r.status === "registered") registered(r);
-      else setWalletMsg("Not on-chain yet. Give it a few seconds after sending, then press Sent again.");
+      const r = await confirmCoveredWallet(staker, pending.chain, pending.wallet, proofTx);
+      if (r.status !== "registered") return false;
+      registered(r);
+      return true;
     } catch (e) {
       setWalletMsg(toFriendlyError(e).message);
-    } finally {
-      setWalletBusy(false);
+      return false;
     }
   }
 
@@ -233,8 +249,8 @@ export function StakePanel() {
         ) : (
           <CoverOpenStep done={protectedNow} status={status} count={n} rows={rows}>
             {pending ? (
-              <ProofBox chain={chainLabel(pending.chain)} wallet={pending.wallet} amount={pending.amount} asset={pending.asset}
-                expiresAt={pending.expires_at} busy={walletBusy} onSent={confirmSent} onCancel={() => setPending(null)} />
+              <ProofBox target={proofTarget(pending)} net={PROOF_NET} pool={poolParam()}
+                confirm={confirmProof} onCancel={() => setPending(null)} />
             ) : full || n === null ? null : n === 0 || addOpen ? (
               <AddWalletForm chains={CHAINS} chain={newChain} setChain={(c) => (setNewChain(c), setWalletMsg(null))}
                 value={newWallet} setValue={setNewWallet} placeholder={CHAINS.find((c) => c.id === newChain)!.placeholder}

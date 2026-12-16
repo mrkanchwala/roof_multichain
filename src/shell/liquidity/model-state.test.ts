@@ -3,7 +3,7 @@ import { ASSUMPTIONS, assumptionDefaults } from "../../../sim/engine/assumptions
 import { PANIC_DAYS } from "../../../sim/engine/model";
 import { SETTINGS, check, defaults } from "../../../sim/engine/settings";
 import type { Values } from "../../../sim/engine/settings";
-import { viewFromHash } from "../lib/links";
+import { movedFromHash, viewFromLocation } from "../lib/links";
 import { LIQ } from "./config";
 import {
   CUSTOM,
@@ -162,9 +162,12 @@ describe("share links", () => {
   });
 
   it("route to the Liquidity tab", () => {
-    expect(viewFromHash("#liquidity")).toBe("liquidity");
-    expect(viewFromHash(`#liquidity/${encodeState(initialState(LIQ))}`)).toBe("liquidity");
-    expect(viewFromHash("#liquidityx")).toBe("main");
+    expect(viewFromLocation("/liquidity")).toBe("liquidity");
+    expect(movedFromHash(`#liquidity/${encodeState(initialState(LIQ))}`)).toEqual({
+      path: "/liquidity",
+      hash: `#${encodeState(initialState(LIQ))}`,
+    });
+    expect(movedFromHash("#liquidityx")).toBeNull();
   });
 });
 

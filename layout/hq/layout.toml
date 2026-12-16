@@ -1,0 +1,81 @@
+# B52 UI/UX layout check (founder 15 Dec): every screen at phone and desktop size, fails on overlapping
+# elements or anything cut off at the side, and saves a screenshot of every screen. Test-only: nothing in
+# layout/ ships (the site build reads index.html only; this check builds dist-layout/ on its own).
+#
+# PASS needs all three: this check exits 0, DD has viewed every screenshot, /designer signs off.
+
+[devices.iphone]
+viewport = { width = 375, height = 812 }
+is_mobile = true
+has_touch = true
+device_scale_factor = 3
+user_agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+
+[devices.desktop]
+viewport = { width = 1280, height = 900 }
+device_scale_factor = 1
+
+[site]
+# The real site build (dist/), loaded page by page. Its reads go to the live chains as usual (read-only).
+pages = ["/", "/?chain=solana", "/faq", "/whitepaper", "/protocols", "/integrate", "/liquidity"]
+# Milliseconds a page may keep loading data before its screenshot.
+settle_ms = 4000
+
+# The real /prove/<code> page in each state. Only the server's answer for the check is faked.
+[[prove]]
+name = "prove-stellar"
+code = "a0000000000000000000000000000001"
+chain = "stellar"
+wallet = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H"
+amount = "0.0000123"
+asset = "XLM"
+
+[[prove]]
+name = "prove-eth"
+code = "a0000000000000000000000000000002"
+chain = "eth"
+wallet = "0x9a3f2c41d7e8b05c6f1a2b3c4d5e6f708192a3b4"
+amount = "0.0000000000000123"
+asset = "ETH"
+
+[[prove]]
+name = "prove-solana"
+code = "a0000000000000000000000000000003"
+chain = "solana"
+wallet = "7ggVhS3kq9Xz2mN4pQ8rT1uV6wY5aB3cD7eF9gH2jK4L"
+amount = "0.000001234"
+asset = "SOL"
+query = "?chain=solana"
+
+[[prove]]
+name = "prove-expired"
+code = "a0000000000000000000000000000004"
+gone = true
+
+[[prove]]
+name = "prove-done"
+code = "a0000000000000000000000000000005"
+chain = "eth"
+wallet = "0x9a3f2c41d7e8b05c6f1a2b3c4d5e6f708192a3b4"
+amount = "0.0000000000000123"
+asset = "ETH"
+registered = true
+# The page asks "proven yet?" on its manual poll (hq/site.toml [proof] poll_secs_manual = 15).
+wait_ms = 20000
+
+[check]
+# Two boxes overlap when they share more than this many pixels across...
+min_overlap_px = 2
+# ...and more than this share of the shorter box's height (adjacent lines of text touch slightly).
+min_overlap_frac = 0.25
+# A box this thin is a screen-reader-only label or a hairline, never drawn content.
+min_box_px = 2
+# Sideways scroll allowed before it counts (sub-pixel rounding).
+slack_px = 1
+
+# Overlaps that are the design, each with its reason. Matched by CSS selector on the two elements.
+# Add one only after viewing the screenshot: a real overlap never goes here.
+[[allow]]
+a = ".field-input .unit"
+b = ".field-input input"
+why = "the USDC unit sits inside the amount box on purpose"

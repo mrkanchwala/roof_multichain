@@ -89,13 +89,10 @@ function accountFor(session: SessionTypes.Struct, kind: Kind): { address: string
   return null;
 }
 
-/** Opens the QR modal, waits for the phone wallet to approve. Rejects if the user closes it. */
-export async function connect(kind: Kind): Promise<WcSession> {
-  const { client: c, modal: m } = await setup();
-  const { uri, approval } = await c.connect({ optionalNamespaces: namespaces(kind) });
+/** Shows `uri` in the QR modal and waits for `approval`. Rejects if the user closes the modal (closing
+ *  it never rejects `approval` itself). */
+async function withModal<T>(m: NonNullable<typeof modal>, uri: string | undefined, approval: () => Promise<T>): Promise<T> {
   if (uri) await m.open({ uri });
-
-  // Closing the modal never rejects `approval()`, so race it against the modal closing.
   let unsubscribe = () => {};
   const closed = new Promise<never>((_, reject) => {
     unsubscribe = m.subscribeState((s) => {
@@ -103,24 +100,67 @@ export async function connect(kind: Kind): Promise<WcSession> {
     });
   });
   try {
-    const session = await Promise.race([approval(), closed]);
-    const hit = accountFor(session, kind);
-    if (!hit) {
-      void c.disconnect({ topic: session.topic, reason: { code: 6000, message: "Wrong network" } });
-      const wallet = session.peer?.metadata?.name || "Your wallet";
-      throw new Error(
-        kind === "evm"
-          ? IS_MAINNET
-            ? `Wrong network -- ${wallet} didn't allow ${POOL.evm.label}. Allow it in the wallet and try again.`
-            : `Wrong network -- ${wallet} didn't allow ${POOL.evm.short}. Turn on test networks in its settings and try again.`
-          : `Wrong network -- ${wallet} didn't share a Solana account.`,
-      );
-    }
-    return { kind, address: hit.address, topic: session.topic, chainId: hit.chainId };
+    return await Promise.race([approval(), closed]);
   } finally {
     unsubscribe();
     void m.close();
   }
+}
+
+/** The approved session as a WcSession, or a plain "wrong network" error (and the session dropped). */
+function toWcSession(c: NonNullable<typeof client>, session: SessionTypes.Struct, kind: Kind): WcSession {
+  const hit = accountFor(session, kind);
+  if (!hit) {
+    void c.disconnect({ topic: session.topic, reason: { code: 6000, message: "Wrong network" } });
+    const wallet = session.peer?.metadata?.name || "Your wallet";
+    throw new Error(
+      kind === "evm"
+        ? IS_MAINNET
+          ? `Wrong network -- ${wallet} didn't allow ${POOL.evm.label}. Allow it in the wallet and try again.`
+          : `Wrong network -- ${wallet} didn't allow ${POOL.evm.short}. Turn on test networks in its settings and try again.`
+        : `Wrong network -- ${wallet} didn't share a Solana account.`,
+    );
+  }
+  return { kind, address: hit.address, topic: session.topic, chainId: hit.chainId };
+}
+
+/** Opens the QR modal, waits for the phone wallet to approve. Rejects if the user closes it. */
+export async function connect(kind: Kind): Promise<WcSession> {
+  const { client: c, modal: m } = await setup();
+  const { uri, approval } = await c.connect({ optionalNamespaces: namespaces(kind) });
+  return toWcSession(c, await withModal(m, uri, approval), kind);
+}
+
+/** Fields of the readable sign-in (shell/lib/signInMessage.ts signInFields). */
+export type SignInFields = { domain: string; uri: string; statement: string; nonce: string; expirationTime: string };
+
+/**
+ * B52 one-prompt connect, EVM (founder 15 Dec): WalletConnect One-Click Auth. The wallet shows ONE
+ * "Sign in" screen that both connects and signs the readable sign-in, built by the wallet from our
+ * fields (EIP-4361; the claim API parses it). A wallet without One-Click Auth gets the normal connect
+ * request sent alongside (sign-client does this), so it just connects: `signIn` is then absent and the
+ * page asks for the sign-in later, as before. Only a plain EIP-191 signature is kept: the claim API
+ * cannot check a smart-wallet (EIP-1271) one.
+ */
+export async function connectWithSignIn(f: SignInFields): Promise<{ session: WcSession; signIn?: { message: string; signature: string } }> {
+  const { client: c, modal: m } = await setup();
+  const { uri, response } = await c.authenticate({
+    chains: [...new Set([EVM_CHAIN, EVM_MAINNET])],
+    domain: f.domain,
+    uri: f.uri,
+    statement: f.statement,
+    nonce: f.nonce,
+    exp: f.expirationTime,
+    methods: namespaces("evm").eip155.methods,
+  });
+  const { session, auths } = await withModal(m, uri, response);
+  const wc = toWcSession(c, session, "evm");
+  const auth = auths?.find((a) => a.s.t === "eip191" && a.p.iss.toLowerCase().endsWith(":" + wc.address.toLowerCase()));
+  if (!auth) return { session: wc };
+  return {
+    session: wc,
+    signIn: { message: c.formatAuthMessage({ request: auth.p, iss: auth.p.iss }), signature: auth.s.s.replace(/^0x/, "") },
+  };
 }
 
 export async function disconnect(s: WcSession): Promise<void> {

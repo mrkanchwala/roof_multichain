@@ -1,5 +1,5 @@
 import { LinkedInIcon, TelegramIcon, XIcon } from "./Icons";
-import { LINKS } from "../lib/links";
+import { LINKS, PAGE_PATH, homeSectionHref } from "../lib/links";
 
 const EXT = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -27,14 +27,14 @@ export function SiteFooter() {
         <div className="footer-cols">
           <div>
             <h4>Learn</h4>
-            <a href="#faq">FAQ</a>
-            <a href="#whitepaper">Whitepaper</a>
-            <a href="#about">About</a>
+            <a href={PAGE_PATH.faq}>FAQ</a>
+            <a href={PAGE_PATH.whitepaper}>Whitepaper</a>
+            <a href={homeSectionHref("about")}>About</a>
           </div>
           <div>
             <h4>SAFU</h4>
-            <a href="#protocols">For protocols</a>
-            <a href="#integrate">Integrate SAFU</a>
+            <a href={PAGE_PATH.protocols}>For protocols</a>
+            <a href={PAGE_PATH.integrate}>Integrate SAFU</a>
             <a href={LINKS.site} {...EXT}>
               safustaking.com
             </a>

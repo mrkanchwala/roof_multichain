@@ -42,13 +42,85 @@ PUBLIC_SCAN_BUSY_TODAY = "Today's free scans are used up. Come back tomorrow."
 BUSY = "The scanner is busy. Try again in a minute."
 SCAN_UNAVAILABLE = "The scanner is unavailable right now. Try again later."
 
+[pages]
+# Browser-tab and search-result title of each page with its own address (B53). The home page keeps
+# the <title> in index.html.
+faq = "FAQ | SAFU Staking"
+whitepaper = "Whitepaper | SAFU Staking"
+protocols = "For protocols | SAFU Staking"
+integrate = "Integrate SAFU | SAFU Staking"
+liquidity = "Liquidity | SAFU Staking"
+
 [integrate]
-# "Integrate SAFU" page (#integrate). Rule values SAFU's backend decides. The ones the pool decides
+# "Integrate SAFU" page (/integrate). Rule values SAFU's backend decides. The ones the pool decides
 # (max multiple, claim window, time gate, cooldown, vesting) are read live from the pool (rules.ts).
 cover_after = "7 days"
 max_covered = "3"
 max_claim_txs = "20"
 proof_window = "30 minutes"
+
+[proof]
+# B52 (14 Dec): the covered wallet's send-to-yourself. The page asks "proven yet?" every `poll_secs`
+# after a send it made itself (it holds the transaction id, so the check is one read), and every
+# `poll_secs_manual` after a copy-and-send (no id, the backend scans the wallet). Stops at expiry.
+poll_secs = 10
+poll_secs_manual = 15
+# The proof page a phone wallet opens inside its own browser: <path>/<code>.
+path = "/prove"
+
+# Phone wallets with their own "open this page inside the app" link. {url} = the proof page, URL-encoded;
+# {bare} = the same without https://; {ref} = this site, URL-encoded. Phantom, Solflare and Backpack links
+# are from their docs; MetaMask, Trust and Coinbase are checked in the founder's phone test.
+[[proof.phone_wallets]]
+id = "phantom"
+name = "Phantom"
+chains = ["solana", "eth", "sepolia"]
+link = "https://phantom.com/ul/browse/{url}?ref={ref}"
+
+[[proof.phone_wallets]]
+id = "solflare"
+name = "Solflare"
+chains = ["solana"]
+link = "https://solflare.com/ul/v1/browse/{url}?ref={ref}"
+
+[[proof.phone_wallets]]
+id = "backpack"
+name = "Backpack"
+chains = ["solana"]
+link = "https://backpack.app/ul/v1/browse/{url}?ref={ref}"
+
+[[proof.phone_wallets]]
+id = "metamask"
+name = "MetaMask"
+chains = ["eth", "sepolia"]
+link = "https://metamask.app.link/dapp/{bare}"
+
+[[proof.phone_wallets]]
+id = "trust"
+name = "Trust"
+chains = ["eth", "solana"]
+link = "https://link.trustwallet.com/open_url?url={url}"
+
+[[proof.phone_wallets]]
+id = "coinbase"
+name = "Coinbase Wallet"
+chains = ["eth", "sepolia", "solana"]
+link = "https://go.cb-w.com/dapp?cb_url={url}"
+
+[signin]
+# B52 (founder 15 Dec): the readable sign-in a staker signs for covered wallets. MUST match the claim
+# API's hq/signin_message.toml + hq/stellar_witness.toml (the shared fixture test checks the text).
+domain = "safustaking.com"
+uri = "https://safustaking.com"
+statement = "Add and view your SAFU covered wallets for 30 minutes. This does not move funds or approve any spending."
+nonce_seconds = 300
+stellar_memo = "SAFU sign-in, moves no funds"
+stellar_data_name = "safustaking.com sign-in"
+
+[signin.chain_words]
+evm = "Ethereum"
+solana = "Solana"
+stellar = "Stellar"
 
 [links]
 feedback = "https://docs.google.com/forms/d/1qD9IrIkfs39Wupaw5y-zvCS46Ppq4JQiIsRgV9D3s80/viewform"
@@ -58,10 +130,12 @@ linkedin = "https://www.linkedin.com/company/130804154/"
 github = "https://github.com/mrkanchwala"
 calendly = "https://calendly.com/safu_staking/30min"
 telegram_bd = "https://t.me/mtazk"
-# Partner sandbox (Stellar testnet): the widget in a desktop and a phone app, and the partner API reference.
+# Partner sandbox (Stellar testnet): the widget in a demo app, the partner API reference, and the
+# testnet SDK + widget as npm tarballs (`npm install <url>`; safu partner_sandbox/deploy/pack_sdk.sh).
 sandbox_web = "https://sandbox.safustaking.com/web/"
-sandbox_phone = "https://sandbox.safustaking.com/phone/"
-api_docs = "https://sandbox.safustaking.com/partner/v1/docs"
+api_docs = "https://sandbox.safustaking.com/web/docs/"
+sdk_kit = "https://sandbox.safustaking.com/web/sdk/safu-partner-kit-0.1.0.tgz"
+sdk_widget = "https://sandbox.safustaking.com/web/sdk/safu-partner-widget-0.1.0.tgz"
 bd_intake = "https://docs.google.com/forms/d/e/1FAIpQLSefYrJjgxzJrHJe59U7BFottI7KrQMwgiq_txmShbxBBmWk9w/viewform"
 
 [chains]

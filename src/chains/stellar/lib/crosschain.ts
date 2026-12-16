@@ -38,6 +38,7 @@ import {
 import type { Address as SolAddress, SignatureBytes, Transaction } from "@solana/kit";
 
 import { postJson } from "../../../shell/lib/http";
+import { SYSTEM_PROGRAM_ID } from "../../shared/solana-ids";
 import type { AppClient } from "./client";
 import {
   BACK_ADAPTER_ID,
@@ -167,7 +168,7 @@ export async function evmBurnToAdapter(client: AppClient, usdc6: bigint, mode: M
 
 const TOKEN_PROGRAM = solAddress("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const ATA_PROGRAM = solAddress("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
-const SYSTEM = solAddress("11111111111111111111111111111111");
+const SYSTEM = solAddress(SYSTEM_PROGRAM_ID);
 const MT = solAddress(SOLANA_MESSAGE_TRANSMITTER);
 const TMM = solAddress(SOLANA_TOKEN_MESSENGER_MINTER);
 const MINT = solAddress(SOLANA_USDC_MINT);

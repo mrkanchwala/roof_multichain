@@ -8,7 +8,10 @@ import { xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
 import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
 import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
 import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
-import { connectSolanaWallet, signSolanaMessage, signSolanaTransaction, solanaWallets, toHex } from "../../shared/solana-wallet";
+import { canSignIn, connectSolanaWallet, signInSolanaWallet, signSolanaMessage, signSolanaTransaction, solanaWallets, toHex } from "../../shared/solana-wallet";
+import type { SolanaWalletOption } from "../../shared/solana-wallet";
+import { clearConnectSignIn, holdConnectSignIn, usableUntil } from "../../../shell/lib/connectSignIn";
+import { fetchNonce, signInFields } from "../../../shell/lib/signInMessage";
 import type { SolanaSession } from "../../shared/solana-wallet";
 import { EVM_CHAIN_ID } from "./network";
 import { IS_MAINNET, POOL } from "./pool";
@@ -144,6 +147,39 @@ async function connectEvm(opt: EvmWalletOption): Promise<string> {
   return accounts[0];
 }
 
+// B52 one-prompt connect (founder 15 Dec): where the wallet can, connecting also signs the readable
+// sign-in (shell/lib/connectSignIn.ts), so adding a covered wallet needs no second prompt. If the
+// one-time code can't be fetched, the wallet just connects as before.
+const API_BASE = ""; // this pool's claim API is the site itself
+
+async function codeOrNull(): Promise<ReturnType<typeof signInFields> | null> {
+  try {
+    const { nonce, issuedAt } = await fetchNonce(API_BASE);
+    return signInFields(nonce, issuedAt);
+  } catch {
+    return null;
+  }
+}
+
+async function connectEvmWalletConnect(): Promise<WcSession> {
+  const wc = await import("./walletconnect");
+  const fields = await codeOrNull();
+  if (!fields) return wc.connect("evm");
+  const until = usableUntil();
+  const { session, signIn } = await wc.connectWithSignIn(fields);
+  if (signIn) holdConnectSignIn({ apiBase: API_BASE, kind: "evm", address: session.address, ...signIn, usableUntil: until });
+  return session;
+}
+
+async function connectSolana(opt: SolanaWalletOption) {
+  const fields = canSignIn(opt) ? await codeOrNull() : null;
+  if (!fields) return connectSolanaWallet(opt);
+  const until = usableUntil();
+  const { account, message, signature } = await signInSolanaWallet(opt, fields);
+  holdConnectSignIn({ apiBase: API_BASE, kind: "solana", address: account.address, message, signature, usableUntil: until });
+  return account;
+}
+
 export type AppClient = {
   /** Which chain family the connected wallet is on; null when nothing is connected. */
   kind: WalletKind | null;
@@ -174,10 +210,10 @@ export function ClientProvider({ children }: { children: ReactNode }) {
 
   const connect = useCallback(async (k: WalletKind, walletId?: string) => {
     setConnecting(true);
+    clearConnectSignIn();
     try {
       if (k !== "stellar" && walletId === WALLETCONNECT_ID) {
-        const wc = await import("./walletconnect");
-        const session = await wc.connect(k);
+        const session = k === "evm" ? await connectEvmWalletConnect() : await (await import("./walletconnect")).connect(k);
         wcRef.current = session;
         setAddress(session.address);
         setWalletName("WalletConnect");
@@ -197,7 +233,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       } else {
         const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
         if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
-        const account = await connectSolanaWallet(opt);
+        const account = await connectSolana(opt);
         solRef.current = { opt, account };
         setAddress(account.address);
         setWalletName(opt.name);
@@ -215,6 +251,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     if (dis?.disconnect) void dis.disconnect();
     const wc = wcRef.current;
     if (wc) void import("./walletconnect").then((m) => m.disconnect(wc));
+    clearConnectSignIn();
     wcRef.current = null;
     evmRef.current = null;
     solRef.current = null;

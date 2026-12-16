@@ -12,43 +12,103 @@ export const LINKS = {
   calendly: SITE.links.calendly,
   telegramBd: SITE.links.telegram_bd,
   sandboxWeb: SITE.links.sandbox_web,
-  sandboxPhone: SITE.links.sandbox_phone,
+  sdkKit: SITE.links.sdk_kit,
+  sdkWidget: SITE.links.sdk_widget,
   apiDocs: SITE.links.api_docs,
 } as const;
 
-// Hash routes: the FAQ and the whitepaper get their own URL so they can be shared.
-// Anything else (including "#about") renders the main page. "#how-it-works" is the
-// FAQ's old address, kept so earlier links still land on it.
+// Pages with their own address (B53, founder 2026-12-05, Liquidity added 12-14): /faq, /whitepaper,
+// /protocols, /integrate, /liquidity, so search engines index each one. About, Partners and the scan bar
+// stay "#" sections of the home page.
 export type View = "main" | "faq" | "whitepaper" | "protocols" | "integrate" | "liquidity";
+export type PageView = Exclude<View, "main">;
 
-// The Liquidity tab (F20): "#liquidity", or "#liquidity/<settings>" for a shared setup.
-export const LIQUIDITY_HASH = "#liquidity";
-export const LIQUIDITY_STATE_PREFIX = `${LIQUIDITY_HASH}/`;
+export const PAGE_PATH: Record<PageView, string> = {
+  faq: "/faq",
+  whitepaper: "/whitepaper",
+  protocols: "/protocols",
+  integrate: "/integrate",
+  liquidity: "/liquidity",
+};
 
-export function viewFromHash(hash: string): View {
-  if (hash === "#faq" || hash === "#how-it-works" || hash.startsWith("#faq/")) return "faq";
-  if (hash === "#whitepaper") return "whitepaper";
-  if (hash === "#protocols") return "protocols";
-  if (hash === "#integrate") return "integrate";
-  if (hash === LIQUIDITY_HASH || hash.startsWith(LIQUIDITY_STATE_PREFIX)) return "liquidity";
-  return "main";
+export const HOME_PATH = "/";
+
+// The Liquidity tab (F20): "/liquidity", or "/liquidity#<settings>" for a shared setup.
+export const LIQUIDITY_STATE_PREFIX = "#";
+export const LIQUIDITY_HREF = PAGE_PATH.liquidity;
+
+/** "/faq/" and "/faq" are the same page. */
+function trimPath(pathname: string): string {
+  return pathname.replace(/\/+$/, "") || HOME_PATH;
+}
+
+export function isHomePath(pathname: string): boolean {
+  return trimPath(pathname) === HOME_PATH;
+}
+
+/** Address → page. Any unknown path shows the home page (the server sends the app for every path). */
+export function viewFromLocation(pathname: string): View {
+  const path = trimPath(pathname);
+  const page = (Object.keys(PAGE_PATH) as PageView[]).find((v) => PAGE_PATH[v] === path);
+  return page ?? "main";
+}
+
+/** True for an address this app draws itself (home or a page), so a click on it needs no page load. */
+export function isAppPath(pathname: string): boolean {
+  return isHomePath(pathname) || viewFromLocation(pathname) !== "main";
+}
+
+// Old hash addresses (before B53), kept so shared links still land: "#faq", "#faq/<answer>",
+// "#how-it-works" (the FAQ's first address), "#whitepaper", "#protocols", "#integrate", "#liquidity",
+// "#liquidity/<settings>".
+const OLD_HASH: Record<string, PageView> = {
+  "#faq": "faq",
+  "#how-it-works": "faq",
+  "#whitepaper": "whitepaper",
+  "#protocols": "protocols",
+  "#integrate": "integrate",
+  "#liquidity": "liquidity",
+};
+const OLD_FAQ_ANSWER = "#faq/";
+const OLD_LIQUIDITY_STATE = "#liquidity/";
+
+/** An old hash address on the home page → its new path and hash, or null when it is not one. */
+export function movedFromHash(hash: string): { path: string; hash: string } | null {
+  if (hash.startsWith(OLD_FAQ_ANSWER)) return { path: PAGE_PATH.faq, hash: `#${hash.slice(OLD_FAQ_ANSWER.length)}` };
+  if (hash.startsWith(OLD_LIQUIDITY_STATE))
+    return { path: PAGE_PATH.liquidity, hash: `#${hash.slice(OLD_LIQUIDITY_STATE.length)}` };
+  const page = OLD_HASH[hash];
+  return page ? { path: PAGE_PATH[page], hash: "" } : null;
+}
+
+/** A home-page section ("about", "partners", "scan"), reachable from any page. */
+export function homeSectionHref(id: string): string {
+  return `${HOME_PATH}#${id}`;
 }
 
 // The hero scan bar (M34): "#scan" scrolls to it and focuses the box (X campaign links). A main-page section.
 export const SCAN_ID = "scan";
 export const SCAN_HASH = `#${SCAN_ID}`;
 
-// One FAQ answer, linked from the stake panel (B19): "#faq/<id>" opens the FAQ at that answer.
+// One FAQ answer, linked from the stake panel (B19): "/faq#<id>" opens the FAQ at that answer.
 export const FAQ_ANSWER = { whichWallet: "which-wallet", addCovered: "add-covered" } as const;
 
 export function faqAnswerHref(id: string): string {
-  return `#faq/${id}`;
+  return `${PAGE_PATH.faq}#${id}`;
 }
 
-/** Scroll to the answer a "#faq/<id>" hash names, if any. True when it found one. */
+/** On the FAQ page, scroll to the answer the hash names ("#<id>"), if any. True when it found one. */
 export function scrollToFaqAnswer(hash: string): boolean {
-  if (!hash.startsWith("#faq/")) return false;
-  const el = document.getElementById(`faq-a-${hash.slice(5)}`);
+  if (hash.length < 2) return false;
+  const el = document.getElementById(`faq-a-${hash.slice(1)}`);
   el?.scrollIntoView();
   return el !== null;
+}
+
+/** Each page tells search engines its own address and title (index.html names the home page only). */
+export function setPageMeta(view: View, pages: Record<PageView, string>, siteUrl: string, homeTitle: string) {
+  const page = view === "main" ? null : view;
+  document.title = page ? pages[page] : homeTitle;
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (canonical) canonical.href = siteUrl + (page ? PAGE_PATH[page] : HOME_PATH);
 }

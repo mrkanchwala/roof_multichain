@@ -28,8 +28,11 @@ const SITE_KEYS = {
   site: ['name', 'url', 'icon', 'walletconnect_project_id'],
   hero: ['headline', 'accent', 'tagline'],
   links: ['feedback', 'x', 'telegram', 'linkedin', 'github', 'bd_intake', 'calendly', 'telegram_bd'],
+  pages: ['faq', 'whitepaper', 'protocols', 'integrate', 'liquidity'],
   integrate: ['cover_after', 'max_covered', 'max_claim_txs', 'proof_window'],
   chains: ['enabled', 'default'],
+  proof: ['poll_secs', 'poll_secs_manual', 'path', 'phone_wallets'],
+  signin: ['domain', 'uri', 'statement', 'nonce_seconds', 'stellar_memo', 'stellar_data_name', 'chain_words'],
   scan: ['label', 'placeholder', 'button', 'button_running', 'protocol_open', 'protocol_close', 'protocol_placeholder',
     'small_print', 'yes', 'no', 'unsure', 'cover_line', 'protocol_note', 'protocol_link', 'errors'],
 } as const

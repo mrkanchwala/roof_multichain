@@ -2,7 +2,7 @@
 // the live result, a revenue line, a chart, and Settings / The math as side panels.
 import { useEffect, useRef, useState } from "react";
 import { defaults } from "../../../sim/engine/settings";
-import { LIQUIDITY_STATE_PREFIX as HASH_PREFIX } from "../lib/links";
+import { HOME_PATH, LIQUIDITY_STATE_PREFIX as HASH_PREFIX } from "../lib/links";
 import { SITE } from "../lib/site";
 import { LIQ } from "./config";
 import { LiquidityChart } from "./LiquidityChart";
@@ -241,7 +241,7 @@ export default function Liquidity() {
               <button className="liq-btn" onClick={share}>
                 {shareLabel}
               </button>
-              <a className="liq-btn primary" href="#">
+              <a className="liq-btn primary" href={HOME_PATH}>
                 Stake in the pool
               </a>
             </div>

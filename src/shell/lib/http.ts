@@ -20,15 +20,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function postJson<T>(path: string, body: unknown, timeoutMs = QUICK_MS): Promise<T> {
+export function postJson<T>(path: string, body: unknown, timeoutMs = QUICK_MS): Promise<T> {
+  return requestJson<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, timeoutMs);
+}
+
+export function getJson<T>(path: string, timeoutMs = QUICK_MS): Promise<T> {
+  return requestJson<T>(path, { method: "GET" }, timeoutMs);
+}
+
+async function requestJson<T>(path: string, init: RequestInit, timeoutMs: number): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    res = await fetch(path, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
     if (e instanceof DOMException && e.name === "TimeoutError") throw new ApiError(0, REQUEST_TIMEOUT);
     throw e;

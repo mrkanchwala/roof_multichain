@@ -36,10 +36,12 @@
 // with backend/app.py's `_verify_signed_request`.
 
 import { CHECK_MS, SCAN_MS, postJson } from "../../../shell/lib/http";
-import { Account, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Account, Memo, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
 
-import { NETWORK_PASSPHRASE } from "./network";
+import { EVM_CHAIN_ID, NETWORK_PASSPHRASE } from "./network";
+import { SITE } from "../../../shell/lib/site";
+import { buildSignIn, fetchNonce, passFromConnect, postSignIn } from "../../../shell/lib/signInMessage";
 import type { ChainId } from "./network";
 
 async function sha256(message: string): Promise<Uint8Array> {
@@ -67,6 +69,8 @@ async function signAuthProof(staker: string, message: string): Promise<string> {
 // their safu-account (a contract, which can't sign messages), so their own wallet signs the plain
 // message and the backend checks it against the account's owner (backend/owner_auth.py).
 import type { AppClient } from "./client";
+import { hasLivePass, storePass, withStakerPass } from "../../../shell/lib/stakerSession";
+import type { StakerPass } from "../../../shell/lib/stakerSession";
 
 async function signFor(client: AppClient, staker: string, message: string): Promise<Record<string, string>> {
   if (client.kind === "stellar") return { signature: await signAuthProof(staker, message) };
@@ -174,19 +178,66 @@ export type CoveredWalletResponse = {
   send_to?: string | null;
   expires_at?: number | null;
   proof_tx?: string | null;
+  /** B52: the pending check's link code (the proof page). */
+  code?: string | null;
   onchain?: string | null;
 };
+
+// B52 (founder 15 Dec): the Stellar witness for the readable sign-in. Same never-sendable shape as
+// signAuthProof (sequence 0), but the wallet shows words: the memo and the data name (hq/site.toml
+// [signin]), not `safu_auth` + hex. Lockstep with the claim API's stellar_witness.py.
+async function stellarSignIn(staker: string, text: string): Promise<string> {
+  const digest = await sha256(text);
+  const tx = new TransactionBuilder(new Account(staker, "-1"), { fee: "100", networkPassphrase: NETWORK_PASSPHRASE })
+    .addMemo(Memo.text(SITE.signin.stellar_memo))
+    .addOperation(Operation.manageData({ name: SITE.signin.stellar_data_name, value: digest }))
+    .setTimeout(300)
+    .build();
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(tx.toXDR(), { networkPassphrase: NETWORK_PASSPHRASE, address: staker });
+  return signedTxXdr;
+}
+
+/** One readable sign-in for a 30-minute pass (backend staker_routes.py). A `G…` staker signs the
+ *  witness; a safu-account's EVM/Solana owner signs the text itself. */
+async function stakerPass(client: AppClient, staker: string): Promise<StakerPass> {
+  if ((client.kind === "evm" || client.kind === "solana") && client.address) {
+    const atConnect = await passFromConnect("", client.kind, client.address, staker);
+    if (atConnect) return atConnect;
+  }
+  const { nonce, issuedAt } = await fetchNonce("");
+  if (client.kind === "stellar") {
+    const message = buildSignIn("stellar", staker, nonce, issuedAt);
+    return postSignIn("", { staker, message, signed_xdr: await stellarSignIn(staker, message) });
+  }
+  if ((client.kind === "evm" || client.kind === "solana") && client.address) {
+    const chainId = client.kind === "evm" ? String(EVM_CHAIN_ID) : undefined;
+    const message = buildSignIn(client.kind, client.address, nonce, issuedAt, chainId);
+    const signature = await client.signMessage(message);
+    return postSignIn("", { staker, message, signature, owner_chain: client.kind, owner: client.address });
+  }
+  throw new Error("Connect a wallet first.");
+}
+
+const passKey = (staker: string) => `stellar-pool:${staker}`;
+
+/** Founder 15 Dec (decisions 1 + 4): a staked wallet with no covered wallet signs in right after
+ *  connecting or staking, so adding needs no prompt. No-op while a pass is live. */
+export async function signInForCover(client: AppClient, staker: string): Promise<void> {
+  if (hasLivePass(passKey(staker))) return;
+  storePass(passKey(staker), await stakerPass(client, staker));
+}
 
 export async function addCoveredWallet(
   client: AppClient, staker: string, chain: string, wallet: string,
 ): Promise<CoveredWalletResponse> {
-  const timestamp = Math.floor(Date.now() / 1000);
-  const message = `SAFU_COVERED_WALLET:v1:${staker}:${chain}:${wallet}:${timestamp}`;
-  return postJson("/covered-wallets", { staker, chain, wallet, timestamp, ...(await signFor(client, staker, message)) });
+  return withStakerPass(passKey(staker), () => stakerPass(client, staker),
+    (session) => postJson<CoveredWalletResponse>("/covered-wallets", { staker, chain, wallet, session }));
 }
 
-export async function confirmCoveredWallet(staker: string, chain: string, wallet: string): Promise<CoveredWalletResponse> {
-  return postJson("/covered-wallets/confirm", { staker, chain, wallet }, SCAN_MS);
+export async function confirmCoveredWallet(
+  staker: string, chain: string, wallet: string, proofTx?: string | null,
+): Promise<CoveredWalletResponse> {
+  return postJson("/covered-wallets/confirm", { staker, chain, wallet, proof_tx: proofTx ?? null }, SCAN_MS);
 }
 
 // B19 (2026-10-28): the count is public (one registry hash per wallet), so no signature. The wallets
@@ -200,9 +251,7 @@ export async function countCoveredWallets(staker: string): Promise<number> {
 }
 
 export async function listMyCoveredWallets(client: AppClient, staker: string): Promise<CoveredWalletTail[]> {
-  const timestamp = Math.floor(Date.now() / 1000);
-  // Byte-identical with backend/app.py's list_my_covered_wallets.
-  const message = `SAFU_COVERED_LIST:v1:${staker}:${timestamp}`;
-  const body = await postJson<{ wallets: CoveredWalletTail[] }>("/covered-wallets/mine", { staker, timestamp, ...(await signFor(client, staker, message)) });
+  const body = await withStakerPass(passKey(staker), () => stakerPass(client, staker),
+    (session) => postJson<{ wallets: CoveredWalletTail[] }>("/covered-wallets/mine", { staker, session }));
   return body.wallets;
 }

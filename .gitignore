@@ -37,3 +37,7 @@ deploy/out/e2e-backend/
 
 # e2e run logs (2026-09-29)
 deploy/out/
+
+# B52 layout check output (test only)
+dist-layout/
+layout-out/

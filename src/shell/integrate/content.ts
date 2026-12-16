@@ -11,18 +11,18 @@ export const RULES = SITE.integrate;
 /** Where covered wallets can live (the staking pools themselves are listed in Technical details). */
 export const COVERED_CHAINS = "Stellar, Solana or Ethereum";
 
-export type Status = "live" | "builds" | "audit";
+export type Status = "live" | "testnet" | "audit";
 
 /** Labels in the technical flow: these say whether the contract call works, not the in-app screens. */
 export const CONTRACT_LABEL: Record<Status, string> = {
   live: "Contract: live",
-  builds: "SAFU builds",
+  testnet: "Testnet demo",
   audit: "Contract: after audit",
 };
 
 export const STATUS: Record<Status, { label: string; d: string }> = {
   live: { label: "Live", d: "Works today on safustaking.com." },
-  builds: { label: "SAFU builds", d: "SAFU delivers it for you, with nothing extra for you to build." },
+  testnet: { label: "Testnet demo", d: "Try it on Stellar testnet today; on mainnet with the new pool." },
   audit: { label: "After audit", d: "Arrives with the new pool." },
 };
 
@@ -39,7 +39,7 @@ export const APP_TYPES: AppType[] = [
     label: "Wallet app",
     note: "Ask users to stake from a fresh account in your app, kept apart from the accounts they cover.",
     steps: [
-      { name: "Stake", status: "builds", d: "The user taps Protect and stakes from a fresh account on your usual confirm screen." },
+      { name: "Stake", status: "testnet", d: "The user taps Protect and stakes from a fresh account on your usual confirm screen." },
       { name: "Cover", status: "live", d: "They add the accounts and outside wallets where they keep larger amounts, each with a send to itself." },
       { name: "Claim", status: "live", d: "They tap “Crypto stolen?” and confirm the theft transaction, which SAFU then checks." },
       { name: "Payout", status: "live", d: "They approve and collect into the staking account." },
@@ -49,7 +49,7 @@ export const APP_TYPES: AppType[] = [
     id: "payments",
     label: "Payment or cash-out app",
     steps: [
-      { name: "Stake", status: "builds", d: "The user's wallet in your app stakes with one tap." },
+      { name: "Stake", status: "testnet", d: "The user's wallet in your app stakes with one tap." },
       { name: "Cover", status: "live", d: "They add the wallets where they keep crypto outside your app, each with a send to itself." },
       { name: "Claim", status: "live", d: "They tap “Crypto stolen?” and confirm the theft transaction." },
       { name: "Payout", status: "live", d: "The money lands in your app, ready to spend or cash out." },
@@ -59,7 +59,7 @@ export const APP_TYPES: AppType[] = [
     id: "defi",
     label: "Swap, lending or bridge app",
     steps: [
-      { name: "Stake", status: "builds", d: "After a swap or a deposit, the user adds protection, signed by the wallet connected to your app." },
+      { name: "Stake", status: "testnet", d: "After a swap or a deposit, the user adds protection, signed by the wallet connected to your app." },
       { name: "Cover", status: "live", d: `Up to ${RULES.max_covered} wallets where they keep larger amounts, each with a send to itself.` },
       { name: "Claim", status: "live", d: "They tap “Crypto stolen?” in your app and confirm the theft transaction." },
       { name: "Payout", status: "live", d: "They approve and collect with the staking wallet." },
@@ -135,7 +135,7 @@ POST /claim
   },
   {
     name: "Payout",
-    status: "audit",
+    status: "live",
     signer: "The staking wallet",
     code: `pool.approve_claim(claim_id)
 // once the stake is ${pool.time_gate} old
@@ -156,29 +156,39 @@ registry.is_covered(...)`,
 ];
 
 /** The three ways to build it. Links go to the testnet sandbox and the API reference (hq/site.toml [links]). */
-export type BuildOption = { t: string; status: Status; d: string; links: { label: string; href: string }[] };
+/** A card's action: a link out (href) or a jump to a section of this page (section id). */
+export type BuildAction = { label: string; href?: string; section?: string };
+export type BuildOption = { t: string; status: Status; fit: string; d: string; actions: BuildAction[] };
 
+/** The three ways to build it. The first action is the card's button, the second a plain link.
+ *  Links go to the testnet sandbox, its API reference and the SDK tarballs (hq/site.toml [links]). */
 export const OPTIONS: BuildOption[] = [
   {
     t: "Drop-in widget",
-    status: "audit",
-    d: "Put the SAFU widget on a Protect screen. It shows the four steps in your colours and hands each transaction to your app to sign. Try it on Stellar testnet today.",
-    links: [
-      { label: "Desktop demo", href: LINKS.sandboxWeb },
-      { label: "Phone demo", href: LINKS.sandboxPhone },
+    status: "testnet",
+    fit: "Fastest: no screens to build",
+    d: "Put the SAFU widget on a Protect screen. It shows the four steps in your colours and hands each transaction to your app to sign.",
+    actions: [
+      { label: "Try the widget", href: LINKS.sandboxWeb },
+      { label: "Download", href: LINKS.sdkWidget },
     ],
   },
   {
     t: "Your own screens",
-    status: "audit",
-    d: "Build the screens yourself with SAFU's open partner SDK and API, with no approval needed. The SDK checks every transaction the API prepares before your app signs it.",
-    links: [{ label: "API reference", href: LINKS.apiDocs }],
+    status: "testnet",
+    fit: "Your design, SAFU's checks",
+    d: "Build the screens with SAFU's open SDK and API, no approval needed. The SDK checks every transaction before your app signs it.",
+    actions: [
+      { label: "API reference", href: LINKS.apiDocs },
+      { label: "Download the SDK", href: LINKS.sdkKit },
+    ],
   },
   {
     t: "Direct calls",
     status: "live",
-    d: "Call the contracts and the SAFU API shown here from your own code, the same calls safustaking.com makes today.",
-    links: [],
+    fit: "Full control, nothing to install",
+    d: "Call the contracts and the SAFU API from your own code, the same calls safustaking.com makes today.",
+    actions: [{ label: "See the calls", section: "in-calls" }],
   },
 ];
 

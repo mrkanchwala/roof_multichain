@@ -1,5 +1,5 @@
 import { DetailsLayout } from "./DetailsLayout";
-import { LINKS, LIQUIDITY_HASH } from "../lib/links";
+import { LINKS, LIQUIDITY_HREF, PAGE_PATH } from "../lib/links";
 import { LIQ } from "../liquidity/config";
 
 // Whitelabel (Model 1) page for partners. Same content as safustaking.com/protocols.html,
@@ -88,7 +88,7 @@ export function Protocols({ onBack }: { onBack: () => void }) {
   return (
     <DetailsLayout
       sections={[...SHOWN.map((s) => ({ id: s.id, label: s.label })), { id: "pr-contact", label: "Get in touch" }]}
-      cross={{ label: "Read the whitepaper →", href: "#whitepaper" }}
+      cross={{ label: "Read the whitepaper →", href: PAGE_PATH.whitepaper }}
       onBack={onBack}
     >
       <div className="wp-head">
@@ -121,7 +121,7 @@ export function Protocols({ onBack }: { onBack: () => void }) {
           Reach out and we'll walk through what a pool under your name looks like.
         </p>
         <p className="inline-links">
-          <a href={LIQUIDITY_HASH}>{LIQ.copy.link_label}</a>
+          <a href={LIQUIDITY_HREF}>{LIQ.copy.link_label}</a>
         </p>
         <a className="cta-link" href={LINKS.bdIntake} target="_blank" rel="noopener noreferrer">
           Get in touch

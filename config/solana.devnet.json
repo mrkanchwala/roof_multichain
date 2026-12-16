@@ -1,13 +1,14 @@
 {
   "cluster": "devnet",
   "rpcUrl": "https://api.devnet.solana.com",
-  "siteRpcPath": "/rpc",
+  "siteRpcPath": "/api/solana/rpc",
   "usdcMint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
   "stellarForwarder": "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
   "irisUrl": "https://iris-api-sandbox.circle.com/v2/messages",
   "poolCapUsdc": 100000000000,
   "computeUnitLimit": 400000,
   "maxComputeUnitPrice": 100000,
+  "memoProgram": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
   "drainTestMints": {
     "usdc": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
   },

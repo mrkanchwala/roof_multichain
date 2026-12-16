@@ -17,6 +17,8 @@ export interface PoolConfig {
   computeUnitLimit: number;
   /** The server counts matured backing of at least this many lamports; smaller amounts the backer presses. */
   crankMinLamports: number;
+  /** SPL Memo v2: the stake carries the page's sign-in memo (B52 stake pass, lib/stakePass.ts). */
+  memoProgram: string;
   marinade: { program: string; state: string; msolMint: string };
 }
 

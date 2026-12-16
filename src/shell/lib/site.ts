@@ -5,15 +5,24 @@ declare const __SITE__: SiteConfig;
 export interface SiteConfig {
   site: { name: string; url: string; icon: string; walletconnect_project_id: string };
   hero: { headline: string; accent: string; tagline: string };
-  links: { feedback: string; x: string; telegram: string; linkedin: string; github: string; bd_intake: string; calendly: string; telegram_bd: string; sandbox_web: string; sandbox_phone: string; api_docs: string };
+  links: { feedback: string; x: string; telegram: string; linkedin: string; github: string; bd_intake: string; calendly: string; telegram_bd: string; sandbox_web: string; api_docs: string; sdk_kit: string; sdk_widget: string };
   chains: { enabled: string[]; default: string; labels: Record<string, string> };
   scan: ScanCopy;
+  /** Title of each page with its own address (hq/site.toml [pages]). */
+  pages: { faq: string; whitepaper: string; protocols: string; integrate: string; liquidity: string };
   /** "Integrate SAFU" page rule values (hq/site.toml [integrate]). */
   integrate: {
     cover_after: string;
     max_covered: string;
     max_claim_txs: string;
     proof_window: string;
+  };
+  /** The covered wallet's send-to-yourself (hq/site.toml [proof], B52). */
+  proof: { poll_secs: number; poll_secs_manual: number; path: string; phone_wallets: PhoneWallet[] };
+  /** The staker sign-in for covered wallets (hq/site.toml [signin], B52 15 Dec). */
+  signin: {
+    domain: string; uri: string; statement: string; nonce_seconds: number;
+    stellar_memo: string; stellar_data_name: string; chain_words: Record<SignInKind, string>;
   };
   /** Shown partners only (vite.config.ts drops `show = false`), in hq/site.toml order. */
   partners: Partner[];
@@ -36,6 +45,17 @@ export interface ScanCopy {
   protocol_note: string;
   protocol_link: string;
   errors: Record<string, string>;
+}
+
+/** A phone wallet that opens a page inside its own browser (hq/site.toml [[proof.phone_wallets]]). */
+/** Who signs a staker sign-in: a Stellar key, an EVM owner, or a Solana key (backend signer kinds). */
+export type SignInKind = "evm" | "solana" | "stellar";
+
+export interface PhoneWallet {
+  id: string;
+  name: string;
+  chains: string[];
+  link: string;
 }
 
 export interface Partner {

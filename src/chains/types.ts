@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import type { ProofNet } from "../shell/proof/types";
 
 export type PoolTab = "stake" | "back" | "file" | "collect";
 
@@ -18,4 +19,6 @@ export interface ChainAdapter {
   panels: Record<PoolTab, ComponentType>;
   /** The "The pool" numbers section. */
   Numbers: ComponentType;
+  /** Where this pool's covered-wallet proof goes (B52): its claim API and each chain's network. */
+  proof: { apiBase: string; net: ProofNet };
 }

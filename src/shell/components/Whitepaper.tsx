@@ -1,5 +1,5 @@
 import { DetailsLayout } from "./DetailsLayout";
-import { LIQUIDITY_HASH } from "../lib/links";
+import { LIQUIDITY_HREF, PAGE_PATH } from "../lib/links";
 import { LIQ } from "../liquidity/config";
 
 // v1 whitepaper, the same for every pool and chain (founder 16 Nov): no chain, asset or vendor names.
@@ -32,7 +32,7 @@ function Slide({ id, title, children }: { id: string; title: string; children: R
 
 export function Whitepaper({ onBack }: { onBack: () => void }) {
   return (
-    <DetailsLayout sections={SECTIONS} cross={{ label: "Read the FAQ →", href: "#faq" }} onBack={onBack}>
+    <DetailsLayout sections={SECTIONS} cross={{ label: "Read the FAQ →", href: PAGE_PATH.faq }} onBack={onBack}>
       <div className="wp-head">
         <h1>SAFU whitepaper</h1>
         <div className="wp-meta">v1 · November 2026</div>
@@ -216,7 +216,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
             but they can only take out money that open claims don't need. Backers can come in from other chains too.
           </p>
           <p className="inline-links">
-            <a href={LIQUIDITY_HASH}>{LIQ.copy.link_label}</a>
+            <a href={LIQUIDITY_HREF}>{LIQ.copy.link_label}</a>
           </p>
         </Slide>
 
@@ -227,7 +227,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
             backers get the yield on their matured backing.
           </p>
           <p className="inline-links">
-            <a href={LIQUIDITY_HASH}>{LIQ.copy.link_label}</a>
+            <a href={LIQUIDITY_HREF}>{LIQ.copy.link_label}</a>
           </p>
         </Slide>
 
@@ -244,7 +244,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
             own users.
           </p>
           <p className="inline-links">
-            <a href="#protocols">For protocols</a>
+            <a href={PAGE_PATH.protocols}>For protocols</a>
           </p>
         </Slide>
 

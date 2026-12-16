@@ -673,6 +673,16 @@ header .social {
   opacity: 0.5;
   cursor: default;
 }
+/* B52: the proof step's wallet buttons, some of them links ("Open in <app>"): one full-width row each. */
+.proof-wallet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none;
+}
 .secondary-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -727,6 +737,12 @@ header .social {
 .tx-status.error {
   color: var(--brand-primary);
   word-break: normal;
+}
+/* A sentence for the user (WalletMsg): wrap between words; only an unbroken address wraps anywhere (B52:
+   break-all split "minutes" mid-word on a phone). */
+.tx-status.msg {
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 .tx-status-hint {
   color: var(--text-muted);
@@ -1580,6 +1596,11 @@ body {
   margin-left: 0;
   color: var(--text);
   font-weight: 700;
+}
+/* Two inline links side by side ("Copy amount" "Copy address"): a clear gap, not one long underline (B52).
+   On the first link's right, so a link that wraps to the next line still starts flush left. */
+.step-link.inline:has(+ .step-link.inline) {
+  margin-right: 10px;
 }
 .step-hint {
   font-size: 13px;

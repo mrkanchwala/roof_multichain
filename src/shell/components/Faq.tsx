@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { DetailsLayout } from "./DetailsLayout";
-import { FAQ_ANSWER, LINKS } from "../lib/links";
+import { FAQ_ANSWER, LINKS, PAGE_PATH } from "../lib/links";
 
 const EXT = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -172,7 +172,7 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
         a: (
           <>
             Yes, you can run a SAFU pool under your own name for your own users. See{" "}
-            <a href="#protocols">For protocols</a>
+            <a href={PAGE_PATH.protocols}>For protocols</a>
             .
           </>
         ),
@@ -206,7 +206,7 @@ export function Faq({ onBack }: { onBack: () => void }) {
   return (
     <DetailsLayout
       sections={GROUPS.map((g) => ({ id: g.id, label: g.title }))}
-      cross={{ label: "Read the whitepaper →", href: "#whitepaper" }}
+      cross={{ label: "Read the whitepaper →", href: PAGE_PATH.whitepaper }}
       onBack={onBack}
     >
       <div className="wp-head">
