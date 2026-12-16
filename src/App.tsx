@@ -8,7 +8,7 @@ import { Protocols } from "./shell/components/Protocols";
 import { Faq } from "./shell/components/Faq";
 import { ScanBar } from "./shell/components/ScanBar";
 import { SITE } from "./shell/lib/site";
-import { HOME_PATH, PAGE_PATH, SCAN_ID, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
+import { HOME_PATH, SCAN_ID, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
 import type { View } from "./shell/lib/links";
 import type { ChainAdapter, PoolTab } from "./chains/types";
 
@@ -141,7 +141,7 @@ function Dapp({ adapter, tab, setTab }: { adapter: ChainAdapter; tab: PoolTab; s
   return (
     <section className="dapp">
       <div className="wrap">
-        <div className="dapp-shell">
+        <div className="dapp-shell pool-col">
           <div className="tabs">
             {TABS.map((t) => (
               <button key={t.id} className={`tab${tab === t.id ? " active" : ""}`} onClick={() => setTab(t.id)}>
@@ -196,8 +196,9 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
       {header}
 
       {/* B52 spec §8, founder 16 Dec: the pitch on the left, the scanner on the right; the pool switcher, then
-          the pool box; the reading links under the box. No short "What is SAFU?" or pool-numbers section: the
-          About section says it and the box shows the numbers. Stacked on a phone. */}
+          the pool box, both in one narrower centred column; no reading links under the box (the header has FAQ and
+          Whitepaper). No short "What is SAFU?" or pool-numbers section: the About section says it and the box
+          shows the numbers. Stacked on a phone. */}
       <section className="hero">
         <div className="wrap hero-grid">
           <div className="hero-pitch">
@@ -214,22 +215,14 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
         </div>
       </section>
 
-      <div className="wrap pool-switch">
-        <ChainSwitcher current={adapter.id} />
+      <div className="wrap">
+        <div className="pool-col pool-switch">
+          <ChainSwitcher current={adapter.id} />
+        </div>
       </div>
 
       <Dapp adapter={adapter} tab={tab} setTab={setTab} />
 
-      <div className="wrap pool-meta">
-        <div className="hero-links">
-          <a href={PAGE_PATH.faq}>
-            Read the FAQ <span>→</span>
-          </a>
-          <a href={PAGE_PATH.whitepaper}>
-            Read the whitepaper <span>→</span>
-          </a>
-        </div>
-      </div>
 
 
       <AboutSection />

@@ -406,14 +406,9 @@ header .social {
   outline-offset: 2px;
 }
 
-.hero-links {
-  display: flex;
-  gap: 24px;
-  flex-wrap: wrap;
-}
 
 /* B52 spec §8 home layout, founder 16 Dec: pitch left, scanner right (stacked on a phone); the pool switcher
-   above the pool box, the reading links under it. */
+   on the left above the pool box, both in one narrower centred column (.pool-col). */
 .hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -430,31 +425,15 @@ header .social {
     gap: 24px;
   }
 }
+.pool-col {
+  max-width: 980px;
+  margin-left: auto;
+  margin-right: auto;
+}
 .pool-switch {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   padding-bottom: 16px;
-}
-.pool-meta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding-bottom: 32px;
-}
-.hero-links a {
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.hero-links a span {
-  color: var(--brand-primary);
-  margin-left: 4px;
-}
-.hero-links a:hover span {
-  margin-left: 8px;
 }
 
 /* Hero scan bar (M34): one box + Scan, a result card. Matches the hero text width; the label stays small so
@@ -1760,20 +1739,25 @@ body {
 .step-stats .side-stat {
   margin: 0;
 }
-/* Founder 16 Dec: the 4 pool numbers in one narrow column, centred beside the steps (a 2x2 block at the top
-   left the rest of that side empty). Back to 2x2 once the panel stacks on a phone. */
+/* Founder 16 Dec: the 4 pool numbers in one column beside the steps, the side column only as wide as the
+   numbers (no empty band either side of them), spaced down the steps' height. Back to 2x2 on a phone. */
+.panel:has(> .panel-side) {
+  grid-template-columns: minmax(0, 1fr) 240px;
+}
 .panel-side {
   display: flex;
   align-items: center;
-  justify-content: center;
 }
 .panel-side .step-stats {
   grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   width: 100%;
-  max-width: 260px;
   margin-bottom: 0;
 }
 @media (max-width: 720px) {
+  .panel:has(> .panel-side) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .panel-side .step-stats {
     grid-template-columns: 1fr 1fr;
     max-width: none;
