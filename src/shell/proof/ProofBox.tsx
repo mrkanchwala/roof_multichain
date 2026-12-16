@@ -15,13 +15,16 @@ type Props = {
   pool?: string | null;
   /** Asks the backend once; true when the wallet is now registered. */
   confirm: (proofTx?: string | null) => Promise<boolean>;
-  onCancel: () => void;
+  /** Absent in the B52 flow: a row that needs proof stays listed until it's covered or expires. */
+  onCancel?: () => void;
+  /** The wallet sent it (its tx id): the row shows "Checking your send…" (B52). */
+  onSent?: (proofTx: string) => void;
 };
 
 const CHAIN_NAME: Record<ProofTarget["chain"], string> = { solana: "Solana", eth: "Ethereum", sepolia: "Ethereum", stellar: "Stellar" };
 
 /** The covered wallet sends the tiny amount to itself, from its own confirm, in one click. */
-export function ProofBox({ target, net, pool, confirm, onCancel }: Props) {
+export function ProofBox({ target, net, pool, confirm, onCancel, onSent }: Props) {
   const [wallets, setWallets] = useState<ProofWallet[]>(() => proofWallets(target.chain));
   const [tx, setTx] = useState<string | null>(null);
   const [sending, setSending] = useState<string | null>(null);
@@ -40,7 +43,8 @@ export function ProofBox({ target, net, pool, confirm, onCancel }: Props) {
     try {
       const id = await sendProof(w.id, target, net);
       setTx(id);
-      setMsg("Sent. Checking it on-chain…");
+      onSent?.(id);
+      setMsg("Sent. Checking your send…");
       await confirm(id).catch(() => false);
     } catch (e) {
       setMsg(e instanceof WrongAccount
@@ -63,7 +67,7 @@ export function ProofBox({ target, net, pool, confirm, onCancel }: Props) {
       {msg ? <div className="step-hint">{msg}</div> : null}
       <ManualSend target={target} open={manual || wallets.length === 0} onOpen={() => setManual(true)} />
       <div className="step-hint">This page checks by itself every few seconds.{expiry(target.expiresAt)}</div>
-      <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} onClick={onCancel}>Cancel</button>
+      {onCancel ? <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} onClick={onCancel}>Cancel</button> : null}
     </div>
   );
 }

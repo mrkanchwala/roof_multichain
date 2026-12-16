@@ -50,6 +50,12 @@ export function storePass(key: string, pass: StakerPass): void {
   passes.set(key, pass);
 }
 
+/** Unix seconds the pass for `key` ends, or null when there is none live (B52: "Approved until 12:40"). */
+export function passExpiry(key: string): number | null {
+  const pass = passes.get(key);
+  return pass !== undefined && pass.expiresAt - RENEW_BEFORE_S > nowS() ? pass.expiresAt : null;
+}
+
 /** True while `key` holds a pass that is not about to run out. */
 export function hasLivePass(key: string): boolean {
   const pass = passes.get(key);

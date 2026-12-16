@@ -35,7 +35,9 @@
 // 64-byte limit; the full message does not). This must stay in lockstep
 // with backend/app.py's `_verify_signed_request`.
 
-import { CHECK_MS, SCAN_MS, postJson } from "../../../shell/lib/http";
+import { ApiError, CHECK_MS, SCAN_MS, postJson } from "../../../shell/lib/http";
+import { getChallenge } from "../../../shell/proof/api";
+import type { BatchRowResult } from "../../../shell/cover/rows";
 import { Account, Memo, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
 
@@ -69,7 +71,7 @@ async function signAuthProof(staker: string, message: string): Promise<string> {
 // their safu-account (a contract, which can't sign messages), so their own wallet signs the plain
 // message and the backend checks it against the account's owner (backend/owner_auth.py).
 import type { AppClient } from "./client";
-import { hasLivePass, storePass, withStakerPass } from "../../../shell/lib/stakerSession";
+import { hasLivePass, passExpiry, storePass, withStakerPass } from "../../../shell/lib/stakerSession";
 import type { StakerPass } from "../../../shell/lib/stakerSession";
 
 async function signFor(client: AppClient, staker: string, message: string): Promise<Record<string, string>> {
@@ -220,6 +222,38 @@ async function stakerPass(client: AppClient, staker: string): Promise<StakerPass
 
 const passKey = (staker: string) => `stellar-pool:${staker}`;
 
+/** A safu-account's owner, sent with every pass call: the pass is bound to the owner that signed in
+ *  (B52 eng review blocker 1), so the server can trust it for the link check. */
+function ownerFields(client: AppClient): { owner_chain?: string; owner?: string } {
+  return (client.kind === "evm" || client.kind === "solana") && client.address
+    ? { owner_chain: client.kind, owner: client.address } : {};
+}
+
+/** B52: unix seconds the staker's pass ends, or null ("Approved for adding wallets until 12:40"). */
+export const coverPassUntil = (staker: string) => passExpiry(passKey(staker));
+
+/** B52: up to 3 wallets with ONE approval (or none while the pass is live); an answer per row.
+ *  Byte-identical rows with the claim API's covered_add.py (chain read from the address there too). */
+export async function addCoveredWallets(
+  client: AppClient, staker: string, rows: { chain: string; wallet: string }[],
+): Promise<BatchRowResult[]> {
+  const body = await withStakerPass(passKey(staker), () => stakerPass(client, staker),
+    (session) => postJson<{ rows: BatchRowResult[] }>("/covered-wallets/batch",
+      { staker, rows, session, ...ownerFields(client) }, SCAN_MS));
+  return body.rows;
+}
+
+/** True while the check with this code still waits for its send; false once it's used or gone. */
+export async function coverCodeLive(code: string): Promise<boolean> {
+  try {
+    await getChallenge("", code);
+    return true;
+  } catch (e) {
+    if (e instanceof ApiError && e.status >= 400 && e.status < 500) return false;
+    throw e;
+  }
+}
+
 /** Founder 15 Dec (decisions 1 + 4): a staked wallet with no covered wallet signs in right after
  *  connecting or staking, so adding needs no prompt. No-op while a pass is live. */
 export async function signInForCover(client: AppClient, staker: string): Promise<void> {
@@ -231,7 +265,7 @@ export async function addCoveredWallet(
   client: AppClient, staker: string, chain: string, wallet: string,
 ): Promise<CoveredWalletResponse> {
   return withStakerPass(passKey(staker), () => stakerPass(client, staker),
-    (session) => postJson<CoveredWalletResponse>("/covered-wallets", { staker, chain, wallet, session }));
+    (session) => postJson<CoveredWalletResponse>("/covered-wallets", { staker, chain, wallet, session, ...ownerFields(client) }));
 }
 
 export async function confirmCoveredWallet(
@@ -252,6 +286,6 @@ export async function countCoveredWallets(staker: string): Promise<number> {
 
 export async function listMyCoveredWallets(client: AppClient, staker: string): Promise<CoveredWalletTail[]> {
   const body = await withStakerPass(passKey(staker), () => stakerPass(client, staker),
-    (session) => postJson<{ wallets: CoveredWalletTail[] }>("/covered-wallets/mine", { staker, session }));
+    (session) => postJson<{ wallets: CoveredWalletTail[] }>("/covered-wallets/mine", { staker, session, ...ownerFields(client) }));
   return body.wallets;
 }

@@ -14,6 +14,22 @@
   --font-display: "Fraunces", serif;
   --font-body: "Manrope", sans-serif;
   --font-mono: "JetBrains Mono", monospace;
+  /* B52 design scale (spec §4, 15 Dec design audit): 6 type sizes, one spacing scale, 3 radii. */
+  --fs-12: 12px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-hero: clamp(32px, 5vw, 52px);
+  --sp-4: 4px;
+  --sp-8: 8px;
+  --sp-12: 12px;
+  --sp-16: 16px;
+  --sp-24: 24px;
+  --sp-32: 32px;
+  --r-6: 6px;
+  --r-12: 12px;
+  --r-pill: 999px;
   color-scheme: dark;
 }
 
@@ -1774,4 +1790,131 @@ body::after {
 #root {
   position: relative;
   z-index: 1;
+}
+
+/* --- B52 covered-wallet flow (shell/cover/CoverFlow.tsx). Markers: grey number = to do, outlined
+   accent = now, green check = done; red only for the one main button or an error (spec §4). --- */
+.cover-stepper {
+  display: flex;
+  gap: var(--sp-8);
+  list-style: none;
+  margin: 0 0 var(--sp-8);
+  padding: 0;
+}
+.cover-marker {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  flex: 1;
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+  min-width: 0;
+}
+.cover-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  border: 1px solid #555;
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+}
+.cover-marker.now {
+  color: var(--text);
+  font-weight: 700;
+}
+.cover-marker.now .cover-dot {
+  border: 2px solid var(--brand-primary);
+  color: var(--text);
+}
+.cover-marker.done .cover-dot {
+  background: var(--brand-success);
+  border-color: var(--brand-success);
+  color: var(--bg);
+}
+.cover-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cover-line {
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-bottom: var(--sp-12);
+}
+/* Step markers inside the boxes follow the same rule: "now" is outlined, never filled red. */
+.cover-step.active .step-n {
+  background: transparent;
+  border: 2px solid var(--brand-primary);
+  color: var(--text);
+}
+.cover-pass {
+  display: inline-block;
+  margin-top: var(--sp-8);
+  padding: var(--sp-4) var(--sp-12);
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(40, 201, 64, 0.5);
+  color: var(--brand-success);
+  font-size: var(--fs-12);
+}
+.cover-paste {
+  display: block;
+  width: 100%;
+  margin-top: var(--sp-12);
+  padding: var(--sp-12);
+  border-radius: var(--r-6);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-14);
+  resize: vertical;
+}
+.cover-main {
+  width: 100%;
+  margin-top: var(--sp-12);
+}
+.cover-msg {
+  margin-top: var(--sp-8);
+}
+.cover-row .s {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  white-space: normal;
+  text-align: right;
+}
+.cover-row.not_added .s,
+.cover-row.awaiting_approval .s,
+.cover-row.expired .s {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.cover-row.needs_proof .s {
+  color: var(--brand-warn);
+}
+.cover-row.checking .s {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.cover-row.error .s {
+  color: var(--brand-primary);
+  font-weight: 400;
+}
+.cover-remove {
+  margin-left: var(--sp-4);
+  font-size: var(--fs-16);
+  text-decoration: none;
+}
+@media (max-width: 400px) {
+  .cover-name {
+    display: none;
+  }
+  .cover-marker.now .cover-name {
+    display: inline;
+  }
 }
