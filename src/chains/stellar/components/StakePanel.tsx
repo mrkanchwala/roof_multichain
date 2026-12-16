@@ -5,9 +5,8 @@ import type { AppClient } from "../lib/client";
 import { claimStakerYield, stake, withdrawStake } from "../lib/actions";
 import { poolParam } from "../../../shell/proof/target";
 import { PROOF_NET } from "../lib/proofNet";
-import { addCoveredWallets, confirmCoveredWallet, countCoveredWallets, coverCodeLive, coverPassUntil } from "../lib/claimApi";
+import { countCoveredWallets, coverAdapters, coverPassUntil } from "../lib/claimApi";
 import { CoverFlow } from "../../../shell/cover/CoverFlow";
-import type { CoverAdapters } from "../../../shell/cover/CoverFlow";
 import { CopyButton, StakeDoneStep, StakeManageStep, StakeOpenStep, StepStats, shortAddr } from "../../../shell/components/StakeSteps";
 import {
   evmBurnToAdapter,
@@ -183,18 +182,8 @@ export function StakePanel() {
   });
 
   const staked = myStake !== null;
-  const adapters: CoverAdapters = {
-    addBatch: (rows) => {
-      if (!staker) throw new Error(crossChain ? "Stake first: your safu-account covers the wallets." : "Connect a wallet first.");
-      return addCoveredWallets(client, staker, rows);
-    },
-    confirm: async (row, proofTx) => {
-      if (!staker || !row.chain) return false;
-      const r = await confirmCoveredWallet(staker, row.chain, row.wallet, proofTx);
-      return r.status === "registered";
-    },
-    checkCode: coverCodeLive,
-  };
+  const adapters = coverAdapters(client, staker,
+    crossChain ? "Stake first: your safu-account covers the wallets." : "Connect a wallet first.");
 
   return (
     <div className="panel">

@@ -35,8 +35,9 @@
 // 64-byte limit; the full message does not). This must stay in lockstep
 // with backend/app.py's `_verify_signed_request`.
 
-import { ApiError, CHECK_MS, SCAN_MS, postJson } from "../../../shell/lib/http";
-import { getChallenge } from "../../../shell/proof/api";
+import { CHECK_MS, SCAN_MS, postJson } from "../../../shell/lib/http";
+import { codeLive, poolAdapters } from "../../../shell/cover/adapters";
+import type { CoverAdapters } from "../../../shell/cover/CoverFlow";
 import type { BatchRowResult } from "../../../shell/cover/rows";
 import { Account, Memo, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
@@ -243,16 +244,17 @@ export async function addCoveredWallets(
   return body.rows;
 }
 
-/** True while the check with this code still waits for its send; false once it's used or gone. */
-export async function coverCodeLive(code: string): Promise<boolean> {
-  try {
-    await getChallenge("", code);
-    return true;
-  } catch (e) {
-    if (e instanceof ApiError && e.status >= 400 && e.status < 500) return false;
-    throw e;
-  }
+/** B52: everything CoverFlow needs from this pool (same shape as the Solana pool's coverAdapters). */
+export function coverAdapters(client: AppClient, staker: string | null, notReady: string): CoverAdapters {
+  return poolAdapters({
+    apiBase: "", staker, notReady,
+    addBatch: (s, rows) => addCoveredWallets(client, s, rows),
+    confirm: (s, chain, wallet, proofTx) => confirmCoveredWallet(s, chain, wallet, proofTx),
+  });
 }
+
+/** True while the check with this code still waits for its send (the Stellar pool's API is at the root). */
+export const coverCodeLive = codeLive("");
 
 /** Founder 15 Dec (decisions 1 + 4): a staked wallet with no covered wallet signs in right after
  *  connecting or staking, so adding needs no prompt. No-op while a pass is live. */

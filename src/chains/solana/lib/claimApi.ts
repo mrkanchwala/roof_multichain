@@ -6,7 +6,10 @@
 import { SCAN_MS, postJson } from "../../../shell/lib/http";
 import type { AppClient } from "./client";
 import { POOL } from "./pool";
-import { hasLivePass, storePass, withStakerPass } from "../../../shell/lib/stakerSession";
+import { hasLivePass, passExpiry, storePass, withStakerPass } from "../../../shell/lib/stakerSession";
+import { poolAdapters } from "../../../shell/cover/adapters";
+import type { CoverAdapters } from "../../../shell/cover/CoverFlow";
+import type { BatchRowResult } from "../../../shell/cover/rows";
 import { STAKE_PASS_PATH, buildSignIn, fetchNonce, passFromConnect, postSignIn } from "../../../shell/lib/signInMessage";
 import type { StakerPass } from "../../../shell/lib/stakerSession";
 
@@ -92,6 +95,28 @@ export async function addCoveredWallet(
   // B52: one signature per visit (backend staker_session.py); the pass then adds every wallet.
   return withStakerPass(passKey(staker), () => stakerPass(client, staker),
     (session) => postJson<CoveredWalletResponse>(`${POOL.apiBase}/covered-wallets`, { staker, chain, wallet, session }));
+}
+
+/** B52: up to 3 wallets with ONE approval (or none while the pass is live); an answer per row. */
+export async function addCoveredWallets(
+  client: AppClient, staker: string, rows: { chain: string; wallet: string }[],
+): Promise<BatchRowResult[]> {
+  const body = await withStakerPass(passKey(staker), () => stakerPass(client, staker),
+    (session) => postJson<{ rows: BatchRowResult[] }>(`${POOL.apiBase}/covered-wallets/batch`, { staker, rows, session }, SCAN_MS));
+  return body.rows;
+}
+
+/** B52: unix seconds the staker's pass ends, or null. */
+export const coverPassUntil = (staker: string) => passExpiry(passKey(staker));
+
+/** B52 plug-and-play: everything CoverFlow needs from this pool. The USDC pool's panel renders
+ *  <CoverFlow adapters={coverAdapters(client, staker)} passUntil={coverPassUntil(staker)} …/>. */
+export function coverAdapters(client: AppClient, staker: string | null): CoverAdapters {
+  return poolAdapters({
+    apiBase: POOL.apiBase, staker, notReady: "Connect a wallet first.",
+    addBatch: (s, rows) => addCoveredWallets(client, s, rows),
+    confirm: (s, chain, wallet, proofTx) => confirmCoveredWallet(s, chain as CoverChain, wallet, proofTx),
+  });
 }
 
 export function confirmCoveredWallet(
