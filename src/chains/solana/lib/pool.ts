@@ -17,6 +17,8 @@ export interface PoolConfig {
   maxComputeUnitPrice: number;
   /** SPL Memo v2: the stake carries the page's sign-in memo (B52 stake pass, lib/stakePass.ts). */
   memoProgram: string;
+  /** Where a covered Stellar wallet's proof send goes (the Stellar pool file of the same kind of network). */
+  stellar: { horizon: string; passphrase: string };
 }
 
 export type IdlType =

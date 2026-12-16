@@ -21,8 +21,10 @@
     "@wallet-standard/app": "^1.1.1",
     "@walletconnect/sign-client": "2.23.0",
     "@walletconnect/types": "2.23.9",
+    "qrcode": "^1.5.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "tweetnacl": "^1.0.3",
     "viem": "2.56.8"
   },
   "devDependencies": {

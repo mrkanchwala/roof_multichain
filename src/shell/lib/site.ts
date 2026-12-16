@@ -18,7 +18,9 @@ export interface SiteConfig {
     proof_window: string;
   };
   /** The covered wallet's send-to-yourself (hq/site.toml [proof], B52). */
-  proof: { poll_secs: number; poll_secs_manual: number; path: string; phone_wallets: PhoneWallet[] };
+  proof: { poll_secs: number; poll_secs_manual: number; path: string };
+  /** The covered wallet's send options, in order (hq/site.toml [[wallets]], B52 locked v2 list). */
+  wallets: Wallet[];
   /** The staker sign-in for covered wallets (hq/site.toml [signin], B52 15 Dec). */
   signin: {
     domain: string; uri: string; statement: string; nonce_seconds: number;
@@ -47,15 +49,17 @@ export interface ScanCopy {
   errors: Record<string, string>;
 }
 
-/** A phone wallet that opens a page inside its own browser (hq/site.toml [[proof.phone_wallets]]). */
 /** Who signs a staker sign-in: a Stellar key, an EVM owner, or a Solana key (backend signer kinds). */
 export type SignInKind = "evm" | "solana" | "stellar";
 
-export interface PhoneWallet {
+/** One wallet of the registry (hq/site.toml [[wallets]]): how it sends the proof on a phone, and its desktop name. */
+export interface Wallet {
   id: string;
   name: string;
   chains: string[];
+  phone: "send_link" | "walletconnect" | "deeplink";
   link: string;
+  desktop: string;
 }
 
 export interface Partner {

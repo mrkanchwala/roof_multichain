@@ -45,12 +45,9 @@ export function solanaProofWallets(): ProofWallet[] {
   return solanaWallets().map((w) => ({ id: w.id, name: w.name, icon: w.icon }));
 }
 
-/** Opens the wallet, checks it is on the covered account, has it sign the self-send, sends it. */
-export async function sendSolanaProof(walletId: string, target: ProofTarget, net: ProofNet): Promise<string> {
-  const opt = solanaWallets().find((w) => w.id === walletId);
-  if (!opt) throw new Error("That wallet isn't available in this browser any more.");
-  const account = await connectSolanaWallet(opt);
-  if (account.address !== target.wallet) throw new WrongAccount(target.wallet);
+/** The unsigned self-send (wire bytes): one System transfer from the covered wallet to itself. Every way the
+ *  proof is sent (extension, WalletConnect, Phantom/Solflare deeplink) signs these same bytes. */
+export async function buildSolanaSelfSend(target: ProofTarget, net: ProofNet): Promise<Uint8Array> {
   const wallet = address(target.wallet);
   const rpc = createSolanaRpc(net.solana.rpc);
   const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
@@ -60,10 +57,24 @@ export async function sendSolanaProof(walletId: string, target: ProofTarget, net
     (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
     (m) => appendTransactionMessageInstruction(selfTransferIx(wallet, baseUnits("solana", target.amount)), m),
   );
-  const unsigned = new Uint8Array(getTransactionEncoder().encode(compileTransaction(msg)));
-  const signedBytes = await signSolanaTransaction({ opt, account }, unsigned, net.solana.walletChain);
+  return new Uint8Array(getTransactionEncoder().encode(compileTransaction(msg)));
+}
+
+/** Sends the wallet-signed bytes; returns the signature (the transaction id). */
+export async function submitSolanaSigned(signedBytes: Uint8Array, net: ProofNet): Promise<string> {
   const signed = getTransactionDecoder().decode(signedBytes) as Transaction;
   const sig = getSignatureFromTransaction(signed as Parameters<typeof getSignatureFromTransaction>[0]);
+  const rpc = createSolanaRpc(net.solana.rpc);
   await rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed" }).send();
   return sig;
+}
+
+/** Opens the wallet, checks it is on the covered account, has it sign the self-send, sends it. */
+export async function sendSolanaProof(walletId: string, target: ProofTarget, net: ProofNet): Promise<string> {
+  const opt = solanaWallets().find((w) => w.id === walletId);
+  if (!opt) throw new Error("That wallet isn't available in this browser any more.");
+  const account = await connectSolanaWallet(opt);
+  if (account.address !== target.wallet) throw new WrongAccount(target.wallet);
+  const unsigned = await buildSolanaSelfSend(target, net);
+  return submitSolanaSigned(await signSolanaTransaction({ opt, account }, unsigned, net.solana.walletChain), net);
 }

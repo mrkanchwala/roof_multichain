@@ -18,7 +18,7 @@ async function sequence(horizon: string, wallet: string): Promise<string> {
   return ((await r.json()) as { sequence: string }).sequence;
 }
 
-async function submit(horizon: string, signedXdr: string): Promise<string> {
+export async function submitStellar(horizon: string, signedXdr: string): Promise<string> {
   const body = new URLSearchParams({ tx: signedXdr });
   const r = await fetch(`${horizon.replace(/\/$/, "")}/transactions`, { method: "POST", body });
   const out = (await r.json()) as { hash?: string };
@@ -26,20 +26,30 @@ async function submit(horizon: string, signedXdr: string): Promise<string> {
   return out.hash;
 }
 
-/** The kit opens the wallet; it must be on the covered account; it signs a payment to itself; we submit. */
-export async function sendStellarProof(target: ProofTarget, net: ProofNet): Promise<string> {
-  const stellar = net.stellar;
-  if (!stellar) throw new Error("This pool doesn't cover Stellar wallets.");
-  const { address } = await StellarWalletsKit.authModal();
-  if (address !== target.wallet) throw new WrongAccount(target.wallet);
+/** The unsigned payment of the amount from the covered wallet to itself (XDR), for any way of signing it. */
+export async function buildStellarSelfSend(target: ProofTarget, net: ProofNet): Promise<string> {
+  const stellar = stellarNet(net);
   const account = new Account(target.wallet, await sequence(stellar.horizon, target.wallet));
-  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: stellar.passphrase })
+  return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: stellar.passphrase })
     .addOperation(Operation.payment({ destination: target.wallet, asset: Asset.native(), amount: target.amount }))
     .setTimeout(TX_TIMEOUT_SECS)
-    .build();
-  const { signedTxXdr } = await StellarWalletsKit.signTransaction(tx.toXDR(), {
+    .build()
+    .toXDR();
+}
+
+export function stellarNet(net: ProofNet): NonNullable<ProofNet["stellar"]> {
+  if (!net.stellar) throw new Error("This pool doesn't cover Stellar wallets.");
+  return net.stellar;
+}
+
+/** The kit opens the wallet; it must be on the covered account; it signs a payment to itself; we submit. */
+export async function sendStellarProof(target: ProofTarget, net: ProofNet): Promise<string> {
+  const stellar = stellarNet(net);
+  const { address } = await StellarWalletsKit.authModal();
+  if (address !== target.wallet) throw new WrongAccount(target.wallet);
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(await buildStellarSelfSend(target, net), {
     networkPassphrase: stellar.passphrase,
     address: target.wallet,
   });
-  return submit(stellar.horizon, signedTxXdr);
+  return submitStellar(stellar.horizon, signedTxXdr);
 }

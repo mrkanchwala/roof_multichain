@@ -31,13 +31,16 @@ const SITE_KEYS = {
   pages: ['faq', 'whitepaper', 'protocols', 'integrate', 'liquidity'],
   integrate: ['cover_after', 'max_covered', 'max_claim_txs', 'proof_window'],
   chains: ['enabled', 'default'],
-  proof: ['poll_secs', 'poll_secs_manual', 'path', 'phone_wallets'],
+  proof: ['poll_secs', 'poll_secs_manual', 'path'],
   signin: ['domain', 'uri', 'statement', 'nonce_seconds', 'stellar_memo', 'stellar_data_name', 'chain_words'],
   scan: ['label', 'placeholder', 'button', 'button_running', 'protocol_open', 'protocol_close', 'protocol_placeholder',
     'small_print', 'yes', 'no', 'unsure', 'cover_line', 'protocol_note', 'protocol_link', 'errors'],
 } as const
 // Which chains have an adapter is checked by src/chains/registry.test.ts (one list: the registry).
 const PARTNER_KEYS = ['row', 'name', 'url', 'logo', 'logo_text', 'show'] as const
+// [[wallets]] (B52 registry): every entry needs these keys, and `phone` one of the three ways it sends.
+const WALLET_KEYS = ['id', 'name', 'chains', 'phone', 'link', 'desktop'] as const
+const WALLET_PHONE = ['send_link', 'walletconnect', 'deeplink']
 
 function siteConfig() {
   const cfg = parseToml(readFileSync(new URL('./hq/site.toml', import.meta.url), 'utf8')) as Record<string, Record<string, unknown>>
@@ -53,6 +56,10 @@ function siteConfig() {
   const partners = (cfg.partners ?? []) as unknown as Record<string, unknown>[]
   const badPartners = partners.filter((p) => PARTNER_KEYS.some((k) => p[k] == null)).map((p) => String(p.name ?? '?'))
   if (badPartners.length) throw new Error(`hq/site.toml: [[partners]] missing keys in ${badPartners.join(', ')}`)
+  const wallets = (cfg.wallets ?? []) as unknown as Record<string, unknown>[]
+  if (!wallets.length) throw new Error('hq/site.toml: [[wallets]] is missing')
+  const badWallets = wallets.filter((w) => WALLET_KEYS.some((k) => w[k] == null) || !WALLET_PHONE.includes(String(w.phone)))
+  if (badWallets.length) throw new Error(`hq/site.toml: [[wallets]] bad entry ${badWallets.map((w) => String(w.id ?? '?')).join(', ')}`)
   // [guards] is for the build checks only (scripts/check-dist.mjs): it must never ship in the page.
   const { guards: _guards, ...forPage } = cfg
   const shown = partners.filter((p) => p.show === true) as unknown as Record<string, unknown>
@@ -92,7 +99,12 @@ function solanaDefines(chains: { enabled: string[]; solana?: { cluster?: string;
   const read = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'))
   return {
     __CHAIN_SOLANA__: JSON.stringify(on),
-    __SOL_POOL__: on ? JSON.stringify({ ...read(`./config/solana.${cluster}.json`), apiBase }) : 'null',
+    // A devnet Solana pool covers Stellar TESTNET wallets: their send goes to the Stellar testnet pool file's
+    // Horizon and passphrase (one home for those values).
+    __SOL_POOL__: on ? JSON.stringify({
+      ...read(`./config/solana.${cluster}.json`), apiBase,
+      stellar: (({ horizon, passphrase }) => ({ horizon, passphrase }))(read(`./config/pool.${cluster === 'mainnet' ? 'mainnet' : 'testnet'}.json`).stellar),
+    }) : 'null',
     __SOL_IDL__: on ? JSON.stringify(read('./config/solana.idl.json')) : 'null',
   }
 }

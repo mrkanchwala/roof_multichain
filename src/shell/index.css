@@ -689,8 +689,10 @@ header .social {
   opacity: 0.5;
   cursor: default;
 }
-/* B52: the proof step's wallet buttons, some of them links ("Open in <app>"): one full-width row each. */
+/* B52: the proof step's wallet buttons, some of them links (a send link): one full-width row each. */
 .proof-wallet {
+  width: 100%;
+  margin-top: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1917,4 +1919,21 @@ body::after {
   .cover-marker.now .cover-name {
     display: inline;
   }
+}
+
+/* B52: the desktop QR code of the self-send (a phone wallet scans it). */
+.proof-qr {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.proof-qr img {
+  border-radius: 6px;
+  background: #fff;
+}
+/* B52: the proof page's own header line and done screen (spec §3). */
+.prove-context {
+  margin-bottom: 12px;
 }

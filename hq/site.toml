@@ -71,41 +71,87 @@ path = "/prove"
 # Phone wallets with their own "open this page inside the app" link. {url} = the proof page, URL-encoded;
 # {bare} = the same without https://; {ref} = this site, URL-encoded. Phantom, Solflare and Backpack links
 # are from their docs; MetaMask, Trust and Coinbase are checked in the founder's phone test.
-[[proof.phone_wallets]]
-id = "phantom"
-name = "Phantom"
-chains = ["solana", "eth", "sepolia"]
-link = "https://phantom.com/ul/browse/{url}?ref={ref}"
-
-[[proof.phone_wallets]]
-id = "solflare"
-name = "Solflare"
-chains = ["solana"]
-link = "https://solflare.com/ul/v1/browse/{url}?ref={ref}"
-
-[[proof.phone_wallets]]
-id = "backpack"
-name = "Backpack"
-chains = ["solana"]
-link = "https://backpack.app/ul/v1/browse/{url}?ref={ref}"
-
-[[proof.phone_wallets]]
+# B52 wallet registry (spec 2026-12-16 §9, LOCKED v2 list, founder 16 Dec): ONE list for the covered
+# wallet's send, desktop and phone, in this order per chain. No in-app wallet browsers (founder).
+#   phone = "send_link"     a pre-filled send screen (MetaMask EIP-681 send link): 1 approval
+#           "walletconnect" WalletConnect straight into the app (connect + send): 2 approvals.
+#                           link = the app's WalletConnect prefix ("<link>wc?uri=..."); "" = the plain wc: link
+#                           (the phone offers the installed wallet). Freighter, LOBSTR and HOT: no app link known
+#                           yet, so "" until the phone check confirms one.
+#           "deeplink"      the wallet's own encrypted deeplink (Phantom, Solflare: connect, sign, back to the page)
+#   desktop = the extension's name as it announces itself (EIP-6963, wallet-standard, Stellar kit): sorts the
+#             buttons; an extension not in this list still shows, after these.
+[[wallets]]
 id = "metamask"
 name = "MetaMask"
 chains = ["eth", "sepolia"]
-link = "https://metamask.app.link/dapp/{bare}"
+phone = "send_link"
+link = "https://metamask.app.link/send/{to}@{chain_id}?value={value}"
+desktop = "MetaMask"
 
-[[proof.phone_wallets]]
+[[wallets]]
 id = "trust"
 name = "Trust"
-chains = ["eth", "solana"]
-link = "https://link.trustwallet.com/open_url?url={url}"
+chains = ["eth", "sepolia"]
+phone = "walletconnect"
+link = "trust://"
+desktop = "Trust"
 
-[[proof.phone_wallets]]
-id = "coinbase"
-name = "Coinbase Wallet"
-chains = ["eth", "sepolia", "solana"]
-link = "https://go.cb-w.com/dapp?cb_url={url}"
+[[wallets]]
+id = "rabby"
+name = "Rabby"
+chains = ["eth", "sepolia"]
+phone = "walletconnect"
+link = "rabby://"
+desktop = "Rabby"
+
+[[wallets]]
+id = "phantom"
+name = "Phantom"
+chains = ["solana"]
+phone = "deeplink"
+link = "https://phantom.app/ul/v1"
+desktop = "Phantom"
+
+[[wallets]]
+id = "solflare"
+name = "Solflare"
+chains = ["solana"]
+phone = "deeplink"
+link = "https://solflare.com/ul/v1"
+desktop = "Solflare"
+
+[[wallets]]
+id = "backpack"
+name = "Backpack"
+chains = ["solana"]
+phone = "walletconnect"
+link = "backpack://"
+desktop = "Backpack"
+
+[[wallets]]
+id = "freighter"
+name = "Freighter"
+chains = ["stellar"]
+phone = "walletconnect"
+link = ""
+desktop = "Freighter"
+
+[[wallets]]
+id = "lobstr"
+name = "LOBSTR"
+chains = ["stellar"]
+phone = "walletconnect"
+link = ""
+desktop = "LOBSTR"
+
+[[wallets]]
+id = "hot"
+name = "HOT"
+chains = ["stellar"]
+phone = "walletconnect"
+link = ""
+desktop = "HOT"
 
 [signin]
 # B52 (founder 15 Dec): the readable sign-in a staker signs for covered wallets. MUST match the claim
