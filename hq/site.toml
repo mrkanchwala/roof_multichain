@@ -86,7 +86,7 @@ id = "metamask"
 name = "MetaMask"
 chains = ["eth", "sepolia"]
 phone = "send_link"
-link = "https://metamask.app.link/send/{to}@{chain_id}?value={value}"
+link = "https://link.metamask.io/send/{to}@{chain_id}?value={value}"
 desktop = "MetaMask"
 
 [[wallets]]

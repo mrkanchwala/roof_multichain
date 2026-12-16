@@ -4,7 +4,7 @@ import { byRegistry, codeFromPath, isPhone, payUri, sendLink, walletsFor } from 
 import type { ProofNet, ProofTarget } from "./types";
 
 const WALLETS: Wallet[] = [
-  { id: "metamask", name: "MetaMask", chains: ["eth", "sepolia"], phone: "send_link", link: "https://metamask.app.link/send/{to}@{chain_id}?value={value}", desktop: "MetaMask" },
+  { id: "metamask", name: "MetaMask", chains: ["eth", "sepolia"], phone: "send_link", link: "https://link.metamask.io/send/{to}@{chain_id}?value={value}", desktop: "MetaMask" },
   { id: "trust", name: "Trust", chains: ["eth"], phone: "walletconnect", link: "trust://", desktop: "Trust" },
   { id: "phantom", name: "Phantom", chains: ["solana"], phone: "deeplink", link: "https://phantom.app/ul/v1", desktop: "Phantom" },
 ];
@@ -22,7 +22,7 @@ describe("covered-wallet send options (B52 registry)", () => {
   });
 
   it("fills MetaMask's send link with the address, chain id and value in wei", () => {
-    expect(sendLink(WALLETS[0], eth, NET)).toBe(`https://metamask.app.link/send/${eth.wallet}@11155111?value=1000000000000`);
+    expect(sendLink(WALLETS[0], eth, NET)).toBe(`https://link.metamask.io/send/${eth.wallet}@11155111?value=1000000000000`);
     expect(sendLink(WALLETS[1], eth, NET)).toBeNull();
   });
 

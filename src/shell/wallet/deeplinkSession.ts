@@ -4,8 +4,9 @@
 //   1 connect     -> wallet approves -> back on /prove?…&dl=connect (its key + the session)
 //   2 sign        -> wallet signs the self-send -> back on /prove?…&dl=sign (the signed transaction)
 //   3 we send it, and the proof page checks it like any other send.
-// The page reloads between steps, so the dapp key and the session wait in localStorage (this check only,
-// removed when done). The covered wallet's key never leaves the wallet.
+// The page reloads between steps, so the dapp key and the session wait in sessionStorage (eng review 16 Dec:
+// this tab only, removed on return or after 10 minutes). The wallet's reply is decrypted and checked against
+// the covered address before any use. The covered wallet's key never leaves the wallet.
 import nacl from "tweetnacl";
 import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
 
@@ -19,17 +20,22 @@ import { WrongAccount } from "../proof/types";
 const b58 = { enc: (b: Uint8Array) => getBase58Decoder().decode(b), dec: (s: string) => new Uint8Array(getBase58Encoder().encode(s)) };
 const KEY = "safu-deeplink";
 
-type Saved = { wallet: string; code: string; pool: string | null; secret: string; shared?: string; session?: string };
+/** How long a started deeplink send is kept (eng review: 10 minutes). */
+const KEEP_MS = 10 * 60 * 1000;
+
+type Saved = { wallet: string; code: string; pool: string | null; secret: string; at: number; shared?: string; session?: string };
 
 const load = (): Saved | null => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
+    const s = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Saved | null;
+    if (s && Date.now() - s.at > KEEP_MS) return clearDeeplink(), null;
+    return s;
   } catch {
     return null;
   }
 };
-const save = (s: Saved) => localStorage.setItem(KEY, JSON.stringify(s));
-export const clearDeeplink = () => localStorage.removeItem(KEY);
+const save = (s: Saved) => sessionStorage.setItem(KEY, JSON.stringify(s));
+export const clearDeeplink = () => sessionStorage.removeItem(KEY);
 
 /** The wallet's cluster word ("devnet", "mainnet-beta") from the pool's wallet-standard chain. */
 function cluster(net: ProofNet): string {
@@ -46,7 +52,7 @@ function back(code: string, pool: string | null, step: "connect" | "sign"): stri
 export function startDeeplink(w: Wallet, target: ProofTarget, net: ProofNet, pool: string | null, open: (href: string) => void) {
   if (!target.code) throw new Error("This check has no code yet. Add the wallet again.");
   const kp = nacl.box.keyPair();
-  save({ wallet: w.id, code: target.code, pool, secret: b58.enc(kp.secretKey) });
+  save({ wallet: w.id, code: target.code, pool, secret: b58.enc(kp.secretKey), at: Date.now() });
   const q = new URLSearchParams({
     app_url: SITE.site.url,
     dapp_encryption_public_key: b58.enc(kp.publicKey),
