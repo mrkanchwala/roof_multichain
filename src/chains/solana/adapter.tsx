@@ -1,4 +1,5 @@
 import type { ChainAdapter } from "../types";
+import { SITE } from "../../shell/lib/site";
 import { PROOF_API_BASE, PROOF_NET } from "./lib/proofNet";
 import { BackPanel } from "./components/BackPanel";
 import { ClaimFilePanel } from "./components/ClaimFilePanel";
@@ -30,7 +31,7 @@ function Hero() {
   return (
     <p>
       A shared USDC pool on Solana. Cover wallets on Solana, Ethereum or Stellar. If crypto is stolen through
-      phishing, a bad approval or a stolen key, the payout lands automatically, up to 15x your stake. While it
+      phishing, a bad approval or a stolen key, the payout lands automatically, up to {SITE.hero.max_multiple} your stake. While it
       waits, most of the pool's USDC is lent on Kamino, and stakers share the yield.
     </p>
   );

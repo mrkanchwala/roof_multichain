@@ -4,7 +4,7 @@ declare const __SITE__: SiteConfig;
 
 export interface SiteConfig {
   site: { name: string; url: string; icon: string; walletconnect_project_id: string };
-  hero: { headline: string; accent: string; tagline: string };
+  hero: { headline: string; accent: string; tagline: string; max_multiple: string };
   links: { feedback: string; x: string; telegram: string; linkedin: string; github: string; bd_intake: string; calendly: string; telegram_bd: string; sandbox_web: string; api_docs: string; sdk_kit: string; sdk_widget: string };
   chains: { enabled: string[]; default: string; labels: Record<string, string> };
   scan: ScanCopy;

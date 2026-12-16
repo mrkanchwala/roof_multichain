@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ChainAdapter } from "../types";
+import { SITE } from "../../shell/lib/site";
 import { PROOF_API_BASE, PROOF_NET } from "./lib/proofNet";
 import { BackPanel } from "./components/BackPanel";
 import { ClaimFilePanel } from "./components/ClaimFilePanel";
@@ -24,7 +25,7 @@ function Hero() {
   return (
     <p>
       A shared USDC pool on Stellar. Cover wallets on Ethereum, Solana or Stellar. If crypto is stolen through
-      phishing, a bad approval or a stolen key, the payout lands automatically, up to 15x your stake.
+      phishing, a bad approval or a stolen key, the payout lands automatically, up to {SITE.hero.max_multiple} your stake.
     </p>
   );
 }

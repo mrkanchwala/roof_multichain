@@ -14,6 +14,8 @@ walletconnect_project_id = "3824772bb6c01d55a924dac308a3cb3e"
 [hero]
 headline = "Stake once."
 accent = "Crypto stolen? Code pays up to 15x."
+# The ceiling the copy names (canonical blurb, founder 5 Nov: every pitch says "up to 15x").
+max_multiple = "15x"
 tagline = "A stake that turns stolen crypto into payouts."
 
 # Public scan bar in the hero (M34, B47 item 8; placement: outputs/2026-12-01_marketing-campaign-safu-public-scanner-placement.md).
@@ -204,6 +206,8 @@ solana = "solana.testnet"
 cluster = "devnet"
 # Same-origin prefix of the Solana pool's claim API (nginx: location /api/solana/...).
 api_base = "/api/solana"
+# Transaction links (cluster is added per pool).
+explorer = "https://explorer.solana.com"
 
 [guards]
 # Strings that must never appear in the built site (checked after every build by scripts/check-dist.mjs).

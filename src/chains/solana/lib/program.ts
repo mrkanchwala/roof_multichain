@@ -26,7 +26,9 @@ import { getSetComputeUnitLimitInstruction, getSetComputeUnitPriceInstruction } 
 import { IDL, POOL, PROGRAM_ID, bytes, num, pubkey } from "./pool";
 import type { IdlAccountItem } from "./pool";
 import { decodeAccount, decodeReturn, encodeIx, programErrorName } from "./idl";
-import { SYSTEM_PROGRAM_ID } from "../../shared/solana-ids";
+import {
+  ATA_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSVAR_INSTRUCTIONS_ID, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID,
+} from "../../shared/solana-ids";
 
 // The deployed site reads through its own /rpc (keys and failover stay on the server; the public
 // devnet RPC limits each IP). Local dev, tests and localnet use rpcUrl directly.
@@ -35,10 +37,6 @@ const siteRpc = POOL.siteRpcPath && typeof window !== "undefined" && !import.met
 export const RPC_URL = siteRpc ?? POOL.rpcUrl;
 export const rpc = createSolanaRpc(RPC_URL);
 
-const TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"; // hardcode-ok: Solana built-in program id, same on every cluster
-const TOKEN_2022_PROGRAM_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"; // hardcode-ok: Solana built-in program id, same on every cluster
-const ATA_PROGRAM_ID = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"; // hardcode-ok: Solana built-in program id, same on every cluster
-const SYSVAR_INSTRUCTIONS_ID = "Sysvar1nstructions1111111111111111111111111"; // hardcode-ok: Solana built-in sysvar, same on every cluster
 const addrEnc = getAddressEncoder();
 const addrDec = getAddressDecoder();
 

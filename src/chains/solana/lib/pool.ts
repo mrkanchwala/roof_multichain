@@ -12,6 +12,8 @@ export interface PoolConfig {
   /** Same-origin prefix of this pool's claim API on the one site: hq/site.toml [chains.solana] api_base,
    *  added at build time by vite.config.ts (nginx routes it to the Solana pool's backend). */
   apiBase: string;
+  /** Explorer origin for transaction links: hq/site.toml [chains.solana] explorer (vite.config.ts). */
+  explorer: string;
   computeUnitLimit: number;
   /** Highest priority fee a transaction pays, micro-lamports per compute unit. */
   maxComputeUnitPrice: number;
@@ -83,5 +85,5 @@ export function bytes(name: string): Uint8Array {
 
 export function explorerTx(sig: string): string {
   const q = POOL.cluster === "localnet" ? `cluster=custom&customUrl=${encodeURIComponent(POOL.rpcUrl)}` : `cluster=${POOL.cluster}`;
-  return `https://explorer.solana.com/tx/${sig}?${q}`;
+  return `${POOL.explorer}/tx/${sig}?${q}`;
 }

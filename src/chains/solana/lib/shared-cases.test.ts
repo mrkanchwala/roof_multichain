@@ -21,7 +21,7 @@ import { decodeWatchEntry, idlIx, priceSource, watchPlaces, withBudget } from ".
 import { boundsOf } from "./reads";
 
 const vector = (name: string) =>
-  readFileSync(new URL(`../../../crates/pool-core/tests/vectors/${name}`, import.meta.url), "utf8")
+  readFileSync(new URL(`../../../../config/solana-vectors/${name}`, import.meta.url), "utf8")
     .split("\n")
     .filter((l) => l.trim() && !l.startsWith("#"))
     .map((l) => l.split(":").map((p) => p.trim().split(/\s+/).filter(Boolean)));

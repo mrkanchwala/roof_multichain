@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { DetailsLayout } from "./DetailsLayout";
+import { SITE } from "../lib/site";
 import { FAQ_ANSWER, LINKS, PAGE_PATH } from "../lib/links";
 
 const EXT = { target: "_blank", rel: "noopener noreferrer" } as const;
@@ -17,7 +18,7 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
       {
         key: "what",
         q: "What is SAFU?",
-        a: "SAFU is a shared pool that pays you back if crypto is stolen from a wallet you registered. You stake into a pool and choose the wallets you want covered. If crypto is stolen from one of them, the pool pays you automatically, up to 15x your stake, by rules fixed in advance. It covers private wallets, treasury wallets and AI agent wallets. Smart contract exploits come after the audit.",
+        a: `SAFU is a shared pool that pays you back if crypto is stolen from a wallet you registered. You stake into a pool and choose the wallets you want covered. If crypto is stolen from one of them, the pool pays you automatically, up to ${SITE.hero.max_multiple} your stake, by rules fixed in advance. It covers private wallets, treasury wallets and AI agent wallets. Smart contract exploits come after the audit.`,
       },
       {
         key: "losses",
