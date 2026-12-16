@@ -9,7 +9,7 @@ import type { Address, SignatureBytes, Transaction } from "@solana/kit";
 
 import { SITE, WALLET_METADATA } from "../lib/site";
 import type { Wallet } from "../lib/site";
-import { buildSolanaSelfSend, submitSolanaSigned } from "../proof/solanaSend";
+import { buildSolanaSelfSend, sameSelfSend, submitSolanaSigned } from "../proof/solanaSend";
 import { buildStellarSelfSend, stellarNet, submitStellar } from "../proof/stellarSend";
 import type { ProofNet, ProofTarget } from "../proof/types";
 import { WrongAccount, isEvm } from "../proof/types";
@@ -55,7 +55,7 @@ function accountIn(session: SessionTypes.Struct, ns: string, chain: string, want
 
 /** Solana: the wallet returns its signature (or the whole signed transaction); we put it in and send. */
 function withSignature(unsigned: Uint8Array, wallet: string, out: { signature?: string; transaction?: string }): Uint8Array {
-  if (out.transaction) return new Uint8Array(getBase64Encoder().encode(out.transaction));
+  if (out.transaction) return sameSelfSend(unsigned, new Uint8Array(getBase64Encoder().encode(out.transaction)));
   if (!out.signature) throw new Error("The wallet didn't sign it.");
   const tx = getTransactionDecoder().decode(unsigned) as Transaction;
   const sig = getBase58Encoder().encode(out.signature) as unknown as SignatureBytes;

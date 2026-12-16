@@ -13,7 +13,7 @@ import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
 import { SITE } from "../lib/site";
 import type { Wallet } from "../lib/site";
 import { proveUrl } from "../proof/phoneLinks";
-import { buildSolanaSelfSend, submitSolanaSigned } from "../proof/solanaSend";
+import { buildSolanaSelfSend, sameSelfSend, submitSolanaSigned } from "../proof/solanaSend";
 import type { ProofNet, ProofTarget } from "../proof/types";
 import { WrongAccount } from "../proof/types";
 
@@ -23,7 +23,10 @@ const KEY = "safu-deeplink";
 /** How long a started deeplink send is kept (eng review: 10 minutes). */
 const KEEP_MS = 10 * 60 * 1000;
 
-type Saved = { wallet: string; code: string; pool: string | null; secret: string; at: number; shared?: string; session?: string };
+type Saved = {
+  wallet: string; code: string; pool: string | null; secret: string; at: number;
+  shared?: string; session?: string; unsigned?: string;
+};
 
 const load = (): Saved | null => {
   try {
@@ -95,9 +98,11 @@ export async function resumeDeeplink(
       const shared = nacl.box.before(b58.dec(walletKey), b58.dec(s.secret));
       const { public_key, session } = decrypt(p.get("data") ?? "", p.get("nonce") ?? "", shared);
       if (public_key !== target.wallet) throw new WrongAccount(target.wallet);
-      save({ ...s, shared: b58.enc(shared), session });
+      const unsigned = b58.enc(await buildSolanaSelfSend(target, net));
+      // The built self-send waits too, so the signed one can be checked against it (review F5).
+      save({ ...s, shared: b58.enc(shared), session, unsigned });
       const nonce = nacl.randomBytes(24);
-      const payload = { transaction: b58.enc(await buildSolanaSelfSend(target, net)), session };
+      const payload = { transaction: unsigned, session };
       const box = nacl.box.after(new TextEncoder().encode(JSON.stringify(payload)), nonce, shared);
       const secretKey = b58.dec(s.secret);
       const q = new URLSearchParams({
@@ -111,7 +116,7 @@ export async function resumeDeeplink(
     }
     if (step === "sign" && s.shared) {
       const { transaction } = decrypt(p.get("data") ?? "", p.get("nonce") ?? "", b58.dec(s.shared));
-      const tx = await submitSolanaSigned(b58.dec(transaction), net);
+      const tx = await submitSolanaSigned(sameSelfSend(b58.dec(s.unsigned ?? ""), b58.dec(transaction)), net);
       clearDeeplink();
       return { tx };
     }

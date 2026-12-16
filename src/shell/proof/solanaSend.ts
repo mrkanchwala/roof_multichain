@@ -60,6 +60,15 @@ export async function buildSolanaSelfSend(target: ProofTarget, net: ProofNet): P
   return new Uint8Array(getTransactionEncoder().encode(compileTransaction(msg)));
 }
 
+/** A wallet's signed transaction, only if it signs exactly the self-send built here (review F5): a
+ *  wallet that hands back anything else is refused before it is sent. */
+export function sameSelfSend(unsigned: Uint8Array, signed: Uint8Array): Uint8Array {
+  const a = getTransactionDecoder().decode(unsigned).messageBytes;
+  const b = getTransactionDecoder().decode(signed).messageBytes;
+  if (a.length !== b.length || a.some((x, i) => x !== b[i])) throw new Error("Unexpected payment.");
+  return signed;
+}
+
 /** Sends the wallet-signed bytes; returns the signature (the transaction id). */
 export async function submitSolanaSigned(signedBytes: Uint8Array, net: ProofNet): Promise<string> {
   const signed = getTransactionDecoder().decode(signedBytes) as Transaction;
