@@ -47,6 +47,8 @@ const SOL_CHAIN = SOL_NETWORK.caipNetworkId;
 const EVM_MAINNET = "eip155:1";
 const SOL_MAINNETS = ["solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "solana:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZ"];
 const METADATA = WALLET_METADATA;
+/** Names for a wrong-network message when a page asks for an Ethereum network other than this pool file's. */
+const EVM_LABELS: Record<string, string> = { [`eip155:${sepolia.id}`]: sepolia.name };
 
 type Kind = "evm" | "solana";
 export type WcSession = { kind: Kind; address: string; topic: string; chainId: string };
@@ -71,18 +73,21 @@ async function setup() {
   return { client, modal };
 }
 
-// The Solana pool page (devnet) passes its own cluster; the Stellar page uses the one its pool file implies.
-function namespaces(kind: Kind, solChain: string = SOL_CHAIN): Record<string, { methods: string[]; chains: string[]; events: string[] }> {
+// The pool's own network for `kind`: a CAIP-2 id (the Solana pool page passes devnet's, and Sepolia's for
+// Ethereum, B52 step 3 A1); the Stellar page uses the ones its pool file implies.
+const defaultChain = (kind: Kind) => (kind === "evm" ? EVM_CHAIN : SOL_CHAIN);
+
+function namespaces(kind: Kind, chain: string = defaultChain(kind)): Record<string, { methods: string[]; chains: string[]; events: string[] }> {
   return kind === "evm"
-    ? { eip155: { methods: ["eth_sendTransaction", "personal_sign"], chains: [...new Set([EVM_CHAIN, EVM_MAINNET])], events: ["chainChanged", "accountsChanged"] } }
-    : { solana: { methods: ["solana_signTransaction", "solana_signMessage"], chains: [...new Set([solChain, ...SOL_MAINNETS])], events: [] } };
+    ? { eip155: { methods: ["eth_sendTransaction", "personal_sign"], chains: [...new Set([chain, EVM_MAINNET])], events: ["chainChanged", "accountsChanged"] } }
+    : { solana: { methods: ["solana_signTransaction", "solana_signMessage"], chains: [...new Set([chain, ...SOL_MAINNETS])], events: [] } };
 }
 
 /** The account to use and the chain id to send requests on. EVM: the pool's chain only. Solana: pool cluster if
  *  approved, else mainnet (same key, cluster-independent signatures). CAIP-10: `ns:ref:address`. */
-function accountFor(session: SessionTypes.Struct, kind: Kind, solChain: string): { address: string; chainId: string } | null {
+function accountFor(session: SessionTypes.Struct, kind: Kind, chain: string): { address: string; chainId: string } | null {
   const accounts = Object.values(session.namespaces).flatMap((ns) => ns.accounts);
-  const order = kind === "evm" ? [EVM_CHAIN] : [...new Set([solChain, ...SOL_MAINNETS])];
+  const order = kind === "evm" ? [chain] : [...new Set([chain, ...SOL_MAINNETS])];
   for (const chain of order) {
     const hit = accounts.find((a) => a.startsWith(chain + ":"));
     if (hit) return { address: hit.slice(chain.length + 1), chainId: chain };
@@ -109,14 +114,16 @@ async function withModal<T>(m: NonNullable<typeof modal>, uri: string | undefine
 }
 
 /** The approved session as a WcSession, or a plain "wrong network" error (and the session dropped). */
-function toWcSession(c: NonNullable<typeof client>, session: SessionTypes.Struct, kind: Kind, solChain: string = SOL_CHAIN): WcSession {
-  const hit = accountFor(session, kind, solChain);
+function toWcSession(c: NonNullable<typeof client>, session: SessionTypes.Struct, kind: Kind, chain: string = defaultChain(kind)): WcSession {
+  const hit = accountFor(session, kind, chain);
   if (!hit) {
     void c.disconnect({ topic: session.topic, reason: { code: 6000, message: "Wrong network" } });
     const wallet = session.peer?.metadata?.name || "Your wallet";
     throw new Error(
       kind === "evm"
-        ? IS_MAINNET
+        ? chain !== EVM_CHAIN
+          ? `Wrong network -- ${wallet} didn't allow ${EVM_LABELS[chain] ?? chain}. Turn on test networks in its settings and try again.`
+          : IS_MAINNET
           ? `Wrong network -- ${wallet} didn't allow ${POOL.evm.label}. Allow it in the wallet and try again.`
           : `Wrong network -- ${wallet} didn't allow ${POOL.evm.short}. Turn on test networks in its settings and try again.`
         : `Wrong network -- ${wallet} didn't share a Solana account.`,
@@ -125,12 +132,12 @@ function toWcSession(c: NonNullable<typeof client>, session: SessionTypes.Struct
   return { kind, address: hit.address, topic: session.topic, chainId: hit.chainId };
 }
 
-/** Opens the QR modal, waits for the phone wallet to approve. Rejects if the user closes it. `solChain`: the
- *  CAIP-2 Solana cluster to ask for first (the Solana pool page passes devnet's). */
-export async function connect(kind: Kind, solChain: string = SOL_CHAIN): Promise<WcSession> {
+/** Opens the QR modal, waits for the phone wallet to approve. Rejects if the user closes it. `chain`: the
+ *  CAIP-2 network to ask for first (the Solana pool page passes Solana devnet's or Sepolia's). */
+export async function connect(kind: Kind, chain: string = defaultChain(kind)): Promise<WcSession> {
   const { client: c, modal: m } = await setup();
-  const { uri, approval } = await c.connect({ optionalNamespaces: namespaces(kind, solChain) });
-  return toWcSession(c, await withModal(m, uri, approval), kind, solChain);
+  const { uri, approval } = await c.connect({ optionalNamespaces: namespaces(kind, chain) });
+  return toWcSession(c, await withModal(m, uri, approval), kind, chain);
 }
 
 /** Fields of the readable sign-in (shell/lib/signInMessage.ts signInFields). */
@@ -144,10 +151,12 @@ export type SignInFields = { domain: string; uri: string; statement: string; non
  * page asks for the sign-in later, as before. Only a plain EIP-191 signature is kept: the claim API
  * cannot check a smart-wallet (EIP-1271) one.
  */
-export async function connectWithSignIn(f: SignInFields): Promise<{ session: WcSession; signIn?: { message: string; signature: string } }> {
+export async function connectWithSignIn(
+  f: SignInFields, chain: string = EVM_CHAIN,
+): Promise<{ session: WcSession; signIn?: { message: string; signature: string } }> {
   const { client: c, modal: m } = await setup();
   const { uri, response } = await c.authenticate({
-    chains: [...new Set([EVM_CHAIN, EVM_MAINNET])],
+    chains: [...new Set([chain, EVM_MAINNET])],
     domain: f.domain,
     uri: f.uri,
     statement: f.statement,
@@ -156,7 +165,7 @@ export async function connectWithSignIn(f: SignInFields): Promise<{ session: WcS
     methods: namespaces("evm").eip155.methods,
   });
   const { session, auths } = await withModal(m, uri, response);
-  const wc = toWcSession(c, session, "evm");
+  const wc = toWcSession(c, session, "evm", chain);
   const auth = auths?.find((a) => a.s.t === "eip191" && a.p.iss.toLowerCase().endsWith(":" + wc.address.toLowerCase()));
   if (!auth) return { session: wc };
   return {

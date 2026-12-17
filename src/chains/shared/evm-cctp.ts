@@ -1,0 +1,96 @@
+// Circle CCTP v2 on Ethereum, ONE copy for every pool (B52 step 3, A2). Moved from the Stellar page's
+// crosschain.ts: same calls, same messages. The network is an ARGUMENT, never imported (A1): the Stellar
+// pool passes its pool file's Ethereum (mainnet in production), the Solana devnet pool passes Sepolia.
+// A pool that imported another pool's network could burn real mainnet USDC towards a test pool.
+
+import { createPublicClient, encodeFunctionData, fallback, http, parseAbi } from "viem";
+import type { PublicClient } from "viem";
+import { mainnet, sepolia } from "viem/chains";
+import { nextPoll } from "./poll";
+
+type Hex = `0x${string}`;
+
+/** One pool's Ethereum side: chain, RPCs (primary first) and Circle's contracts there. */
+export type EvmNet = { chainId: number; rpcs: string[]; usdc: Hex; tokenMessenger: Hex; messageTransmitter: Hex };
+
+/** The connected wallet, as far as sending goes: its address and a raw EIP-1193 request. */
+export type EvmSender = { address: string; request: (method: string, params?: unknown[]) => Promise<unknown> };
+
+/** What a burn sends: amount (6 decimals), where to, who receives, who may finish it, fee cap, finality. */
+export type EvmBurn = {
+  amount6: bigint; destDomain: number; recipient32: Hex; caller32: Hex; maxFee: bigint; finality: number;
+};
+
+const ERC20 = parseAbi(["function approve(address spender, uint256 amount) returns (bool)",
+  "function balanceOf(address owner) view returns (uint256)",
+  "function allowance(address owner, address spender) view returns (uint256)"]);
+const MESSENGER = parseAbi([
+  "function depositForBurn(uint256 amount, uint32 destinationDomain, bytes32 mintRecipient, address burnToken, bytes32 destinationCaller, uint256 maxFee, uint32 minFinalityThreshold)",
+]);
+const TRANSMITTER = parseAbi([
+  "function receiveMessage(bytes message, bytes attestation) returns (bool)",
+  "function usedNonces(bytes32 nonce) view returns (uint256)",
+]);
+
+const KNOWN_CHAINS = [mainnet, sepolia];
+const clients = new Map<number, PublicClient>();
+
+/** One read client per chain id. Only Ethereum mainnet and Sepolia are known: anything else is refused. */
+export function evmClientFor(net: EvmNet): PublicClient {
+  const hit = clients.get(net.chainId);
+  if (hit) return hit;
+  const chain = KNOWN_CHAINS.find((c) => c.id === net.chainId);
+  if (!chain) throw new Error(`Unknown Ethereum chain ${net.chainId}.`);
+  const c = createPublicClient({ chain, transport: fallback(net.rpcs.map((u) => http(u))) }) as PublicClient;
+  clients.set(net.chainId, c);
+  return c;
+}
+
+export async function evmUsdcBalance(net: EvmNet, owner: string): Promise<bigint> {
+  return evmClientFor(net).readContract({ address: net.usdc, abi: ERC20, functionName: "balanceOf", args: [owner as Hex] });
+}
+
+async function waitReceipt(net: EvmNet, hash: Hex) {
+  const deadline = Date.now() + 300_000;
+  while (Date.now() < deadline) {
+    const r = await evmClientFor(net).getTransactionReceipt({ hash }).catch(() => null);
+    if (r) return r;
+    await nextPoll(4000);
+  }
+  throw new Error("Your Ethereum transaction is taking too long. Check your wallet, then try again.");
+}
+
+export async function evmSend(net: EvmNet, sender: EvmSender, to: string, data: Hex): Promise<Hex> {
+  const hash = (await sender.request("eth_sendTransaction", [{ from: sender.address, to, data }])) as Hex;
+  const receipt = await waitReceipt(net, hash);
+  if (receipt.status !== "success") throw new Error("Your Ethereum transaction failed. Check you have enough ETH for the fee, then try again.");
+  return hash;
+}
+
+const WALLET_HINT = "then come back to this page. Connected by QR code? Open the wallet app on your phone.";
+
+/** approve (skipped when an allowance already covers it, e.g. a retry) + depositForBurn. */
+export async function evmBurn(net: EvmNet, sender: EvmSender, b: EvmBurn, onStep: (msg: string) => void = () => {}): Promise<Hex> {
+  const allowance = await evmClientFor(net).readContract({ address: net.usdc, abi: ERC20,
+    functionName: "allowance", args: [sender.address as Hex, net.tokenMessenger] });
+  if (allowance < b.amount6) {
+    onStep(`Step 1 of 2: approve USDC in your wallet, ${WALLET_HINT}`);
+    await evmSend(net, sender, net.usdc, encodeFunctionData({
+      abi: ERC20, functionName: "approve", args: [net.tokenMessenger, b.amount6] }));
+  }
+  onStep(`Step ${allowance < b.amount6 ? "2 of 2" : "1 of 1"}: confirm the transfer in your wallet, ${WALLET_HINT}`);
+  return evmSend(net, sender, net.tokenMessenger, encodeFunctionData({
+    abi: MESSENGER, functionName: "depositForBurn",
+    args: [b.amount6, b.destDomain, b.recipient32, net.usdc, b.caller32, b.maxFee, b.finality],
+  }));
+}
+
+/** Finish a transfer home on Ethereum in the connected wallet (it pays the gas). */
+export async function evmReceive(net: EvmNet, sender: EvmSender, message: string, attestation: string): Promise<string> {
+  const nonce = ("0x" + message.slice(2 + 12 * 2, 2 + 44 * 2)) as Hex;
+  const used = await evmClientFor(net).readContract({
+    address: net.messageTransmitter, abi: TRANSMITTER, functionName: "usedNonces", args: [nonce] });
+  if (used !== 0n) return "Done. Your USDC was already delivered to your wallet.";
+  return evmSend(net, sender, net.messageTransmitter, encodeFunctionData({
+    abi: TRANSMITTER, functionName: "receiveMessage", args: [message as Hex, attestation as Hex] }));
+}

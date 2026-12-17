@@ -9,9 +9,6 @@
 // solana_cctp.burn_with_hook (Solana burn), e2e_lib.EvmOwner / SolanaOwner (owner signatures).
 
 import { StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { createPublicClient, encodeFunctionData, fallback, http, parseAbi } from "viem";
-import { mainnet, sepolia } from "viem/chains";
-import { IS_MAINNET } from "./pool";
 import {
   AccountRole,
   address as solAddress,
@@ -38,12 +35,16 @@ import {
 import type { Address as SolAddress, SignatureBytes, Transaction } from "@solana/kit";
 
 import { postJson } from "../../../shell/lib/http";
+import { burnForStake, CCTP_FAST_FEE_BPS, maxFeeFor } from "../../shared/cctp-amount";
+import { evmBurn, evmReceive, evmUsdcBalance as sharedEvmUsdcBalance } from "../../shared/evm-cctp";
+import type { EvmNet } from "../../shared/evm-cctp";
 import { SYSTEM_PROGRAM_ID } from "../../shared/solana-ids";
 import type { AppClient } from "./client";
 import {
   BACK_ADAPTER_ID,
   CCTP_DOMAIN,
   CCTP_FINALITY_FAST,
+  EVM_CHAIN_ID,
   EVM_MESSAGE_TRANSMITTER_V2,
   EVM_RPC_URLS,
   EVM_TOKEN_MESSENGER_V2,
@@ -81,87 +82,25 @@ export async function safuAccountFor(kind: "evm" | "solana", owner: string, mode
   return String(v);
 }
 
-// --- Circle's fee on deposits ----------------------------------------------------------------------
-
-/** Circle's fast-transfer fee on the deposit routes (iris fees API, 2026-10-29: 1 bp for Ethereum ->
- *  Stellar and Solana -> Stellar). It comes out of the burned amount, so a 1 USDC burn lands 0.9999
- *  and misses the 1 USDC minimum stake (live, 2026-10-29). */
-export const CCTP_FAST_FEE_BPS = 1n;
-
-/** The burn that lands `stake6` on Stellar after Circle's fee, kept inside [min6, max6] whichever
- *  way Circle rounds the fee. All amounts in 6-decimal USDC units. */
-export function burnForStake(stake6: bigint, min6: bigint, max6: bigint, feeBps = CCTP_FAST_FEE_BPS): bigint {
-  const landed = (b: bigint) => [b - (b * feeBps + 9_999n) / 10_000n, b - (b * feeBps) / 10_000n] as const;
-  let burn = (stake6 * 10_000n + 10_000n - feeBps - 1n) / (10_000n - feeBps);
-  while (landed(burn)[1] > max6) burn -= 1n;
-  while (landed(burn)[0] < min6) burn += 1n;
-  return burn;
-}
+// Circle's fee on deposits: chains/shared/cctp-amount.ts (one copy for both pools).
+export { burnForStake, CCTP_FAST_FEE_BPS };
 
 // --- EVM burn (Ethereum -> Stellar) -----------------------------------------------------------------
 
-const ERC20 = parseAbi(["function approve(address spender, uint256 amount) returns (bool)",
-  "function balanceOf(address owner) view returns (uint256)",
-  "function allowance(address owner, address spender) view returns (uint256)"]);
-const MESSENGER = parseAbi([
-  "function depositForBurn(uint256 amount, uint32 destinationDomain, bytes32 mintRecipient, address burnToken, bytes32 destinationCaller, uint256 maxFee, uint32 minFinalityThreshold)",
-]);
-const evmClient = createPublicClient({ chain: IS_MAINNET ? mainnet : sepolia, transport: fallback(EVM_RPC_URLS.map((u) => http(u))) });
+// This pool's Ethereum side, from its own pool file (A1: the shared code never picks a network itself).
+const EVM_NET: EvmNet = { chainId: EVM_CHAIN_ID, rpcs: EVM_RPC_URLS, usdc: EVM_USDC,
+  tokenMessenger: EVM_TOKEN_MESSENGER_V2, messageTransmitter: EVM_MESSAGE_TRANSMITTER_V2 };
+const evmSender = (client: AppClient) => ({ address: client.address ?? "", request: client.evmRequest });
 
-export async function evmUsdcBalance(owner: string): Promise<bigint> {
-  return evmClient.readContract({ address: EVM_USDC, abi: ERC20, functionName: "balanceOf", args: [owner as `0x${string}`] });
-}
-
-// Mobile browsers pause timers while the user is in their wallet app, so a plain receipt poll can
-// sit for minutes. Poll every 4s AND the moment the page is visible again (2026-09-29 mainnet stall).
-function nextPoll(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(t);
-      document.removeEventListener("visibilitychange", onVis);
-      resolve();
-    };
-    const onVis = () => { if (document.visibilityState === "visible") done(); };
-    const t = setTimeout(done, ms);
-    document.addEventListener("visibilitychange", onVis);
-  });
-}
-
-async function waitReceipt(hash: `0x${string}`) {
-  const deadline = Date.now() + 300_000;
-  while (Date.now() < deadline) {
-    const r = await evmClient.getTransactionReceipt({ hash }).catch(() => null);
-    if (r) return r;
-    await nextPoll(4000);
-  }
-  throw new Error("Your Ethereum transaction is taking too long. Check your wallet, then try again.");
-}
-
-async function evmSend(client: AppClient, to: string, data: `0x${string}`): Promise<`0x${string}`> {
-  const hash = (await client.evmRequest("eth_sendTransaction", [{ from: client.address, to, data }])) as `0x${string}`;
-  const receipt = await waitReceipt(hash);
-  if (receipt.status !== "success") throw new Error("Your Ethereum transaction failed. Check you have enough ETH for the fee, then try again.");
-  return hash;
-}
+export const evmUsdcBalance = (owner: string): Promise<bigint> => sharedEvmUsdcBalance(EVM_NET, owner);
 
 /** approve + depositForBurn to the adapter (mintRecipient AND destinationCaller = the adapter, so
  *  only our adapter can finish it). `usdc6` has 6 decimals, Ethereum USDC's own scale. */
 export async function evmBurnToAdapter(client: AppClient, usdc6: bigint, mode: Mode,
   onStep: (msg: string) => void = () => {}): Promise<string> {
   const adapter32 = ("0x" + hex(StrKey.decodeContract(adapterFor(mode)))) as `0x${string}`;
-  // Skip the approval when one already covers this amount (e.g. a retry after an interrupted stake).
-  const allowance = await evmClient.readContract({ address: EVM_USDC as `0x${string}`, abi: ERC20,
-    functionName: "allowance", args: [client.address as `0x${string}`, EVM_TOKEN_MESSENGER_V2 as `0x${string}`] });
-  if (allowance < usdc6) {
-    onStep("Step 1 of 2: approve USDC in your wallet, then come back to this page. Connected by QR code? Open the wallet app on your phone.");
-    await evmSend(client, EVM_USDC, encodeFunctionData({
-      abi: ERC20, functionName: "approve", args: [EVM_TOKEN_MESSENGER_V2, usdc6] }));
-  }
-  onStep(`Step ${allowance < usdc6 ? "2 of 2" : "1 of 1"}: confirm the transfer in your wallet, then come back to this page. Connected by QR code? Open the wallet app on your phone.`);
-  return evmSend(client, EVM_TOKEN_MESSENGER_V2, encodeFunctionData({
-    abi: MESSENGER, functionName: "depositForBurn",
-    args: [usdc6, CCTP_DOMAIN.stellar, adapter32, EVM_USDC, adapter32, usdc6 / 1000n, CCTP_FINALITY_FAST],
-  }));
+  return evmBurn(EVM_NET, evmSender(client), { amount6: usdc6, destDomain: CCTP_DOMAIN.stellar, recipient32: adapter32,
+    caller32: adapter32, maxFee: maxFeeFor(usdc6), finality: CCTP_FINALITY_FAST }, onStep);
 }
 
 // --- Solana burn with hook (devnet -> Stellar) ---------------------------------------------------
@@ -354,10 +293,6 @@ export type HomeAction =
   // r3: take yield, keep the stake / backing, send it home.
   | "claim_yield_home" | "claim_backer_yield_home";
 
-const TRANSMITTER = parseAbi([
-  "function receiveMessage(bytes message, bytes attestation) returns (bool)",
-  "function usedNonces(bytes32 nonce) view returns (uint256)",
-]);
 const HEADER_LEN = 148; // CCTP v2 message header; the burn body follows
 const DISC_RECEIVE = Uint8Array.from([38, 144, 127, 225, 31, 225, 238, 25]);
 
@@ -371,16 +306,6 @@ async function waitHomeMessage(stellarTx: string, onWait?: (msg: string) => void
     await new Promise((res) => setTimeout(res, 10_000));
   }
   throw new Error(`Circle's bridge is taking longer than usual. Your money is safe. Send this reference to the SAFU team to finish the transfer: ${stellarTx}`);
-}
-
-async function evmReceive(client: AppClient, message: string, attestation: string): Promise<string> {
-  const nonce = ("0x" + message.slice(2 + 12 * 2, 2 + 44 * 2)) as `0x${string}`;
-  const used = await evmClient.readContract({
-    address: EVM_MESSAGE_TRANSMITTER_V2, abi: TRANSMITTER, functionName: "usedNonces", args: [nonce] });
-  if (used !== 0n) return "Done. Your USDC was already delivered to your wallet.";
-  return evmSend(client, EVM_MESSAGE_TRANSMITTER_V2, encodeFunctionData({
-    abi: TRANSMITTER, functionName: "receiveMessage",
-    args: [message as `0x${string}`, attestation as `0x${string}`] }));
 }
 
 /** One instruction, signed by the connected Solana wallet, sent and confirmed. */
@@ -513,7 +438,7 @@ export async function finishHome(client: AppClient, stellarTx: string, onWait?: 
   onWait?.("Approve the last step in your wallet to receive the USDC.");
   if (m.destination_domain === CCTP_DOMAIN.evm) {
     if (client.kind !== "evm") throw new Error("Connect the Ethereum wallet this money belongs to.");
-    return evmReceive(client, m.message, m.attestation);
+    return evmReceive(EVM_NET, evmSender(client), m.message, m.attestation);
   }
   if (client.kind !== "solana") throw new Error("Connect the Solana wallet this money belongs to.");
   return solanaReceive(client, m.message, m.attestation);

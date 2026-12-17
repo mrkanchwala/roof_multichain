@@ -1,4 +1,4 @@
-import { evmWallets } from "../../chains/stellar/lib/client";
+import { evmWallets } from "../../chains/shared/evm-wallet";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount, isEvm } from "./types";
 import { baseUnits } from "./units";

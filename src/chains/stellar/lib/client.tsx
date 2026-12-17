@@ -1,24 +1,19 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { StellarWalletsKit, Networks } from "@creit.tech/stellar-wallets-kit";
-import { FreighterModule, FREIGHTER_ID } from "@creit.tech/stellar-wallets-kit/modules/freighter";
-import { HotWalletModule } from "@creit.tech/stellar-wallets-kit/modules/hotwallet";
-import { AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";
-import { xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
-import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
-import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
-import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
-import { canSignIn, connectSolanaWallet, signInSolanaWallet, signSolanaMessage, signSolanaTransaction, solanaWallets, toHex } from "../../shared/solana-wallet";
+import { canSignIn, connectSolanaWallet, signInSolanaWallet, signSolanaMessage, signSolanaTransaction, solanaWallets } from "../../shared/solana-wallet";
 import type { SolanaWalletOption } from "../../shared/solana-wallet";
 import { clearConnectSignIn, holdConnectSignIn, usableUntil } from "../../../shell/lib/connectSignIn";
 import { fetchNonce, signInFields } from "../../../shell/lib/signInMessage";
 import type { SolanaSession } from "../../shared/solana-wallet";
 import { EVM_CHAIN_ID } from "./network";
 import { IS_MAINNET, POOL } from "./pool";
-import { WALLET_METADATA } from "../../../shell/lib/site";
+import { connectStellar, disconnectStellar, useKit } from "../../shared/stellar-wallet";
+import type { StellarKitSetup } from "../../shared/stellar-wallet";
 
-// Stellar wallet network follows the pool file (C1, 2026-09-29).
-const STELLAR_WALLET_NETWORK = IS_MAINNET ? Networks.PUBLIC : Networks.TESTNET;
+// Stellar wallet network follows the pool file (C1, 2026-09-29). The kit itself (wallet list,
+// WalletConnect module, re-init when another pool used it) lives in chains/shared/stellar-wallet.ts.
+export const STELLAR_KIT: StellarKitSetup = { network: IS_MAINNET ? "public" : "testnet", signMessageOnly: false };
+useKit(STELLAR_KIT); // shell/proof/stellarSend.ts relies on the kit being set up once this module loads
 import type { WcSession } from "./walletconnect";
 
 // Wallet scope, 2026-09-25: WalletConnect on all 3 chains plus extension wallets.
@@ -52,56 +47,6 @@ import type { WcSession } from "./walletconnect";
 // `new StellarWalletsKit(...)`), `authModal()` returns `Promise<{ address }>` directly (no
 // onWalletSelected callback), and FreighterModule/FREIGHTER_ID live at the
 // `/modules/freighter` subpath, not the package root.
-const STELLAR_EXTENSIONS = () => [
-  new FreighterModule(),
-  new xBullModule(),
-  new LobstrModule(),
-  new RabetModule(),
-  new HanaModule(),
-  new AlbedoModule(),
-  new HotWalletModule(),
-];
-
-StellarWalletsKit.init({
-  modules: STELLAR_EXTENSIONS(),
-  selectedWalletId: FREIGHTER_ID,
-  network: STELLAR_WALLET_NETWORK,
-});
-
-// Adds the kit's WalletConnect module the first time someone opens the Stellar picker. Re-running
-// init() only resets the kit's module list (esm/sdk/kit.js), so this is safe.
-let stellarWcReady: Promise<void> | null = null;
-function loadStellarWalletConnect(): Promise<void> {
-  stellarWcReady ??= (async () => {
-    const [{ WalletConnectModule, WalletConnectTargetChain }, { WALLETCONNECT_PROJECT_ID }] = await Promise.all([
-      import("@creit.tech/stellar-wallets-kit/modules/wallet-connect"),
-      import("./walletconnect"),
-    ]);
-    const wc = new WalletConnectModule({
-      projectId: WALLETCONNECT_PROJECT_ID,
-      metadata: WALLET_METADATA,
-      allowedChains: [IS_MAINNET ? WalletConnectTargetChain.PUBLIC : WalletConnectTargetChain.TESTNET],
-      // Own storage: lib/walletconnect.ts runs a separate client for Ethereum/Solana.
-      signClientOptions: { customStoragePrefix: "safu-stellar" },
-    });
-    // The module starts its SignClient in the background (constructor, not awaited) and reports
-    // "Install" in the picker until that finishes -- wait for it, up to 10 s.
-    for (let i = 0; i < 50 && !(await wc.isAvailable()); i++) await new Promise((r) => setTimeout(r, 200));
-    StellarWalletsKit.init({
-      modules: [
-        ...STELLAR_EXTENSIONS(),
-        wc,
-      ],
-      selectedWalletId: FREIGHTER_ID,
-      network: STELLAR_WALLET_NETWORK,
-    });
-  })().catch((e) => {
-    stellarWcReady = null; // retry next time; extensions still work
-    throw e;
-  });
-  return stellarWcReady;
-}
-
 // --- EVM + Solana, added 2026-09-24 (multichain build) -------------------------------------------------
 // EVM: EIP-6963 extension discovery + legacy window.ethereum, the same connection model as
 // safustaking.com (website/js/connector-evm.js), plus WalletConnect (lib/walletconnect.ts).
@@ -110,42 +55,13 @@ function loadStellarWalletConnect(): Promise<void> {
 
 export type WalletKind = "stellar" | "evm" | "solana";
 
-type Eip1193 = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
-export type EvmWalletOption = { id: string; name: string; icon?: string; provider: Eip1193 };
-
+import { connectEvm, evmPersonalSign, evmWallets } from "../../shared/evm-wallet";
+import type { EvmWalletOption } from "../../shared/evm-wallet";
+export { evmWallets };
+export type { EvmWalletOption };
 import { WALLETCONNECT_ID } from "../../shared/walletconnect-id";
 export { WALLETCONNECT_ID };
-const EVM_CHAIN_HEX = "0x" + EVM_CHAIN_ID.toString(16);
-
-const evmFound = new Map<string, EvmWalletOption>();
-if (typeof window !== "undefined") {
-  window.addEventListener("eip6963:announceProvider", ((e: CustomEvent) => {
-    const { info, provider } = e.detail as { info: { uuid: string; name: string; icon?: string }; provider: Eip1193 };
-    evmFound.set(info.uuid, { id: info.uuid, name: info.name, icon: info.icon, provider });
-  }) as EventListener);
-  window.dispatchEvent(new Event("eip6963:requestProvider"));
-}
-
-export function evmWallets(): EvmWalletOption[] {
-  const list = [...evmFound.values()];
-  const legacy = (window as unknown as { ethereum?: Eip1193 }).ethereum;
-  if (list.length === 0 && legacy) list.push({ id: "injected", name: "Browser wallet", provider: legacy });
-  return list;
-}
-
-async function connectEvm(opt: EvmWalletOption): Promise<string> {
-  const accounts = (await opt.provider.request({ method: "eth_requestAccounts" })) as string[];
-  if (!accounts?.length) throw new Error("The wallet returned no account.");
-  const chain = (await opt.provider.request({ method: "eth_chainId" })) as string;
-  if (parseInt(chain, 16) !== EVM_CHAIN_ID) {
-    try {
-      await opt.provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: EVM_CHAIN_HEX }] });
-    } catch {
-      throw new Error(`Wrong network. Switch your wallet to ${POOL.evm.label}, then connect again.`);
-    }
-  }
-  return accounts[0];
-}
+const EVM_CHOICE = { chainId: EVM_CHAIN_ID, label: POOL.evm.label };
 
 // B52 one-prompt connect (founder 15 Dec): where the wallet can, connecting also signs the readable
 // sign-in (shell/lib/connectSignIn.ts), so adding a covered wallet needs no second prompt. If the
@@ -218,15 +134,13 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         setAddress(session.address);
         setWalletName("WalletConnect");
       } else if (k === "stellar") {
-        // WalletConnect joins the list on first open; if it fails to load, extensions still work.
-        await loadStellarWalletConnect().catch(() => {});
-        const { address: addr } = await StellarWalletsKit.authModal();
+        const addr = await connectStellar(STELLAR_KIT);
         setAddress(addr);
         setWalletName("Stellar wallet");
       } else if (k === "evm") {
         const opt = evmWallets().find((w) => w.id === walletId) ?? evmWallets()[0];
         if (!opt) throw new Error("No EVM wallet found. Install MetaMask, Rabby or another browser wallet.");
-        const addr = await connectEvm(opt);
+        const addr = await connectEvm(opt, EVM_CHOICE);
         evmRef.current = opt;
         setAddress(addr);
         setWalletName(opt.name);
@@ -245,7 +159,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const disconnect = useCallback(() => {
-    if (kind === "stellar") StellarWalletsKit.disconnect();
+    if (kind === "stellar") disconnectStellar();
     const sol = solRef.current;
     const dis = sol?.opt.wallet.features["standard:disconnect"] as { disconnect?: () => Promise<void> } | undefined;
     if (dis?.disconnect) void dis.disconnect();
@@ -265,11 +179,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       const bytes = typeof message === "string" ? new TextEncoder().encode(message) : message;
       if (wcRef.current) return (await import("./walletconnect")).signMessage(wcRef.current, bytes);
       if (kind === "evm" && evmRef.current && address) {
-        const sig = (await evmRef.current.provider.request({
-          method: "personal_sign",
-          params: ["0x" + toHex(bytes), address],
-        })) as string;
-        return sig.replace(/^0x/, "");
+        return evmPersonalSign(evmRef.current.provider, address, bytes);
       }
       if (kind === "solana" && solRef.current) {
         return signSolanaMessage(solRef.current, bytes);

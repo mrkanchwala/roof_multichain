@@ -1,0 +1,49 @@
+// Ethereum browser wallets, ONE copy for every pool (B52 step 3, A2). Moved from the Stellar page's
+// client.tsx unchanged: EIP-6963 extension discovery + legacy window.ethereum, the same connection model
+// as safustaking.com (website/js/connector-evm.js). Which network to connect on is the CALLER's: each
+// pool passes its own (the Stellar pool follows its pool file; the Solana devnet pool passes Sepolia),
+// so no pool can ever pick up another pool's network (A1).
+
+export type Eip1193 = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
+export type EvmWalletOption = { id: string; name: string; icon?: string; provider: Eip1193 };
+
+/** The Ethereum network a pool connects on: chain id plus the label shown in a wrong-network message. */
+export type EvmChoice = { chainId: number; label: string };
+
+const evmFound = new Map<string, EvmWalletOption>();
+if (typeof window !== "undefined") {
+  window.addEventListener("eip6963:announceProvider", ((e: CustomEvent) => {
+    const { info, provider } = e.detail as { info: { uuid: string; name: string; icon?: string }; provider: Eip1193 };
+    evmFound.set(info.uuid, { id: info.uuid, name: info.name, icon: info.icon, provider });
+  }) as EventListener);
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+}
+
+export function evmWallets(): EvmWalletOption[] {
+  const list = [...evmFound.values()];
+  const legacy = (window as unknown as { ethereum?: Eip1193 }).ethereum;
+  if (list.length === 0 && legacy) list.push({ id: "injected", name: "Browser wallet", provider: legacy });
+  return list;
+}
+
+/** Connects and moves the wallet to `net` (asks the wallet to switch when it is elsewhere). */
+export async function connectEvm(opt: EvmWalletOption, net: EvmChoice): Promise<string> {
+  const accounts = (await opt.provider.request({ method: "eth_requestAccounts" })) as string[];
+  if (!accounts?.length) throw new Error("The wallet returned no account.");
+  const chain = (await opt.provider.request({ method: "eth_chainId" })) as string;
+  if (parseInt(chain, 16) !== net.chainId) {
+    try {
+      await opt.provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x" + net.chainId.toString(16) }] });
+    } catch {
+      throw new Error(`Wrong network. Switch your wallet to ${net.label}, then connect again.`);
+    }
+  }
+  return accounts[0];
+}
+
+/** EIP-191 personal_sign through an extension; returns the signature as hex, no 0x. */
+export async function evmPersonalSign(provider: Eip1193, address: string, bytes: Uint8Array): Promise<string> {
+  const hex = Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join("");
+  const sig = (await provider.request({ method: "personal_sign", params: ["0x" + hex, address] })) as string;
+  return sig.replace(/^0x/, "");
+}
