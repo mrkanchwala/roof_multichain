@@ -18,3 +18,7 @@ export function burnForStake(stake6: bigint, min6: bigint, max6: bigint, feeBps 
 
 /** The fee every burn allows Circle to take: 10 bp of the amount (Circle charges 1 bp on fast routes). */
 export const maxFeeFor = (amount6: bigint): bigint => amount6 / 1000n;
+
+/** Circle's finality thresholds: Fast Transfer (seconds, 1 bp fee) and standard (waits for finality). */
+export const FINALITY_FAST = 1000;
+export const FINALITY_STANDARD = 2000;
