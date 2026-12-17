@@ -9,6 +9,7 @@
   "poolCapUsdc": 100000000000,
   "computeUnitLimit": 400000,
   "maxComputeUnitPrice": 100000,
+  "relayLookupTable": "FvykMbUXCqe46ByscQS34NRz95yGjbbd7HPE5ryVau71",
   "memoProgram": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
   "drainTestMints": {
     "usdc": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
