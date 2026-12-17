@@ -47,14 +47,24 @@ export type FileClaimResult = {
 
 const now = () => Math.floor(Date.now() / 1000);
 
-/** One readable sign-in for a 30-minute pass (backend staker_routes.py): the staking wallet signs it. */
+/** One readable sign-in for a 30-minute pass (backend staker_routes.py). A Solana staker signs as itself;
+ *  an Ethereum or Stellar wallet signs as the OWNER of its stake identity (`staker`), which the claim API
+ *  maps back (colosseum_app._solana_owner, B52 step 3). */
 async function stakerPass(client: AppClient, staker: string): Promise<StakerPass> {
-  const atConnect = client.address === staker ? await passFromConnect(POOL.apiBase, "solana", staker, staker) : null;
+  const kind = client.kind ?? "solana";
+  const owner = client.address ?? staker;
+  const atConnect = await passFromConnect(POOL.apiBase, kind, owner, staker);
   if (atConnect) return atConnect;
   const { nonce, issuedAt } = await fetchNonce(POOL.apiBase);
-  const message = buildSignIn("solana", staker, nonce, issuedAt);
+  const message = buildSignIn(kind, owner, nonce, issuedAt, kind === "evm" ? String(POOL.evm.chain_id) : undefined);
   const signature = await client.signMessage(message);
-  return postSignIn(POOL.apiBase, { staker, message, signature, owner_chain: "solana", owner: staker });
+  return postSignIn(POOL.apiBase, { staker, message, signature, owner_chain: kind, owner });
+}
+
+/** An Ethereum/Stellar owner, sent with every pass and claim call: the pass is bound to the owner that
+ *  signed in (B52 blocker 1), and a claim names who signed for the stake identity. */
+function ownerField(client: AppClient): { owner?: string } {
+  return client.kind && client.kind !== "solana" && client.address ? { owner: client.address } : {};
 }
 
 const passKey = (staker: string) => `solana-pool:${staker}`;
@@ -95,7 +105,7 @@ export async function addCoveredWallet(
 ): Promise<CoveredWalletResponse> {
   // B52: one signature per visit (backend staker_session.py); the pass then adds every wallet.
   return withStakerPass(passKey(staker), () => stakerPass(client, staker),
-    (session) => postJson<CoveredWalletResponse>(`${POOL.apiBase}/covered-wallets`, { staker, chain, wallet, session }));
+    (session) => postJson<CoveredWalletResponse>(`${POOL.apiBase}/covered-wallets`, { staker, chain, wallet, session, ...ownerField(client) }));
 }
 
 /** B52: up to 3 wallets with ONE approval (or none while the pass is live); an answer per row. */
@@ -103,7 +113,7 @@ export async function addCoveredWallets(
   client: AppClient, staker: string, rows: { chain: string; wallet: string }[],
 ): Promise<BatchRowResult[]> {
   const body = await withStakerPass(passKey(staker), () => stakerPass(client, staker),
-    (session) => postJson<{ rows: BatchRowResult[] }>(`${POOL.apiBase}/covered-wallets/batch`, { staker, rows, session }, SCAN_MS));
+    (session) => postJson<{ rows: BatchRowResult[] }>(`${POOL.apiBase}/covered-wallets/batch`, { staker, rows, session, ...ownerField(client) }, SCAN_MS));
   return body.rows;
 }
 
@@ -130,5 +140,5 @@ export async function fileClaim(client: AppClient, staker: string, txHashes: str
   const tx_hashes = txHashes.map((t) => t.trim());
   const timestamp = now();
   const signature = await client.signMessage(`SAFU_SOLANA_CLAIM:v2:${POOL.cluster}:${staker}:${tx_hashes.join(",")}:${timestamp}`);
-  return postJson(`${POOL.apiBase}/claim`, { staker, tx_hashes, timestamp, signature }, SCAN_MS);
+  return postJson(`${POOL.apiBase}/claim`, { staker, tx_hashes, timestamp, signature, ...ownerField(client) }, SCAN_MS);
 }

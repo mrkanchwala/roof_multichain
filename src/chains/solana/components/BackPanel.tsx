@@ -1,13 +1,9 @@
 import { useEffect, useState } from "react";
-import { useAction, useClient } from "../lib/client";
-import {
-  back,
-  cancelBackerWithdrawal,
-  claimBackerYield,
-  completeBackerWithdrawal,
-  matureBacking,
-  requestBackerWithdrawal,
-} from "../lib/actions";
+import { useAction, useClient, useOwner } from "../lib/client";
+import { matureBacking } from "../lib/actions";
+import { back, cancelBackerWithdrawal, claimBackerYield, completeBackerWithdrawal, isHome, requestBackerWithdrawal } from "../lib/cctp/act";
+import type { Owner } from "../lib/cctp/owner";
+import { HeldHome } from "./HeldHome";
 import { setting } from "../lib/pool";
 import { fmtDuration, fmtUsdc, parseUsdc, readMyBacking, refreshSoon } from "../lib/reads";
 import type { MyBacking } from "../lib/reads";
@@ -26,7 +22,11 @@ function when(ts: bigint, now: bigint): string {
 
 export function BackPanel() {
   const client = useClient();
-  const backer = client.address;
+  // B52 step 3: an Ethereum/Stellar wallet backs as its back identity, through the relayer.
+  const owner = useOwner(client);
+  const backer = owner?.backKey ?? null;
+  const home = isHome(owner);
+  const [step, setStep] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const { pool, now: chainTime } = usePool(refreshKey);
   // Live settings.
@@ -46,14 +46,18 @@ export function BackPanel() {
     };
   }, [pool, backer]);
 
-  const done = <T,>(p: Promise<T>) => p.finally(() => refreshSoon(() => setRefreshKey((k) => k + 1)));
+  const bump = () => refreshSoon(() => setRefreshKey((k) => k + 1));
+  const done = <T,>(p: Promise<T>) => p.finally(() => (setStep(""), bump()));
+  const act = () => ({ client, owner: owner as Owner, pool, onStep: setStep });
   const units = parseUsdc(amount);
-  const backAction = useAction(() => done(back(client, pool, units ?? 0n).finally(() => setAmount(""))));
+  const backAction = useAction(() => done(back(act(), units ?? 0n).then((r) => (setAmount(""), r))));
+  // Counting matured deposits in is a Solana transaction anyone may send; a home wallet has no SOL for it.
   const matureAction = useAction(() => done(matureBacking(client, pool)));
-  const requestAction = useAction(() => done(requestBackerWithdrawal(client, pool, backing?.amount ?? 0n)));
-  const cancelAction = useAction(() => done(cancelBackerWithdrawal(client, pool)));
-  const completeAction = useAction(() => done(completeBackerWithdrawal(client, pool)));
-  const takeYieldAction = useAction(() => done(claimBackerYield(client, pool)));
+  const requestAction = useAction(() => done(requestBackerWithdrawal(act(), backing?.amount ?? 0n)));
+  const cancelAction = useAction(() => done(cancelBackerWithdrawal(act())));
+  const completeAction = useAction(() => done(completeBackerWithdrawal(act())));
+  const takeYieldAction = useAction(() => done(claimBackerYield(act())));
+  const running = (label: string) => (home && step ? step : label);
 
   const now = BigInt(chainTime);
   const maturing = backing?.maturing ?? [];
@@ -77,7 +81,7 @@ export function BackPanel() {
           </div>
         </div>
         <button className="primary-action" disabled={!backer || !units || backAction.isRunning} onClick={() => backAction.dispatch()}>
-          {backAction.isRunning ? "Backing..." : "Back the pool"}
+          {backAction.isRunning ? running("Backing...") : "Back the pool"}
         </button>
         <TxStatus action={backAction} />
         <div className="ramp-disclosure" style={{ marginTop: 8 }}>
@@ -134,7 +138,7 @@ export function BackPanel() {
           )}
         </div>
 
-        {anyMatured ? (
+        {anyMatured && !home ? (
           <button className="secondary-action" style={{ width: "100%" }} disabled={matureAction.isRunning} onClick={() => matureAction.dispatch()}>
             {matureAction.isRunning ? "Updating..." : "Count it now"}
           </button>
@@ -143,17 +147,17 @@ export function BackPanel() {
         <TxStatus action={matureAction} />
         {canRequest ? (
           <button className="secondary-action" style={{ width: "100%" }} disabled={requestAction.isRunning} onClick={() => requestAction.dispatch()}>
-            {requestAction.isRunning ? "Requesting..." : "Request withdrawal"}
+            {requestAction.isRunning ? running("Requesting...") : "Request withdrawal"}
           </button>
         ) : null}
         <TxStatus action={requestAction} />
         {hasRequest ? (
           <>
             <button className="secondary-action" style={{ width: "100%" }} disabled={backing.collectable <= 0n || completeAction.isRunning} onClick={() => completeAction.dispatch()}>
-              {completeAction.isRunning ? "Collecting..." : "Collect"}
+              {completeAction.isRunning ? running("Collecting...") : "Collect"}
             </button>
             <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={cancelAction.isRunning} onClick={() => cancelAction.dispatch()}>
-              {cancelAction.isRunning ? "Cancelling..." : "Cancel the rest"}
+              {cancelAction.isRunning ? running("Cancelling...") : "Cancel the rest"}
             </button>
           </>
         ) : null}
@@ -161,10 +165,11 @@ export function BackPanel() {
         <TxStatus action={cancelAction} />
         {backing && backing.yieldOwed > 0n ? (
           <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={takeYieldAction.isRunning} onClick={() => takeYieldAction.dispatch()}>
-            {takeYieldAction.isRunning ? "Sending..." : `Take ${fmtUsdc(backing.yieldOwed, 6)} USDC yield`}
+            {takeYieldAction.isRunning ? running("Sending...") : `Take ${fmtUsdc(backing.yieldOwed, 6)} USDC yield`}
           </button>
         ) : null}
         <TxStatus action={takeYieldAction} />
+        <HeldHome client={client} owner={owner} pool={pool} mode="back" refreshKey={refreshKey} onDone={bump} />
       </div>
 
       <div>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { useAction, useClient } from "../lib/client";
-import { approveClaim, collectClaim, releaseQueuedClaim, unlockPendingClaim } from "../lib/actions";
+import { useAction, useClient, useOwner } from "../lib/client";
+import { releaseQueuedClaim, unlockPendingClaim } from "../lib/actions";
+import { approveClaim, collectClaim, isHome } from "../lib/cctp/act";
+import type { Owner } from "../lib/cctp/owner";
 import { num, setting } from "../lib/pool";
 import { fmtDuration, fmtUsdc, readMyClaim, readMyStake, refreshSoon, timeGateSecs, vested } from "../lib/reads";
 import type { ClaimStatus, MyClaim, MyStake } from "../lib/reads";
@@ -41,7 +43,12 @@ function statusLabel(status: ClaimStatus, timeGate: number): string {
 
 export function ClaimsPanel() {
   const client = useClient();
-  const staker = client.address;
+  // B52 step 3: an Ethereum/Stellar wallet's claim is on its stake identity; it approves and collects
+  // through the relayer, and the payout is sent home.
+  const owner = useOwner(client);
+  const staker = owner?.stakeKey ?? null;
+  const home = isHome(owner);
+  const [step, setStep] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const { pool, now } = usePool(refreshKey);
   // Live settings: what an approval now would start with.
@@ -70,15 +77,17 @@ export function ClaimsPanel() {
     };
   }, [pool, staker]);
 
-  const done = <T,>(p: Promise<T>) => p.finally(() => refreshSoon(() => setRefreshKey((k) => k + 1)));
+  const done = <T,>(p: Promise<T>) => p.finally(() => (setStep(""), refreshSoon(() => setRefreshKey((k) => k + 1))));
+  const act = () => ({ client, owner: owner as Owner, pool, onStep: setStep });
+  const running = (label: string) => (home && step ? step : label);
   const need = () => {
     if (!staker || !claim) throw new Error("You don't have a claim open.");
     return claim;
   };
   const releaseAction = useAction(() => done((async () => { const c = need(); return releaseQueuedClaim(client, pool, c.address, c.data); })()));
   const unlockAction = useAction(() => done((async () => { const c = need(); return unlockPendingClaim(client, pool, c.address, c.data); })()));
-  const approveAction = useAction(() => done((async () => approveClaim(client, pool, need().address))()));
-  const collectAction = useAction(() => done((async () => collectClaim(client, pool, need().address))()));
+  const approveAction = useAction(() => done((async () => approveClaim(act(), need()))()));
+  const collectAction = useAction(() => done((async () => collectClaim(act(), need()))()));
 
   const status = claim?.data.status;
   const timeGate = pool ? timeGateSecs(pool, stake) : 0;
@@ -102,7 +111,8 @@ export function ClaimsPanel() {
           </div>
         </div>
 
-        {status === "Reserved" ? (
+        {/* Moving a claim forward is a Solana transaction anyone may send: a home wallet has no SOL for it. */}
+        {status === "Reserved" && !home ? (
           <button className="primary-action" disabled={releaseAction.isRunning} onClick={() => releaseAction.dispatch()}>
             {releaseAction.isRunning ? "Checking..." : "Try to move it forward"}
           </button>
@@ -114,9 +124,11 @@ export function ClaimsPanel() {
             <div className="ramp-disclosure" style={{ marginTop: 8 }}>
               {gateOpensAt > now ? `This can start in ${fmtDuration(gateOpensAt - now)}.` : "The wait is over. Start the claim."}
             </div>
-            <button className="primary-action" disabled={gateOpensAt > now || unlockAction.isRunning} onClick={() => unlockAction.dispatch()}>
-              {unlockAction.isRunning ? "Starting..." : "Start the claim"}
-            </button>
+            {!home ? (
+              <button className="primary-action" disabled={gateOpensAt > now || unlockAction.isRunning} onClick={() => unlockAction.dispatch()}>
+                {unlockAction.isRunning ? "Starting..." : "Start the claim"}
+              </button>
+            ) : null}
           </>
         ) : null}
         <TxStatus action={unlockAction} />
@@ -129,7 +141,7 @@ export function ClaimsPanel() {
               happen by {new Date(Number(claim!.data.approve_deadline) * 1000).toLocaleString()}.
             </div>
             <button className="primary-action" disabled={approveAction.isRunning} onClick={() => approveAction.dispatch()}>
-              {approveAction.isRunning ? "Approving..." : "Approve claim"}
+              {approveAction.isRunning ? running("Approving...") : "Approve claim"}
             </button>
           </>
         ) : null}
@@ -148,7 +160,7 @@ export function ClaimsPanel() {
             disabled={status !== "Active" || cooldownLeft > 0 || collectable <= 0n || collectAction.isRunning}
             onClick={() => collectAction.dispatch()}
           >
-            {collectAction.isRunning ? "Sending..." : collectable > 0n ? `Collect ${fmtUsdc(collectable)} USDC` : "Collect payout"}
+            {collectAction.isRunning ? running("Sending...") : collectable > 0n ? `Collect ${fmtUsdc(collectable)} USDC` : "Collect payout"}
           </button>
         </div>
         <TxStatus action={collectAction} />
@@ -174,7 +186,7 @@ export function ClaimsPanel() {
             <div className="k">How this works</div>
             <div className="v good">
               After you approve, the payout builds up over time. Each time you press Collect, whatever has built
-              up so far is sent to your staking wallet, in USDC.
+              up so far is sent to your staking wallet, in USDC (an Ethereum or Stellar wallet gets it back at home).
             </div>
           </div>
         )}

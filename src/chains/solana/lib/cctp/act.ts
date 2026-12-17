@@ -1,0 +1,90 @@
+// B52 step 3 (A6): every panel action, dispatched by wallet kind. A Solana wallet signs the program call
+// itself (lib/actions.ts). An Ethereum or Stellar wallet: deposits burn at home and the relayer stakes
+// them; everything else is an owner-signed relayed call, and money out is followed by send_home (D2).
+import * as direct from "../actions";
+import type { AppClient } from "../client";
+import type { PoolRecord } from "../program";
+import { stakeBounds } from "../reads";
+import type { MyClaim } from "../reads";
+import { toHexString } from "../../../shared/poll";
+import { burnForStake } from "../../../shared/cctp-amount";
+import type { EvmSender } from "../../../shared/evm-cctp";
+import { burnFromEthereum, burnFromStellar, stellarBurnFor } from "./burn";
+import { sendHome } from "./home";
+import { relayAction, waitDeposit } from "./relay";
+import type { HomeSigner, RelayAction } from "./relay";
+import type { Mode } from "./addresses";
+import type { Owner } from "./owner";
+
+/** The most a u64 holds: "no upper bound" for a backing burn. */
+const U64_MAX = (1n << 64n) - 1n;
+
+export type Act = { client: AppClient; owner: Owner; pool: PoolRecord | null; onStep?: (m: string) => void };
+
+export const isHome = (o: Owner | null): boolean => !!o && o.kind !== "solana";
+
+function home(a: Act): { signer: HomeSigner; evm: EvmSender | null } {
+  if (a.owner.kind === "solana") throw new Error("Not a home wallet.");
+  const signer: HomeSigner = { kind: a.owner.kind, address: a.owner.address, signMessage: a.client.signMessage };
+  const evm = a.owner.kind === "evm" ? { address: a.owner.address, request: a.client.evmRequest } : null;
+  return { signer, evm };
+}
+
+/** Burn at home for `want6` to land in the pool (Circle's fee on top), then wait until it is staked/backed. */
+async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
+  if (!a.pool) throw new Error("The pool isn't available right now. Try again in a minute.");
+  const { min, max } = stakeBounds(a.pool);
+  const address = a.owner.address;
+  let tx: string;
+  if (a.owner.kind === "evm") {
+    const burn = mode === "stake" ? burnForStake(want6, min, max > want6 ? max : want6) : burnForStake(want6, want6, U64_MAX);
+    tx = await burnFromEthereum({ address, request: a.client.evmRequest }, burn, mode, a.onStep);
+  } else {
+    const burn = await stellarBurnFor(want6, address);
+    tx = await burnFromStellar({ address, sign: a.client.stellarSign }, burn, mode, a.onStep);
+  }
+  await waitDeposit(a.owner.kind as "evm" | "stellar", tx, a.onStep);
+  return tx;
+}
+
+/** A relayed call; when it pays out (into the held account), send it home right after. */
+async function relayed(a: Act, action: RelayAction, mode: Mode, paysOut: boolean, extra: { amount?: bigint; claim_id?: string } = {}) {
+  const { signer, evm } = home(a);
+  a.onStep?.("Sign the request in your wallet.");
+  const r = await relayAction(signer, action, mode, extra);
+  if (!paysOut) return r.tx_signature;
+  a.onStep?.("Now sign once more to send the USDC home.");
+  return sendHome(signer, evm, mode, a.onStep);
+}
+
+export const stake = (a: Act, amount: bigint, memo?: string) =>
+  isHome(a.owner) ? deposit(a, amount, "stake") : direct.stake(a.client, a.pool, amount, memo);
+export const withdraw = (a: Act, amount: bigint) =>
+  isHome(a.owner) ? relayed(a, "withdraw", "stake", true, { amount }) : direct.withdraw(a.client, a.pool, amount);
+export const claimYield = (a: Act) =>
+  isHome(a.owner) ? relayed(a, "claim_yield", "stake", true) : direct.claimYield(a.client, a.pool);
+
+export const back = (a: Act, amount: bigint) =>
+  isHome(a.owner) ? deposit(a, amount, "back") : direct.back(a.client, a.pool, amount);
+export const requestBackerWithdrawal = (a: Act, amount: bigint) =>
+  isHome(a.owner) ? relayed(a, "request_backer_withdrawal", "back", false, { amount }) : direct.requestBackerWithdrawal(a.client, a.pool, amount);
+export const cancelBackerWithdrawal = (a: Act) =>
+  isHome(a.owner) ? relayed(a, "cancel_backer_withdrawal", "back", false) : direct.cancelBackerWithdrawal(a.client, a.pool);
+export const completeBackerWithdrawal = (a: Act) =>
+  isHome(a.owner) ? relayed(a, "complete_backer_withdrawal", "back", true) : direct.completeBackerWithdrawal(a.client, a.pool);
+export const claimBackerYield = (a: Act) =>
+  isHome(a.owner) ? relayed(a, "claim_backer_yield", "back", true) : direct.claimBackerYield(a.client, a.pool);
+
+/** The relayer names a claim by its transaction hash (64 hex), which the claim account stores. */
+const claimId = (c: MyClaim) => toHexString(Uint8Array.from(c.data.tx_hash));
+
+export const approveClaim = (a: Act, c: MyClaim) =>
+  isHome(a.owner) ? relayed(a, "approve_claim", "stake", false, { claim_id: claimId(c) }) : direct.approveClaim(a.client, a.pool, c.address);
+export const collectClaim = (a: Act, c: MyClaim) =>
+  isHome(a.owner) ? relayed(a, "claim_stream", "stake", true, { claim_id: claimId(c) }) : direct.collectClaim(a.client, a.pool, c.address);
+
+/** Resume: USDC left in the held account (the user stopped after the first signature) goes home. */
+export const sendHeldHome = (a: Act, mode: Mode) => {
+  const { signer, evm } = home(a);
+  return sendHome(signer, evm, mode, a.onStep);
+};

@@ -71,3 +71,21 @@ export async function burnFromStellar(sender: StellarSender, amount6: bigint, mo
     addr(sender.address), i128(amount), u32(DOMAIN.solana), bytes(recipient), addr(sac), bytes(caller), i128(maxFee), u32(FINALITY_STANDARD),
   ], sender.address, sender.sign);
 }
+
+/** Circle's minimum fee on a Stellar burn, in 6-decimal USDC (rounded up). */
+async function stellarFee6(burn6: bigint, from: string): Promise<bigint> {
+  const fee = BigInt(await STELLAR_NET.readContract<bigint>(POOL.stellarTokenMessenger, "get_min_fee_amount",
+    [addr(POOL.stellar.usdc_sac), i128(burn6 * STELLAR_PER_CCTP_UNIT)], from));
+  return (fee + STELLAR_PER_CCTP_UNIT - 1n) / STELLAR_PER_CCTP_UNIT;
+}
+
+/** The Stellar burn that lands at least `want6` on Solana after Circle's minimum fee (D4). */
+export async function stellarBurnFor(want6: bigint, from: string): Promise<bigint> {
+  let burn = want6;
+  for (let i = 0; i < 3; i++) {
+    const next = want6 + (await stellarFee6(burn, from));
+    if (next === burn) break;
+    burn = next;
+  }
+  return burn;
+}

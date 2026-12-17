@@ -16,6 +16,23 @@ import { POOL, WALLET_CHAIN } from "./pool";
 import { SOLANA_WC_CHAIN } from "../../shared/solana-ids";
 import { WALLETCONNECT_ID } from "../../shared/walletconnect-id";
 import type { WcSession } from "../../stellar/lib/walletconnect";
+import { connectEvm, evmPersonalSign } from "../../shared/evm-wallet";
+import type { EvmWalletOption } from "../../shared/evm-wallet";
+import { evmWallets } from "../../shared/evm-wallet";
+import { connectStellar, disconnectStellar, kitNetwork, stellarSignMessage, stellarSignTransaction } from "../../shared/stellar-wallet";
+import type { StellarKitSetup } from "../../shared/stellar-wallet";
+import { toHexString } from "../../shared/poll";
+import { ownerFor } from "./cctp/owner";
+import type { Owner, WalletKind } from "./cctp/owner";
+
+export type { WalletKind };
+
+// B52 step 3: Ethereum and Stellar wallets stake here too, through the relayer (lib/cctp/). Their networks
+// are THIS pool's (Sepolia + Stellar testnet for devnet, A1). Stellar lists only wallets that can sign
+// messages (A5): every later action on a Stellar owner's stake is a signed message.
+const STELLAR_KIT: StellarKitSetup = { network: kitNetwork(POOL.stellar.passphrase), signMessageOnly: true };
+const EVM_CHOICE = { chainId: POOL.evm.chain_id, label: POOL.evm.label };
+const EVM_WC_CHAIN = `eip155:${POOL.evm.chain_id}`;
 
 // Solana only, on this pool's cluster: any wallet-standard wallet (chains/shared/solana-wallet.ts), plus
 // WalletConnect for phone wallets (founder 16 Dec: same as the Stellar page). WalletConnect is the Stellar
@@ -62,54 +79,90 @@ async function connectWithSignIn(opt: SolanaWalletOption) {
 }
 
 export type AppClient = {
-  /** The connected wallet's address (base58); null when nothing is connected. */
+  /** Which chain family the connected wallet is on; null when nothing is connected. */
+  kind: WalletKind | null;
+  /** The connected wallet's own address (base58, 0x..., or G...); null when nothing is connected. */
   address: string | null;
   walletName: string | null;
   connecting: boolean;
-  connect: (walletId?: string) => Promise<void>;
+  connect: (kind: WalletKind, walletId?: string) => Promise<void>;
   disconnect: () => void;
-  /** Sign a UTF-8 message (Solana signMessage). Returns hex, no 0x. */
+  /** Sign a message. Solana signMessage / Ethereum personal_sign (bytes) / Stellar SEP-43 (text). Hex, no 0x. */
   signMessage: (message: string | Uint8Array) => Promise<string>;
-  /** The wallet signs a serialized (wire-format) transaction; returns the signed bytes. */
+  /** Solana only: the wallet signs a serialized (wire-format) transaction; returns the signed bytes. */
   solanaSignTransaction: (tx: Uint8Array) => Promise<Uint8Array>;
+  /** Ethereum only: a raw EIP-1193 request through the connected wallet. */
+  evmRequest: (method: string, params?: unknown[]) => Promise<unknown>;
+  /** Stellar only: the wallet signs a transaction (XDR) on this pool's Stellar network. */
+  stellarSign: (xdr: string, address: string) => Promise<string>;
 };
 
 const ClientContext = createContext<AppClient | null>(null);
 
 export function ClientProvider({ children }: { children: ReactNode }) {
+  const [kind, setKind] = useState<WalletKind | null>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [walletName, setWalletName] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const solRef = useRef<SolanaSession | null>(null);
   const wcRef = useRef<WcSession | null>(null);
+  const evmRef = useRef<EvmWalletOption | null>(null);
 
-  const connect = useCallback(async (walletId?: string) => {
+  const connectSolana = useCallback(async (walletId?: string) => {
+    if (walletId === WALLETCONNECT_ID) {
+      const chain = SOLANA_WC_CHAIN[WALLET_CHAIN];
+      if (!chain) throw new Error("This Solana network can't be reached over WalletConnect.");
+      const session = await (await loadWc()).connect("solana", chain);
+      wcRef.current = session;
+      solRef.current = null;
+      setAddress(session.address);
+      setWalletName("WalletConnect");
+      rememberWallet(null); // no silent reconnect for a phone session
+      return;
+    }
+    const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
+    if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
+    const account = await connectWithSignIn(opt);
+    wcRef.current = null;
+    solRef.current = { opt, account };
+    setAddress(account.address);
+    setWalletName(opt.name);
+    rememberWallet(opt.id);
+  }, []);
+
+  const connectHome = useCallback(async (k: "evm" | "stellar", walletId?: string) => {
+    rememberWallet(null); // silent reconnect is for Solana wallets only
+    if (k === "stellar") {
+      setAddress(await connectStellar(STELLAR_KIT));
+      setWalletName("Stellar wallet");
+    } else if (walletId === WALLETCONNECT_ID) {
+      const session = await (await loadWc()).connect("evm", EVM_WC_CHAIN);
+      wcRef.current = session;
+      setAddress(session.address);
+      setWalletName("WalletConnect");
+    } else {
+      const opt = evmWallets().find((w) => w.id === walletId) ?? evmWallets()[0];
+      if (!opt) throw new Error("No Ethereum wallet found. Install MetaMask, Rabby or another browser wallet.");
+      setAddress(await connectEvm(opt, EVM_CHOICE));
+      evmRef.current = opt;
+      setWalletName(opt.name);
+    }
+  }, []);
+
+  const connect = useCallback(async (k: WalletKind, walletId?: string) => {
     setConnecting(true);
     clearConnectSignIn();
+    wcRef.current = null;
+    solRef.current = null;
+    evmRef.current = null;
     try {
-      if (walletId === WALLETCONNECT_ID) {
-        const chain = SOLANA_WC_CHAIN[WALLET_CHAIN];
-        if (!chain) throw new Error("This Solana network can't be reached over WalletConnect.");
-        const session = await (await loadWc()).connect("solana", chain);
-        wcRef.current = session;
-        solRef.current = null;
-        setAddress(session.address);
-        setWalletName("WalletConnect");
-        rememberWallet(null); // no silent reconnect for a phone session
-        return;
-      }
-      const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
-      if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
-      const account = await connectWithSignIn(opt);
-      wcRef.current = null;
-      solRef.current = { opt, account };
-      setAddress(account.address);
-      setWalletName(opt.name);
-      rememberWallet(opt.id);
+      if (k === "solana") await connectSolana(walletId);
+      else await connectHome(k, walletId);
+      setKind(k);
     } finally {
       setConnecting(false);
     }
-  }, []);
+  }, [connectSolana, connectHome]);
 
   // After a reload: reconnect to the remembered wallet silently once its extension registers.
   // A wallet that no longer trusts this site returns no account; then the user connects by hand.
@@ -125,6 +178,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         .then((account) => {
           if (solRef.current || wcRef.current) return; // the user connected by hand meanwhile
           solRef.current = { opt, account };
+          setKind("solana");
           setAddress(account.address);
           setWalletName(opt.name);
         })
@@ -139,6 +193,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const disconnect = useCallback(() => {
+    if (kind === "stellar") disconnectStellar();
+    evmRef.current = null;
     const dis = solRef.current?.opt.wallet.features["standard:disconnect"] as { disconnect?: () => Promise<void> } | undefined;
     if (dis?.disconnect) void dis.disconnect();
     const wc = wcRef.current;
@@ -147,28 +203,42 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     rememberWallet(null);
     clearConnectSignIn();
     solRef.current = null;
+    setKind(null);
     setAddress(null);
     setWalletName(null);
-  }, []);
+  }, [kind]);
 
   const signMessage = useCallback(async (message: string | Uint8Array): Promise<string> => {
     const bytes = typeof message === "string" ? new TextEncoder().encode(message) : message;
     if (wcRef.current) return (await loadWc()).signMessage(wcRef.current, bytes);
+    if (kind === "evm" && evmRef.current && address) return evmPersonalSign(evmRef.current.provider, address, bytes);
+    if (kind === "stellar" && address) {
+      const text = typeof message === "string" ? message : new TextDecoder().decode(message);
+      return toHexString(await stellarSignMessage(STELLAR_KIT, text, address));
+    }
     const sol = solRef.current;
     if (!sol) throw new Error("Connect a wallet first.");
     return signSolanaMessage(sol, bytes);
+  }, [kind, address]);
+
+  const evmRequest = useCallback(async (method: string, params?: unknown[]) => {
+    if (wcRef.current?.kind === "evm") return (await loadWc()).evmRequest(wcRef.current, method, params);
+    if (!evmRef.current) throw new Error("Connect an Ethereum wallet first.");
+    return evmRef.current.provider.request({ method, params });
   }, []);
 
+  const stellarSign = useCallback((xdr: string, signer: string) => stellarSignTransaction(STELLAR_KIT, xdr, signer), []);
+
   const solanaSignTransaction = useCallback(async (tx: Uint8Array): Promise<Uint8Array> => {
-    if (wcRef.current) return (await loadWc()).solanaSignTransaction(wcRef.current, tx);
+    if (wcRef.current?.kind === "solana") return (await loadWc()).solanaSignTransaction(wcRef.current, tx);
     const sol = solRef.current;
     if (!sol) throw new Error("Connect a wallet first.");
     return signSolanaTransaction(sol, tx, WALLET_CHAIN);
   }, []);
 
   const value = useMemo(
-    () => ({ address, walletName, connecting, connect, disconnect, signMessage, solanaSignTransaction }),
-    [address, walletName, connecting, connect, disconnect, signMessage, solanaSignTransaction],
+    () => ({ kind, address, walletName, connecting, connect, disconnect, signMessage, solanaSignTransaction, evmRequest, stellarSign }),
+    [kind, address, walletName, connecting, connect, disconnect, signMessage, solanaSignTransaction, evmRequest, stellarSign],
   );
 
   return <ClientContext.Provider value={value}>{children}</ClientContext.Provider>;
@@ -178,6 +248,20 @@ export function useClient(): AppClient {
   const ctx = useContext(ClientContext);
   if (!ctx) throw new Error("useClient must be used inside ClientProvider");
   return ctx;
+}
+
+/** The connected wallet as panels use it (stakeKey/backKey per kind, lib/cctp/owner.ts); null until known. */
+export function useOwner(client: AppClient): Owner | null {
+  const [owner, setOwner] = useState<Owner | null>(null);
+  useEffect(() => {
+    let live = true;
+    setOwner(null);
+    if (client.kind && client.address) void ownerFor(client.kind, client.address).then((o) => live && setOwner(o)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [client.kind, client.address]);
+  return owner;
 }
 
 type ActionState<T> = {

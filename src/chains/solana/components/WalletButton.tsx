@@ -1,53 +1,30 @@
-import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import type { AppClient } from "../lib/client";
+import type { AppClient, WalletKind } from "../lib/client";
 import { solanaWallets } from "../../shared/solana-wallet";
+import { evmWallets } from "../../shared/evm-wallet";
 import { toFriendlyError } from "../lib/friendly-error";
 import { POOL } from "../lib/pool";
-import { SolanaIcon, WalletConnectIcon } from "../../../shell/components/Icons";
-import { WALLETCONNECT_ID } from "../../shared/walletconnect-id";
+import { EthereumIcon, SolanaIcon, StellarIcon } from "../../../shell/components/Icons";
+import { WalletPicker } from "../../../shell/wallet/WalletPicker";
+import type { PickerChain } from "../../../shell/wallet/WalletPicker";
 
-// One Connect button: the Solana wallets found in this browser, then WalletConnect (scan with a phone
-// wallet), same as the Stellar page (founder 16 Dec). A wallet app's own browser shows up in the list too.
+// One Connect button, same as the Stellar page (shell/wallet/WalletPicker.tsx, one copy): pick a network,
+// then a wallet. Solana wallets stake directly; Ethereum and Stellar wallets stake through the relayer
+// on this pool's own networks (B52 step 3). Stellar opens its kit's window (message-signing wallets only).
+
+const CHAINS: PickerChain<WalletKind>[] = [
+  { kind: "solana", name: "Solana", net: POOL.cluster === "devnet" ? "Devnet" : "Local", icon: <SolanaIcon /> },
+  { kind: "evm", name: "Ethereum", net: POOL.evm.short, icon: <EthereumIcon /> },
+  { kind: "stellar", name: "Stellar", net: POOL.stellar.short, icon: <StellarIcon />, ownWindow: true },
+];
+
+const walletsFor = (kind: WalletKind) =>
+  (kind === "evm" ? evmWallets() : kind === "solana" ? solanaWallets() : []).map((w) => ({ id: w.id, name: w.name, icon: w.icon }));
 
 function short(addr: string): string {
   return `${addr.slice(0, 4)}...${addr.slice(-4)}`;
 }
 
-function WalletRow({ icon, name, sub, onClick }: { icon: ReactNode; name: string; sub?: string; onClick: () => void }) {
-  return (
-    <button className="wallet-row" onClick={onClick}>
-      <span className="wallet-row-icon">{icon}</span>
-      <span className="wallet-row-text">
-        <span className="wallet-row-name">{name}</span>
-        {sub ? <span className="wallet-row-sub">{sub}</span> : null}
-      </span>
-    </button>
-  );
-}
-
 export function WalletButton({ client }: { client: AppClient }) {
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Close on outside click or Escape.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   if (client.address) {
     return (
       <div className="wallet-menu">
@@ -65,44 +42,5 @@ export function WalletButton({ client }: { client: AppClient }) {
     );
   }
 
-  async function go(id?: string) {
-    setError(null);
-    setOpen(false);
-    try {
-      await client.connect(id);
-    } catch (e) {
-      const friendly = toFriendlyError(e);
-      if (!friendly.cancelled) {
-        setError(friendly.message);
-        setOpen(true);
-      }
-    }
-  }
-
-  const wallets = solanaWallets();
-
-  return (
-    <div className="wallet-menu" ref={menuRef}>
-      <button className="connect-btn" disabled={client.connecting} onClick={() => { setError(null); setOpen((v) => !v); }} aria-expanded={open}>
-        {client.connecting ? "Connecting..." : "Connect Wallet"}
-      </button>
-      {open ? (
-        <div className="wallet-dropdown" role="menu">
-          <div className="wallet-head">
-            Solana <span className="wallet-net">{POOL.cluster === "devnet" ? "Devnet" : "Local"}</span>
-          </div>
-          {wallets.length ? (
-            wallets.map((w) => (
-              <WalletRow key={w.id} name={w.name} icon={w.icon ? <img src={w.icon} alt="" /> : <SolanaIcon />} onClick={() => go(w.id)} />
-            ))
-          ) : (
-            <div className="wallet-empty">No browser wallet found</div>
-          )}
-          <div className="wallet-divider" />
-          <WalletRow icon={<WalletConnectIcon />} name="WalletConnect" sub="Scan with your phone" onClick={() => go(WALLETCONNECT_ID)} />
-          {error ? <div className="wallet-error">{error}</div> : null}
-        </div>
-      ) : null}
-    </div>
-  );
+  return <WalletPicker chains={CHAINS} wallets={walletsFor} connecting={client.connecting} connect={client.connect} friendly={toFriendlyError} />;
 }

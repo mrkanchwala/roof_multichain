@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { useAction, useClient } from "../lib/client";
-import { claimYield, stake, withdraw } from "../lib/actions";
+import { useAction, useClient, useOwner } from "../lib/client";
+import { claimYield, isHome, stake, withdraw } from "../lib/cctp/act";
+import type { Owner } from "../lib/cctp/owner";
+import { HeldHome } from "./HeldHome";
 import { poolParam } from "../../../shell/proof/target";
 import { PROOF_NET } from "../lib/proofNet";
 import { coverAdapters, coverPassUntil, passFromStake } from "../lib/claimApi";
 import { newStakeSecret } from "../lib/stakePass";
-import { num, setting } from "../lib/pool";
+import { POOL, num, setting } from "../lib/pool";
 import { fmtUsdc, parseUsdc, readCoveredCount, readMyStake, refreshSoon, stakeBounds, tierRatios, withdrawCheck } from "../lib/reads";
 import type { MyStake } from "../lib/reads";
 import { usePool } from "../lib/usePool";
@@ -24,7 +26,11 @@ const MAX_COVERED_WALLETS = Number(num("MAX_COVERED_WALLETS"));
 
 export function StakePanel() {
   const client = useClient();
-  const staker = client.address;
+  // B52 step 3: an Ethereum/Stellar wallet stakes as its stake identity (lib/cctp/owner.ts), through the relayer.
+  const owner = useOwner(client);
+  const staker = owner?.stakeKey ?? null;
+  const home = isHome(owner);
+  const [step, setStep] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const { pool } = usePool(refreshKey);
   const [myStake, setMyStake] = useState<MyStake | null>(null);
@@ -65,13 +71,21 @@ export function StakePanel() {
   const overflow = bounds && units !== null && units > bounds.max ? units - bounds.max : 0n;
   const live = !!myStake && !myStake.forfeited;
   const done = () => refreshSoon(() => setRefreshKey((k) => k + 1));
+  const act = () => ({ client, owner: owner as Owner, pool, onStep: setStep });
+  const quiet = <T,>(p: Promise<T>) => p.finally(() => setStep(""));
 
   // B52: the stake carries a memo, so the stake itself unlocks adding (no prompt). If that pass can't be
   // had, step 2's one approval asks for it (spec §1: no unasked sign-in after staking).
   // Clear the amount only once it went through: a declined or failed send keeps it for a retry.
+  // An Ethereum/Stellar stake can't carry the memo: step 2 asks for the sign-in instead (A4).
   const stakeAction = useAction(async () => {
+    if (home) {
+      const tx = await quiet(stake(act(), units ?? 0n).finally(done));
+      setStakeAmount("");
+      return tx;
+    }
     const { secret, memo } = await newStakeSecret();
-    const sig = await stake(client, pool, units ?? 0n, memo).finally(done);
+    const sig = await stake(act(), units ?? 0n, memo).finally(done);
     setStakeAmount("");
     if (staker) await passFromStake(staker, sig, secret);
     return sig;
@@ -80,8 +94,9 @@ export function StakePanel() {
   const withdrawUnits = withdrawAmount.trim() === "" ? (myStake?.amount ?? 0n) : parseUsdc(withdrawAmount);
   const withdrawProblem =
     live && pool ? (withdrawUnits === null ? "Enter an amount in USDC." : withdrawCheck(pool, myStake.amount, withdrawUnits)) : null;
-  const withdrawAction = useAction(() => withdraw(client, pool, withdrawUnits ?? 0n).then((r) => (setWithdrawAmount(""), r)).finally(done));
-  const takeYieldAction = useAction(() => claimYield(client, pool).finally(done));
+  const withdrawAction = useAction(() => quiet(withdraw(act(), withdrawUnits ?? 0n)).then((r) => (setWithdrawAmount(""), r)).finally(done));
+  const takeYieldAction = useAction(() => quiet(claimYield(act())).finally(done));
+  const running = (label: string) => (home && step ? step : label);
 
   const ratios = pool ? tierRatios(pool, myStake) : null;
 
@@ -90,7 +105,7 @@ export function StakePanel() {
       <div>
         <CoverFlow
           pool="solana" staker={staker} staked={live} walletName={client.walletName ?? "your wallet"}
-          stakingWallets={[staker]} evm="sepolia" max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
+          stakingWallets={[...new Set([client.address, staker])]} evm="sepolia" max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
           passUntil={staker ? coverPassUntil(staker) : null} net={PROOF_NET} poolParam={poolParam()}
           adapters={coverAdapters(client, staker)} onCovered={done} error={(e) => toFriendlyError(e).message}
           lockedHint={myStake?.forfeited ? "This stake paid a claim, so its cover has ended. A wallet that had a claim paid can't stake again." : undefined}
@@ -101,6 +116,13 @@ export function StakePanel() {
               canStake={!!staker && amountValid} running={stakeAction.isRunning}
               label="Stake" onStake={() => stakeAction.dispatch()} status={<TxStatus action={stakeAction} />}
             >
+              {stakeAction.isRunning && step ? <div className="step-hint">{step}</div> : null}
+              {home ? (
+                <div className="step-hint">
+                  Your {owner?.kind === "evm" ? POOL.evm.short : POOL.stellar.short} wallet sends this plus Circle's small
+                  bridge fee. It lands in the pool on Solana in about a minute; you sign only at home.
+                </div>
+              ) : null}
               {overflow > 0n && bounds ? (
                 <div className="step-hint">
                   {fmtUsdc(bounds.max)} USDC becomes your stake (the max) and the other {fmtUsdc(overflow)} USDC backs the
@@ -138,12 +160,12 @@ export function StakePanel() {
                   </div>
                   {myStake.yieldOwed > 0n ? (
                     <button className="secondary-action cover-main" disabled={takeYieldAction.isRunning} onClick={() => takeYieldAction.dispatch()}>
-                      {takeYieldAction.isRunning ? "Sending..." : `Take ${fmtUsdc(myStake.yieldOwed, 6)} USDC yield, keep my stake`}
+                      {takeYieldAction.isRunning ? running("Sending...") : `Take ${fmtUsdc(myStake.yieldOwed, 6)} USDC yield, keep my stake`}
                     </button>
                   ) : null}
                   <TxStatus action={takeYieldAction} />
                   <button className="secondary-action cover-main" disabled={!!withdrawProblem || withdrawAction.isRunning} onClick={() => withdrawAction.dispatch()}>
-                    {withdrawAction.isRunning ? "Withdrawing..." : withdrawAmount.trim() === "" ? "Withdraw all + yield" : "Withdraw this + all yield"}
+                    {withdrawAction.isRunning ? running("Withdrawing...") : withdrawAmount.trim() === "" ? "Withdraw all + yield" : "Withdraw this + all yield"}
                   </button>
                   <TxStatus action={withdrawAction} />
                   <div className="step-warn">
@@ -155,6 +177,7 @@ export function StakePanel() {
             </StakeManageStep>
           )}
         />
+        <HeldHome client={client} owner={owner} pool={pool} mode="stake" refreshKey={refreshKey} onDone={done} />
       </div>
 
       <div className="panel-side">

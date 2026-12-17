@@ -114,13 +114,13 @@ function solanaDefines(chains: { enabled: string[]; solana?: { cluster?: string;
 // the SAME kind of network. A test cluster that would get a mainnet Ethereum or Stellar network fails the build.
 function solanaPoolFile(read: (rel: string) => any, cluster: string, apiBase: string, explorer: string) {
   const twin = read(`./config/pool.${cluster === 'mainnet' ? 'mainnet' : 'testnet'}.json`)
-  const { horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx } = twin.stellar
+  const { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx } = twin.stellar
   if (cluster !== 'mainnet' && (twin.evm.chain_id === 1 || twin.network === 'mainnet')) {
     throw new Error(`solana.${cluster}.json would get a mainnet Ethereum/Stellar network`)
   }
   return {
     ...read(`./config/solana.${cluster}.json`), apiBase, explorer,
-    stellar: { horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx },
+    stellar: { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx },
     evm: twin.evm,
     cctpDomains: twin.cctp.domains,
   }

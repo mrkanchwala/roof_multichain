@@ -21,7 +21,7 @@ export interface PoolConfig {
   memoProgram: string;
   /** Stellar wallets on this pool (covered-wallet proof sends, and B52 step 3 stakes from a Stellar wallet):
    *  the Stellar pool file of the same kind of network (testnet for devnet), added by vite.config.ts. */
-  stellar: { horizon: string; passphrase: string; soroban_rpc: string; soroban_rpc_fallbacks: string[];
+  stellar: { label: string; short: string; horizon: string; passphrase: string; soroban_rpc: string; soroban_rpc_fallbacks: string[];
     usdc_sac: string; explorer_tx: string };
   /** Circle's TokenMessengerMinterV2 on Stellar for this cluster: where a Stellar wallet burns to stake here. */
   stellarTokenMessenger: string;

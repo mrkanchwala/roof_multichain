@@ -36,6 +36,8 @@ export type ClaimRecord = {
   staker: string; entitlement: bigint; streamed: bigint;
   cooldown_ends: bigint; vesting_ends: bigint; tier: number; status: ClaimStatus; approve_deadline: bigint;
   queue_seq: bigint;
+  /** The claim's transaction hash ([u8; 32]): a relayed approve/collect names the claim by it (B52 step 3). */
+  tx_hash: ArrayLike<number>;
 };
 
 /** The views count yield not yet harvested when given the venue's reserve; klend's refresh runs first

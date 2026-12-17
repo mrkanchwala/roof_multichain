@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useClient } from "../lib/client";
+import { useClient, useOwner } from "../lib/client";
 import { fileClaim } from "../lib/claimApi";
 import type { FileClaimResult } from "../lib/claimApi";
 import { toFriendlyError } from "../lib/friendly-error";
@@ -13,7 +13,8 @@ const MAX_DRAINS = Number(num("MAX_TXIDS_PER_CLAIM")); // IDL; the claim API enf
 
 export function ClaimFilePanel() {
   const client = useClient();
-  const staker = client.address;
+  // An Ethereum/Stellar wallet files for its stake identity, and signs as its owner (B52 step 3).
+  const staker = useOwner(client)?.stakeKey ?? null;
   const [rows, setRows] = useState<string[]>([""]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);

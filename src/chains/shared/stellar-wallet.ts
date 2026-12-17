@@ -25,6 +25,9 @@ export type StellarKitSetup = { network: "public" | "testnet"; signMessageOnly: 
 
 const PASSPHRASE = { public: Networks.PUBLIC, testnet: Networks.TESTNET } as const;
 
+/** The kit network for a pool file's passphrase. Anything but pubnet's passphrase is testnet. */
+export const kitNetwork = (passphrase: string): StellarKitSetup["network"] => (passphrase === Networks.PUBLIC ? "public" : "testnet");
+
 function extensions(s: StellarKitSetup) {
   const signers = [new FreighterModule(), new xBullModule(), new LobstrModule(), new HanaModule()];
   if (s.signMessageOnly) return s.network === "public" ? [...signers, new HotWalletModule()] : signers;
