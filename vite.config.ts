@@ -101,13 +101,28 @@ function solanaDefines(chains: { enabled: string[]; solana?: { cluster?: string;
   const read = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'))
   return {
     __CHAIN_SOLANA__: JSON.stringify(on),
-    // A devnet Solana pool covers Stellar TESTNET wallets: their send goes to the Stellar testnet pool file's
-    // Horizon and passphrase (one home for those values).
-    __SOL_POOL__: on ? JSON.stringify({
-      ...read(`./config/solana.${cluster}.json`), apiBase, explorer,
-      stellar: (({ horizon, passphrase }) => ({ horizon, passphrase }))(read(`./config/pool.${cluster === 'mainnet' ? 'mainnet' : 'testnet'}.json`).stellar),
-    }) : 'null',
+    // A devnet Solana pool covers Stellar TESTNET and Sepolia wallets (B52 step 3, A1): their Stellar values,
+    // Ethereum side and CCTP domains come from the Stellar pool file of the same kind of network (one home).
+    // NEVER from the Stellar page's own pool file, which is mainnet in production: a mainnet burn towards a
+    // devnet pool is lost money.
+    __SOL_POOL__: on ? JSON.stringify(solanaPoolFile(read, cluster as string, apiBase as string, explorer as string)) : 'null',
     __SOL_IDL__: on ? JSON.stringify(read('./config/solana.idl.json')) : 'null',
+  }
+}
+
+// The Solana pool's page values: its own file, plus Stellar/Ethereum/CCTP values from the Stellar pool file of
+// the SAME kind of network. A test cluster that would get a mainnet Ethereum or Stellar network fails the build.
+function solanaPoolFile(read: (rel: string) => any, cluster: string, apiBase: string, explorer: string) {
+  const twin = read(`./config/pool.${cluster === 'mainnet' ? 'mainnet' : 'testnet'}.json`)
+  const { horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx } = twin.stellar
+  if (cluster !== 'mainnet' && (twin.evm.chain_id === 1 || twin.network === 'mainnet')) {
+    throw new Error(`solana.${cluster}.json would get a mainnet Ethereum/Stellar network`)
+  }
+  return {
+    ...read(`./config/solana.${cluster}.json`), apiBase, explorer,
+    stellar: { horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx },
+    evm: twin.evm,
+    cctpDomains: twin.cctp.domains,
   }
 }
 

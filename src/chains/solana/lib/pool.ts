@@ -19,8 +19,20 @@ export interface PoolConfig {
   maxComputeUnitPrice: number;
   /** SPL Memo v2: the stake carries the page's sign-in memo (B52 stake pass, lib/stakePass.ts). */
   memoProgram: string;
-  /** Where a covered Stellar wallet's proof send goes (the Stellar pool file of the same kind of network). */
-  stellar: { horizon: string; passphrase: string };
+  /** Stellar wallets on this pool (covered-wallet proof sends, and B52 step 3 stakes from a Stellar wallet):
+   *  the Stellar pool file of the same kind of network (testnet for devnet), added by vite.config.ts. */
+  stellar: { horizon: string; passphrase: string; soroban_rpc: string; soroban_rpc_fallbacks: string[];
+    usdc_sac: string; explorer_tx: string };
+  /** Circle's TokenMessengerMinterV2 on Stellar for this cluster: where a Stellar wallet burns to stake here. */
+  stellarTokenMessenger: string;
+  /** Circle's CctpForwarder on Stellar: delivers a Solana -> Stellar transfer home to the G-address. */
+  stellarForwarder: string;
+  /** Ethereum wallets on this pool (B52 step 3): same source as `stellar` (Sepolia for devnet). */
+  evm: { chain_key: string; label: string; short: string; chain_id: number; public_rpc: string;
+    public_rpc_fallbacks: string[]; usdc: `0x${string}`; token_messenger_v2: `0x${string}`;
+    message_transmitter_v2: `0x${string}`; explorer_tx: string };
+  /** Circle's CCTP domain numbers (same source). */
+  cctpDomains: { evm: number; solana: number; stellar: number };
 }
 
 export type IdlType =
