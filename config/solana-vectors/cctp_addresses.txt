@@ -1,0 +1,14 @@
+# B52 step 3: the Solana pool's CCTP addresses and the Stellar SEP-53 message, for the devnet program in
+# config/solana.idl.json. Made by backend/solana_cctp.py; checked by backend/tests/test_solana_cctp_vectors.py
+# and the site's src/chains/solana/lib/cctp/addresses.test.ts, so the two can never drift apart.
+# pool <pool> | authority <pda> | inbox <mode> <pda> | owner <home owner> <mode> <identity> <account> <held>
+# sep53 <digest hex> <sha256(prefix + digest as 64 hex chars) hex>
+pool 7wruBBtsfCQWGoEmdKCMyXgw2N1Govfh1MU5MuB4si1r
+authority BULu7UCHX6VrqWyU1qmErQVrnkVceHDPdnKfJYLaUwUB
+inbox stake CMqAQagfcdibeWnZMPu4zg4tLPrT5f5dpvzSVxUFBhsx
+inbox back 2pZLiHcoJ55Crvu4BYvDtRABBvZhSMcRQpLynC6LwRCt
+owner 0x1111111111111111111111111111111111111111 stake 8hcHNbbmXBPyEMHtDWgnYzSgKfJrSvzp6JahKrgEPLcK DAGJqccmgGQhQ8kLm416iTgaC7qqn64NLwfySs3ihs7u BcVxayVrd1oEiZLVuPZmQiCw5EdkG36oyNZg5aBsgtoz
+owner 0x1111111111111111111111111111111111111111 back 5QAWcZhQDfzrcHE2NH1uUPrm2G4rJ5PrWspPGqSfKJN 2DmcKwWxNRUY8RJxtogCiF6eCaNf7YV78dFHi54zmmMC 8NY7Q6c7KpY6b95wJXfb5apDg3sn21EB1StoeQ8e3sYE
+owner GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5 stake EdXdsnm7depkm1yjo8KJ7r4bdNU2SuZmNXj4Dk8C7e8J EPWSBq1bVDWD5uwGwdTr1kFt2sdMaeryNtzQN8qWyHmf Fu5iNp2ZrCYPa8eDnjGWEXPGGuoBMYEReAVmLwy7jYnB
+owner GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5 back EFt5bw4DGpMiuzK64pTaTeQ3WhPV7ge9SwAojWKLUaCq Ax4BfmaUmF6WVP7tkzL2PZvpyA6wq9nSL3V2eDKQScr2 FiErTXobGSvCLe9bsjL17dzpaHAHiUMMwcCW8MKhWCK9
+sep53 c6a4d255043ea1a2f79cc81c9940fa6433eb0a2853ffc990d00fbf54dda3e16b 71a0f45c467685914fc88dfeed289b13d5f6d9264a255f08c1ebafa56c61401e

@@ -43,12 +43,12 @@ const addrDec = getAddressDecoder();
 export type Accounts = Record<string, string>;
 type Meta = { address: Address; role: AccountRole };
 
-async function pda(seeds: Uint8Array[], program: string = PROGRAM_ID): Promise<Address> {
+export async function pda(seeds: Uint8Array[], program: string = PROGRAM_ID): Promise<Address> {
   const [a] = await getProgramDerivedAddress({ programAddress: address(program), seeds });
   return a;
 }
 
-const key = (a: string) => new Uint8Array(addrEnc.encode(address(a)));
+export const key = (a: string) => new Uint8Array(addrEnc.encode(address(a)));
 const u64le = (n: bigint) => {
   const b = new Uint8Array(8);
   new DataView(b.buffer).setBigUint64(0, n, true);
