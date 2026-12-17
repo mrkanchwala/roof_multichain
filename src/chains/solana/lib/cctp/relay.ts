@@ -1,6 +1,7 @@
 // B52 step 3 (A3): the Solana pool's fee relayer (backend/solana_relay.py), as the page uses it.
 //   waitDeposit  /relay/mint until a burn is staked/backed (queued: closing the tab never strands it)
 //   relayAction  /relay/prepare -> the OWNER signs the digest at home -> /relay/submit
+//   relayCrank   /relay/crank: the 3 permissionless steps (no signature), the relayer pays the fee
 // The relayer only pays fees: the program checks the owner's signature over the exact call.
 import nacl from "tweetnacl";
 import { StrKey } from "@stellar/stellar-sdk";
@@ -65,6 +66,18 @@ export async function signDigest(owner: HomeSigner, p: Prepared): Promise<string
   const signature = await owner.signMessage(p.message ?? p.digest);
   await checkStellarSignature(owner.address, p.digest, signature);
   return signature;
+}
+
+/** The three pool calls anyone may send (no signer in them); a home wallet has no SOL, so the relayer pays. */
+export type CrankAction = "mature_backing" | "try_release_queued_claim" | "unlock_pending_claim";
+
+/** A permissionless step on the owner's own identity: `mode` picks whose backing matures, `claim_id` names the
+ *  claim (64 hex, its transaction hash). No wallet prompt. Returns the Solana tx. */
+export async function relayCrank(
+  owner: string, action: CrankAction, extra: { mode?: Mode; claim_id?: string } = {},
+): Promise<string> {
+  const r = await postJson<{ tx_signature: string }>(api("/crank"), { action, owner, ...extra });
+  return r.tx_signature;
 }
 
 /** One owner-signed action on the owner's `mode` account. Returns the Solana tx, and `home_tx` for send_home. */

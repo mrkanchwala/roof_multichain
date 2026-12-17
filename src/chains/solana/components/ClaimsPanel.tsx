@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAction, useClient, useOwner } from "../lib/client";
-import { releaseQueuedClaim, unlockPendingClaim } from "../lib/actions";
-import { approveClaim, collectClaim, isHome } from "../lib/cctp/act";
+import { approveClaim, collectClaim, isHome, releaseQueuedClaim, unlockPendingClaim } from "../lib/cctp/act";
 import type { Owner } from "../lib/cctp/owner";
 import { num, setting } from "../lib/pool";
 import { fmtDuration, fmtUsdc, readMyClaim, readMyStake, refreshSoon, timeGateSecs, vested } from "../lib/reads";
@@ -84,8 +83,8 @@ export function ClaimsPanel() {
     if (!staker || !claim) throw new Error("You don't have a claim open.");
     return claim;
   };
-  const releaseAction = useAction(() => done((async () => { const c = need(); return releaseQueuedClaim(client, pool, c.address, c.data); })()));
-  const unlockAction = useAction(() => done((async () => { const c = need(); return unlockPendingClaim(client, pool, c.address, c.data); })()));
+  const releaseAction = useAction(() => done((async () => releaseQueuedClaim(act(), need()))()));
+  const unlockAction = useAction(() => done((async () => unlockPendingClaim(act(), need()))()));
   const approveAction = useAction(() => done((async () => approveClaim(act(), need()))()));
   const collectAction = useAction(() => done((async () => collectClaim(act(), need()))()));
 
@@ -111,8 +110,8 @@ export function ClaimsPanel() {
           </div>
         </div>
 
-        {/* Moving a claim forward is a Solana transaction anyone may send: a home wallet has no SOL for it. */}
-        {status === "Reserved" && !home ? (
+        {/* Moving a claim forward is a Solana transaction anyone may send: for a home wallet the relayer pays it. */}
+        {status === "Reserved" ? (
           <button className="primary-action" disabled={releaseAction.isRunning} onClick={() => releaseAction.dispatch()}>
             {releaseAction.isRunning ? "Checking..." : "Try to move it forward"}
           </button>
@@ -124,11 +123,9 @@ export function ClaimsPanel() {
             <div className="ramp-disclosure" style={{ marginTop: 8 }}>
               {gateOpensAt > now ? `This can start in ${fmtDuration(gateOpensAt - now)}.` : "The wait is over. Start the claim."}
             </div>
-            {!home ? (
-              <button className="primary-action" disabled={gateOpensAt > now || unlockAction.isRunning} onClick={() => unlockAction.dispatch()}>
-                {unlockAction.isRunning ? "Starting..." : "Start the claim"}
-              </button>
-            ) : null}
+            <button className="primary-action" disabled={gateOpensAt > now || unlockAction.isRunning} onClick={() => unlockAction.dispatch()}>
+              {unlockAction.isRunning ? "Starting..." : "Start the claim"}
+            </button>
           </>
         ) : null}
         <TxStatus action={unlockAction} />

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAction, useClient, useOwner } from "../lib/client";
-import { matureBacking } from "../lib/actions";
-import { back, cancelBackerWithdrawal, claimBackerYield, completeBackerWithdrawal, isHome, requestBackerWithdrawal } from "../lib/cctp/act";
+import { back, cancelBackerWithdrawal, claimBackerYield, completeBackerWithdrawal, isHome, matureBacking, requestBackerWithdrawal } from "../lib/cctp/act";
 import type { Owner } from "../lib/cctp/owner";
 import { HeldHome } from "./HeldHome";
 import { setting } from "../lib/pool";
@@ -51,8 +50,8 @@ export function BackPanel() {
   const act = () => ({ client, owner: owner as Owner, pool, onStep: setStep });
   const units = parseUsdc(amount);
   const backAction = useAction(() => done(back(act(), units ?? 0n).then((r) => (setAmount(""), r))));
-  // Counting matured deposits in is a Solana transaction anyone may send; a home wallet has no SOL for it.
-  const matureAction = useAction(() => done(matureBacking(client, pool)));
+  // Counting matured deposits in is a Solana transaction anyone may send; for a home wallet the relayer pays it.
+  const matureAction = useAction(() => done(matureBacking(act())));
   const requestAction = useAction(() => done(requestBackerWithdrawal(act(), backing?.amount ?? 0n)));
   const cancelAction = useAction(() => done(cancelBackerWithdrawal(act())));
   const completeAction = useAction(() => done(completeBackerWithdrawal(act())));
@@ -138,7 +137,7 @@ export function BackPanel() {
           )}
         </div>
 
-        {anyMatured && !home ? (
+        {anyMatured ? (
           <button className="secondary-action" style={{ width: "100%" }} disabled={matureAction.isRunning} onClick={() => matureAction.dispatch()}>
             {matureAction.isRunning ? "Updating..." : "Count it now"}
           </button>

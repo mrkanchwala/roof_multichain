@@ -11,7 +11,7 @@ import { burnForStake } from "../../../shared/cctp-amount";
 import type { EvmSender } from "../../../shared/evm-cctp";
 import { burnFromEthereum, burnFromStellar, stellarBurnFor } from "./burn";
 import { sendHome } from "./home";
-import { relayAction, waitDeposit } from "./relay";
+import { relayAction, relayCrank, waitDeposit } from "./relay";
 import type { HomeSigner, RelayAction } from "./relay";
 import type { Mode } from "./addresses";
 import type { Owner } from "./owner";
@@ -82,6 +82,19 @@ export const approveClaim = (a: Act, c: MyClaim) =>
   isHome(a.owner) ? relayed(a, "approve_claim", "stake", false, { claim_id: claimId(c) }) : direct.approveClaim(a.client, a.pool, c.address);
 export const collectClaim = (a: Act, c: MyClaim) =>
   isHome(a.owner) ? relayed(a, "claim_stream", "stake", true, { claim_id: claimId(c) }) : direct.collectClaim(a.client, a.pool, c.address);
+
+// The three permissionless steps: a Solana wallet sends them itself; for a home wallet the relayer pays the fee
+// (no signature: the program asks none, and the backend derives the identity from the owner).
+export const matureBacking = (a: Act) =>
+  isHome(a.owner) ? relayCrank(a.owner.address, "mature_backing", { mode: "back" }) : direct.matureBacking(a.client, a.pool);
+export const releaseQueuedClaim = (a: Act, c: MyClaim) =>
+  isHome(a.owner)
+    ? relayCrank(a.owner.address, "try_release_queued_claim", { claim_id: claimId(c) })
+    : direct.releaseQueuedClaim(a.client, a.pool, c.address, c.data);
+export const unlockPendingClaim = (a: Act, c: MyClaim) =>
+  isHome(a.owner)
+    ? relayCrank(a.owner.address, "unlock_pending_claim", { claim_id: claimId(c) })
+    : direct.unlockPendingClaim(a.client, a.pool, c.address, c.data);
 
 /** Resume: USDC left in the held account (the user stopped after the first signature) goes home. */
 export const sendHeldHome = (a: Act, mode: Mode) => {

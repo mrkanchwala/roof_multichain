@@ -5,7 +5,12 @@ import type { Owner } from "./owner";
 const calls: string[] = [];
 const log = (name: string) => (...args: unknown[]) => (calls.push(`${name}:${JSON.stringify(args, (_, v) => (typeof v === "bigint" ? v.toString() : v))}`), Promise.resolve(name));
 
-vi.mock("../actions", () => ({ stake: log("direct.stake"), withdraw: log("direct.withdraw"), approveClaim: log("direct.approve") }));
+vi.mock("../actions", () => ({
+  stake: log("direct.stake"), withdraw: log("direct.withdraw"), approveClaim: log("direct.approve"),
+  matureBacking: (_c: unknown, _p: unknown) => log("direct.mature")(),
+  releaseQueuedClaim: (_c: unknown, _p: unknown, address: string) => log("direct.release")(address),
+  unlockPendingClaim: (_c: unknown, _p: unknown, address: string) => log("direct.unlock")(address),
+}));
 vi.mock("./burn", () => ({
   burnFromEthereum: (_s: unknown, amount: bigint, mode: string) => log("burnEth")(amount, mode),
   burnFromStellar: (_s: unknown, amount: bigint, mode: string) => log("burnXlm")(amount, mode),
@@ -14,6 +19,7 @@ vi.mock("./burn", () => ({
 vi.mock("./relay", () => ({
   waitDeposit: (kind: string, tx: string) => log("wait")(kind, tx),
   relayAction: async (_o: unknown, action: string, mode: string, extra: unknown) => (log("relay")(action, mode, extra), { tx_signature: "t" }),
+  relayCrank: (owner: string, action: string, extra: unknown) => log("crank")(owner, action, extra),
 }));
 vi.mock("./home", () => ({ sendHome: (_o: unknown, _e: unknown, mode: string) => log("home")(mode) }));
 
@@ -61,5 +67,25 @@ describe("act dispatch", () => {
     await act.collectClaim({ client, owner: evm, pool: POOL }, claim);
     expect(calls[0]).toBe(`relay:["claim_stream","stake",{"claim_id":"${"ab".repeat(32)}"}]`);
     expect(calls[1]).toBe('home:["stake"]');
+  });
+
+  it("the permissionless steps: a home wallet's go to the relayer with no prompt, by owner", async () => {
+    const claim = { address: "C", data: { tx_hash: Array.from({ length: 32 }, () => 171) } } as never;
+    await act.matureBacking({ client, owner: evm, pool: POOL });
+    await act.releaseQueuedClaim({ client, owner: xlm, pool: POOL }, claim);
+    await act.unlockPendingClaim({ client, owner: evm, pool: POOL }, claim);
+    expect(calls).toEqual([
+      'crank:["0xabc","mature_backing",{"mode":"back"}]',
+      `crank:["GABC","try_release_queued_claim",{"claim_id":"${"ab".repeat(32)}"}]`,
+      `crank:["0xabc","unlock_pending_claim",{"claim_id":"${"ab".repeat(32)}"}]`,
+    ]);
+  });
+
+  it("the permissionless steps: a Solana wallet sends them itself", async () => {
+    const claim = { address: "C", data: {} } as never;
+    await act.matureBacking({ client, owner: sol, pool: POOL });
+    await act.releaseQueuedClaim({ client, owner: sol, pool: POOL }, claim);
+    await act.unlockPendingClaim({ client, owner: sol, pool: POOL }, claim);
+    expect(calls).toEqual(["direct.mature:[]", 'direct.release:["C"]', 'direct.unlock:["C"]']);
   });
 });
