@@ -82,6 +82,13 @@ describe("toFriendlyError", () => {
     }
   });
 
+  it("never calls a pool refusal a network problem (B52, 18 Dec)", () => {
+    const refused = "BROADCAST_FAILED: Error processing Instruction 2: custom program error: 0x3";
+    expect(toFriendlyError(new Error(refused)).message).not.toContain("network");
+    expect(toFriendlyError(new Error(refused)).message).toContain("our side");
+    expect(toFriendlyError(new Error("BROADCAST_FAILED: ClaimActive (6012)")).message).toBe(PROGRAM_ERRORS.ClaimActive);
+  });
+
   it("names only errors the program has", () => {
     const names = new Set((IDL.errors ?? []).map((e) => e.name));
     expect(Object.keys(PROGRAM_ERRORS).filter((k) => !names.has(k))).toEqual([]);
