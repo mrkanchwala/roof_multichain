@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { SEND_FAILED, sendFailureText } from "./sendError";
+import { SEND_FAILED, sendFailureText, wrongAccountText } from "./sendError";
+import { WrongAccount } from "./types";
 
 describe("sendFailureText", () => {
   it("names the common reasons", () => {
@@ -13,5 +14,20 @@ describe("sendFailureText", () => {
     const out = sendFailureText(new Error("fetch failed https://rpc.example/abc"));
     expect(out).toBe(SEND_FAILED.other);
     expect(out).not.toMatch(/http|example/);
+  });
+  it("reads our relay's refusal from the kit's HTTP 400", () => {
+    const e = Object.assign(new Error("Solana error #8100002"), { context: { statusCode: 400 } });
+    expect(sendFailureText(e)).toBe(SEND_FAILED.refused);
+  });
+});
+
+describe("wrongAccountText", () => {
+  const short = (a: string) => a.slice(0, 4);
+  it("names the account the wallet is on and says the send starts by itself when it can watch", () => {
+    const e = new WrongAccount("Gt4sWANT", "AbcdHAVE", () => () => undefined);
+    expect(wrongAccountText(e, "Solflare", short)).toBe("Solflare is on Abcd. Switch to Gt4s in Solflare: the send starts by itself.");
+  });
+  it("asks for a second click when the wallet can't announce switches", () => {
+    expect(wrongAccountText(new WrongAccount("Gt4sWANT"), "Varial", short)).toBe("Switch to Gt4s in Varial, then try again.");
   });
 });

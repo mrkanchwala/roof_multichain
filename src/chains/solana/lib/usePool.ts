@@ -7,9 +7,18 @@ import type { PoolRecord } from "./reads";
 // panel, each live FAQ duration) reads the same snapshot, so a visitor costs one pool read + one clock read per
 // tick, not one per component. The poll runs only while something on the page is reading it.
 
-type Snapshot = { pool: PoolRecord | null; error: boolean; now: number };
+export type Snapshot = { pool: PoolRecord | null; error: boolean; now: number };
 
 const POLL_MS = 5_000;
+/** Failed reads in a row before the page says the pool is unreachable: one blip (a dropped request) is not an
+ *  outage, and the last good numbers stay on screen meanwhile (B52 step 4, founder 18 Dec). */
+export const FAILS_BEFORE_NOTICE = 3;
+let fails = 0;
+
+/** The snapshot after one failed read: the last good pool stays; the notice shows only from the Nth failure. */
+export function afterFailedRead(prev: Snapshot, failsInARow: number): Snapshot {
+  return { ...prev, error: failsInARow >= FAILS_BEFORE_NOTICE };
+}
 let snapshot: Snapshot = { pool: null, error: false, now: Math.floor(Date.now() / 1000) };
 const readers = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -24,10 +33,12 @@ function read(): void {
   reading = true;
   Promise.all([readPool(), chainNow()])
     .then(([pool, now]) => {
+      fails = 0;
       snapshot = { pool, error: !pool, now };
     })
     .catch(() => {
-      snapshot = { ...snapshot, error: true };
+      fails += 1;
+      snapshot = afterFailedRead(snapshot, fails);
     })
     .finally(() => {
       reading = false;

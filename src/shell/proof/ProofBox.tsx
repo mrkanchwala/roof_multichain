@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { faqAnswerHref, FAQ_ANSWER } from "../lib/links";
 import type { Wallet } from "../lib/site";
 import { shortAddr } from "../components/StakeSteps";
 import { byRegistry, isPhone, payUri, sendLink, walletsFor } from "./phoneLinks";
 import { proofWallets, sendProof } from "./send";
-import { sendFailureText } from "./sendError";
+import { sendFailureText, wrongAccountText } from "./sendError";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount } from "./types";
 import { usePoll } from "./usePoll";
@@ -46,6 +46,13 @@ export function ProofBox({ target, net, pool, confirm, onCancel, onSent, resumed
     return () => clearTimeout(t);
   }, [target.chain]);
   usePoll(true, tx !== null, target.expiresAt, () => confirm(tx));
+  // Wrong account in the wallet: wait for the switch, then send by itself (one watcher at a time).
+  const stopWatch = useRef<(() => void) | null>(null);
+  const unwatch = () => {
+    stopWatch.current?.();
+    stopWatch.current = null;
+  };
+  useEffect(() => unwatch, []);
   useEffect(() => {
     if (resumed && "tx" in resumed) {
       onSent?.(resumed.tx);
@@ -55,6 +62,7 @@ export function ProofBox({ target, net, pool, confirm, onCancel, onSent, resumed
   }, []);
 
   async function run(id: string, name: string, send: () => Promise<string | null>) {
+    unwatch();
     setMsg(null);
     setSending(id);
     try {
@@ -66,9 +74,12 @@ export function ProofBox({ target, net, pool, confirm, onCancel, onSent, resumed
       await confirm(sent).catch(() => false);
     } catch (e) {
       console.warn("proof send failed", e);
-      setMsg(e instanceof WrongAccount
-        ? `Switch to ${shortAddr(target.wallet)} in ${name}, then try again.`
-        : sendFailureText(e));
+      if (e instanceof WrongAccount) {
+        setMsg(wrongAccountText(e, name, shortAddr));
+        if (e.watch) stopWatch.current = e.watch(() => void run(id, name, send));
+      } else {
+        setMsg(sendFailureText(e));
+      }
     } finally {
       setSending(null);
     }

@@ -1,3 +1,5 @@
+import type { WrongAccount } from "./types";
+
 /**
  * What the page says when a covered wallet's proof send fails (B52 step 4: a refused send showed only
  * "didn't send it", hiding the reason). Plain reasons for the common cases; never a provider name or URL.
@@ -13,7 +15,23 @@ export const SEND_FAILED = {
   other: "The wallet didn't send it. Try again, or send it another way below.",
 } as const;
 
+/** Our relay refused the transaction: the Solana kit reports it as an HTTP 400 and drops the reason. */
+function relayRefused(e: unknown): boolean {
+  const ctx = (e as { context?: { statusCode?: unknown } } | null)?.context;
+  return ctx?.statusCode === HTTP_BAD_REQUEST;
+}
+const HTTP_BAD_REQUEST = 400;
+
+/** The wallet is on another account: say which, and whether the send starts by itself after the switch. */
+export function wrongAccountText(e: WrongAccount, wallet: string, short: (a: string) => string): string {
+  const on = e.have ? `${wallet} is on ${short(e.have)}. ` : "";
+  return e.watch
+    ? `${on}Switch to ${short(e.want)} in ${wallet}: the send starts by itself.`
+    : `${on}Switch to ${short(e.want)} in ${wallet}, then try again.`;
+}
+
 export function sendFailureText(e: unknown): string {
+  if (relayRefused(e)) return SEND_FAILED.refused;
   const text = e instanceof Error ? `${e.message} ${String((e as { cause?: unknown }).cause ?? "")}` : String(e);
   if (REFUSED.test(text)) return SEND_FAILED.refused;
   if (CANCELLED.test(text)) return SEND_FAILED.cancelled;

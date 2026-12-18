@@ -26,14 +26,12 @@ export function SolanaIcon() {
   );
 }
 
+/** The official chain marks, one copy: the pool switcher and the Connect picker both use them (founder 18 Dec:
+ *  the Stellar mark must be the switcher's, not a drawn one). Solana: brand kit logomark; Stellar: SCF partner mark. */
+export const CHAIN_LOGO: Record<string, string> = { stellar: "/chains/stellar.png", solana: "/chains/solana.svg" };
+
 export function StellarIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <path d="M18.6 6.2A8 8 0 0 0 4.3 14.6" />
-      <path d="M5.4 17.8a8 8 0 0 0 14.3-8.4" />
-      <path d="M2.5 15.6 21.5 6.9M2.5 17.3l19-8.7" />
-    </svg>
-  );
+  return <img src={CHAIN_LOGO.stellar} alt="" aria-hidden="true" />;
 }
 
 export function WalletConnectIcon() {

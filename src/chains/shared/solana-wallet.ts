@@ -36,6 +36,20 @@ export async function connectSolanaWallet(opt: SolanaWalletOption, silent = fals
   return acct;
 }
 
+type EventsFeature = {
+  on: (event: "change", listener: (p: { accounts?: readonly WalletAccount[] }) => void) => () => void;
+};
+
+/** Calls `fn` when the wallet's accounts include `address` after a switch (wallet-standard `change`).
+ *  Null when the wallet does not announce switches. Returns the unsubscribe. */
+export function onSolanaAccount(opt: SolanaWalletOption, address: string, fn: () => void): (() => void) | null {
+  const events = opt.wallet.features["standard:events"] as EventsFeature | undefined;
+  if (!events) return null;
+  return events.on("change", ({ accounts }) => {
+    if (accounts?.some((a) => a.address === address)) fn();
+  });
+}
+
 /** Signs a message; returns the signature as hex, no 0x. */
 export async function signSolanaMessage(session: SolanaSession, message: Uint8Array): Promise<string> {
   const feature = session.opt.wallet.features["solana:signMessage"] as

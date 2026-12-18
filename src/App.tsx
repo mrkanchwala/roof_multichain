@@ -11,6 +11,7 @@ import { SITE } from "./shell/lib/site";
 import { HOME_PATH, SCAN_ID, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
 import type { View } from "./shell/lib/links";
 import type { ChainAdapter, PoolTab } from "./chains/types";
+import { CHAIN_LOGO } from "./shell/components/Icons";
 
 // The Liquidity tab runs the pool model in web workers: its own chunk, loaded only when opened.
 const Liquidity = lazy(() => import("./shell/liquidity/Liquidity"));
@@ -122,8 +123,6 @@ function ExplainerPage({ view, onBack }: { view: View; onBack: () => void }) {
 /** The pool switcher (B42): one floating chain logo per enabled pool, left of the pool box (founder 16 Dec):
  *  grey when not chosen, the chain's own colour when chosen. Switching loads the other pool's page
  *  (`?chain=`), so its own wallet code loads. Hidden when only one pool is enabled. */
-// Official marks: Solana brand kit logomark (gradient), Stellar mark cut from the SCF partner logo (public/partners).
-const CHAIN_LOGO: Record<string, string> = { stellar: "/chains/stellar.png", solana: "/chains/solana.svg" };
 
 function ChainSwitcher({ current }: { current: string }) {
   if (SITE.chains.enabled.length < 2) return null;

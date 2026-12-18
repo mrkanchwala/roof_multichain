@@ -27,12 +27,20 @@ export type ProofNet = {
 /** A wallet this browser has for the covered wallet's chain. */
 export type ProofWallet = { id: string; name: string; icon?: string };
 
-/** The wallet is on another account than the covered one: the user switches in the wallet, then clicks again. */
+/** Calls `onSwitch` once the wallet moves to the covered account; returns the unsubscribe. */
+export type AccountWatch = (onSwitch: () => void) => () => void;
+
+/** The wallet is on another account than the covered one. `have`: the account it is on. `watch`: present
+ *  when the wallet announces account switches (wallet-standard `change`), so the send can start by itself. */
 export class WrongAccount extends Error {
   readonly want: string;
-  constructor(want: string) {
+  readonly have?: string;
+  readonly watch?: AccountWatch;
+  constructor(want: string, have?: string, watch?: AccountWatch) {
     super("wrong account");
     this.want = want;
+    this.have = have;
+    this.watch = watch;
   }
 }
 

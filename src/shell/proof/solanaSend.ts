@@ -16,7 +16,7 @@ import {
 import type { Address, Transaction } from "@solana/kit";
 
 import { SYSTEM_PROGRAM_ID } from "../../chains/shared/solana-ids";
-import { connectSolanaWallet, signSolanaTransaction, solanaWallets } from "../../chains/shared/solana-wallet";
+import { connectSolanaWallet, onSolanaAccount, signSolanaTransaction, solanaWallets } from "../../chains/shared/solana-wallet";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount } from "./types";
 import { baseUnits } from "./units";
@@ -83,7 +83,12 @@ export async function sendSolanaProof(walletId: string, target: ProofTarget, net
   const opt = solanaWallets().find((w) => w.id === walletId);
   if (!opt) throw new Error("That wallet isn't available in this browser any more.");
   const account = await connectSolanaWallet(opt);
-  if (account.address !== target.wallet) throw new WrongAccount(target.wallet);
+  if (account.address !== target.wallet) {
+    const watch = "standard:events" in opt.wallet.features
+      ? (fn: () => void) => onSolanaAccount(opt, target.wallet, fn) ?? (() => undefined)
+      : undefined;
+    throw new WrongAccount(target.wallet, account.address, watch);
+  }
   const unsigned = await buildSolanaSelfSend(target, net);
   return submitSolanaSigned(await signSolanaTransaction({ opt, account }, unsigned, net.solana.walletChain), net);
 }
