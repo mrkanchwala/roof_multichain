@@ -9,3 +9,4 @@ export const SOLANA_WC_CHAIN: Record<string, string> = {
   "solana:mainnet": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", // hardcode-ok: CAIP-2 id of Solana mainnet
 };
 export const SYSVAR_INSTRUCTIONS_ID = "Sysvar1nstructions1111111111111111111111111"; // hardcode-ok: Solana built-in sysvar, same on every cluster
+export const SYSVAR_CLOCK_ID = "SysvarC1ock11111111111111111111111111111111"; // hardcode-ok: Solana built-in sysvar, same on every cluster

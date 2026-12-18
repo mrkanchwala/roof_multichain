@@ -21,13 +21,13 @@ import {
   setTransactionMessageFeePayer,
   setTransactionMessageLifetimeUsingBlockhash,
 } from "@solana/kit";
-import type { Address, Instruction, Transaction } from "@solana/kit";
+import type { Address, Blockhash, Instruction, Transaction } from "@solana/kit";
 import { getSetComputeUnitLimitInstruction, getSetComputeUnitPriceInstruction } from "@solana-program/compute-budget";
 import { IDL, POOL, PROGRAM_ID, bytes, num, pubkey } from "./pool";
 import type { IdlAccountItem } from "./pool";
 import { decodeAccount, decodeReturn, encodeIx, programErrorName } from "./idl";
 import {
-  ATA_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSVAR_INSTRUCTIONS_ID, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID,
+  ATA_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSVAR_CLOCK_ID, SYSVAR_INSTRUCTIONS_ID, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID,
 } from "../../shared/solana-ids";
 
 // The deployed site reads through its own /rpc (keys and failover stay on the server; the public
@@ -94,18 +94,34 @@ export async function fetchAccounts(addrs: string[]): Promise<(RawAccount | null
 /** A program account decoded by its IDL layout; null if it doesn't exist. Refuses an account the
  *  program doesn't own (same check as the backend's _account_data). */
 export async function readAccount<T>(name: string, a: string): Promise<T | null> {
-  const acc = await fetchAccount(a);
+  return decodeOwned<T>(name, a, await fetchAccount(a));
+}
+
+function decodeOwned<T>(name: string, a: string, acc: RawAccount | null): T | null {
   if (!acc) return null;
   if (acc.owner !== PROGRAM_ID) throw new Error(`${a} is not owned by the SAFU program`);
   return decodeAccount<T>(name, acc.data);
 }
 
-/** The chain's own clock (unix seconds), which can run behind the browser's. Every "ready at" check
- *  uses it, so a button never turns on before the program would accept the call. */
+/** Clock sysvar layout: slot, epoch_start_timestamp, epoch, leader_schedule_epoch, then unix_timestamp. */
+const CLOCK_UNIX_TIMESTAMP_OFFSET = 32;
+const clockSeconds = (acc: RawAccount | null): number =>
+  acc && acc.data.length >= CLOCK_UNIX_TIMESTAMP_OFFSET + 8
+    ? Number(new DataView(acc.data.buffer, acc.data.byteOffset).getBigInt64(CLOCK_UNIX_TIMESTAMP_OFFSET, true))
+    : Math.floor(Date.now() / 1000);
+
+/** The chain's own clock (unix seconds), which can run behind the browser's: the Clock sysvar the
+ *  program itself reads, so a button never turns on before the program would accept the call. One
+ *  request (was getSlot + getBlockTime, B52 18 Dec rate-limit fix). */
 export async function chainNow(): Promise<number> {
-  const slot = await rpc.getSlot({ commitment: "confirmed" }).send();
-  const t = await rpc.getBlockTime(slot).send();
-  return t === null ? Math.floor(Date.now() / 1000) : Number(t);
+  return clockSeconds(await fetchAccount(SYSVAR_CLOCK_ID));
+}
+
+/** An account and the chain's clock in ONE request: the page's 10-second poll (B52 18 Dec: the site went
+ *  over Cloudflare's 30 requests / 10 s per visitor and showed "pool isn't reachable"). */
+export async function readWithClock<T>(name: string, a: string): Promise<{ value: T | null; now: number }> {
+  const [acc, clock] = await fetchAccounts([a, SYSVAR_CLOCK_ID]);
+  return { value: decodeOwned<T>(name, a, acc), now: clockSeconds(clock) };
 }
 
 export type PoolRecord = {
@@ -176,10 +192,23 @@ export function priceSource(s: PriceSlots): { kind: "scope" | "pyth"; account: s
 
 /** klend `refresh_reserve` for the pool's venue, as the program calls it (kamino.rs `refresh`): a view
  *  run after it counts growth at the current rate. Null without a venue. */
+/** The reserve's keys change only when Kamino reconfigures it, so the views' refresh reads it at most
+ *  once a minute (B52 18 Dec rate-limit fix). Sends (cashAccounts) always read it fresh. */
+const RESERVE_KEYS_TTL_MS = 60_000;
+let reserveCache: { venue: string; at: number; acc: Promise<RawAccount | null> } | null = null;
+function reserveForViews(venue: string): Promise<RawAccount | null> {
+  if (!reserveCache || reserveCache.venue !== venue || Date.now() - reserveCache.at > RESERVE_KEYS_TTL_MS) {
+    const acc = fetchAccount(venue).catch(() => null);
+    reserveCache = { venue, at: Date.now(), acc };
+    acc.then((a) => { if (!a && reserveCache?.acc === acc) reserveCache = null; });
+  }
+  return reserveCache.acc;
+}
+
 export async function refreshReserveIx(pool: PoolRecord): Promise<Instruction | null> {
   if (!hasVenue(pool)) return null;
   const klend = pubkey("KLEND_PROGRAM_ID");
-  const reserve = await fetchAccount(pool.yield_venue);
+  const reserve = await reserveForViews(pool.yield_venue);
   if (!reserve || reserve.owner !== klend) return null;
   const source = priceSource(reservePriceSlots(reserve.data));
   if (!source) return null;
@@ -308,9 +337,13 @@ export async function idlIx(name: string, given: Accounts, args: Record<string, 
 
 /** A view (`view_staker`, `view_backer`) run by simulation: nothing is signed or written. The fee
  *  payer only has to exist, so the connected wallet is used. */
+/** Placeholder lifetime for simulated views; the RPC replaces it (`replaceRecentBlockhash`). */
+const VIEW_BLOCKHASH = { blockhash: SYSTEM_PROGRAM_ID as unknown as Blockhash, lastValidBlockHeight: 0n };
+
 export async function view<T>(name: string, given: Accounts, feePayer: string, before: Instruction[] = []): Promise<T> {
   const ix = await idlIx(name, given);
-  const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  // replaceRecentBlockhash below swaps in a real one, so no getLatestBlockhash request (B52 18 Dec).
+  const blockhash = VIEW_BLOCKHASH;
   const msg = pipe(
     createTransactionMessage({ version: "legacy" }),
     (m) => setTransactionMessageFeePayer(address(feePayer), m),

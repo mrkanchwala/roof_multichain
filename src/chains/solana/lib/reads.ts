@@ -1,7 +1,7 @@
 // Chain reads for the panels: the pool, a stake, a backing, a claim. Layouts come from the IDL; yield
 // and what a backer can collect come from the program's own views (`view_staker`, `view_backer`).
 import { num, setting } from "./pool";
-import { backerAddress, hasVenue, poolAddress, readAccount, refreshReserveIx, stakeAddress, stakerWalletsAddress, view } from "./program";
+import { backerAddress, hasVenue, poolAddress, readAccount, readWithClock, refreshReserveIx, stakeAddress, stakerWalletsAddress, view } from "./program";
 import type { Accounts, PoolRecord } from "./program";
 import { COVERED_STORE } from "../../../shell/lib/coveredHere";
 
@@ -10,9 +10,30 @@ export type { PoolRecord };
 /** Re-read after a confirmed send: now, then at 2 s and 5 s. The RPC node answering a read can be a
  *  moment behind the one that confirmed, so one read could still show the old state (B8 run 6). */
 export function refreshSoon(bump: () => void): void {
-  bump();
-  setTimeout(bump, 2000);
-  setTimeout(bump, 5000);
+  const fresh = () => (forgetReads(), bump());
+  fresh();
+  setTimeout(fresh, 2000);
+  setTimeout(fresh, 5000);
+}
+
+// One copy of each wallet's reads for the whole page (B52 18 Dec): the stake panel and the claims panel
+// both read the same stake, and every pool tick re-read it, so one open page made ~24 requests per 10 s
+// against Cloudflare's 30 and showed "pool isn't reachable". Kept READ_TTL_MS; a send clears it (refreshSoon).
+export const READ_TTL_MS = 15_000;
+const reads = new Map<string, { at: number; value: Promise<unknown> }>();
+
+/** `load()` once per `key` per READ_TTL_MS, shared by every caller; a failed read is not kept. */
+export function shared<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = reads.get(key);
+  if (hit && Date.now() - hit.at < READ_TTL_MS) return hit.value as Promise<T>;
+  const value = load();
+  reads.set(key, { at: Date.now(), value });
+  value.catch(() => reads.get(key)?.value === value && reads.delete(key));
+  return value;
+}
+
+export function forgetReads(): void {
+  reads.clear();
 }
 
 export type StakeRecord = {
@@ -54,6 +75,11 @@ export async function readPool(): Promise<PoolRecord | null> {
   return readAccount<PoolRecord>("Pool", await poolAddress());
 }
 
+/** The pool and the chain's clock in one request (the page's poll). */
+export async function readPoolWithClock(): Promise<{ value: PoolRecord | null; now: number }> {
+  return readWithClock<PoolRecord>("Pool", await poolAddress());
+}
+
 /** A read that may fail: `ok: false` means "couldn't read", never "nothing there", so a panel keeps what it
  *  showed (a dropped request showed a live stake as unstaked, B52 step 4 18 Dec). */
 export type Settled<T> = { ok: true; value: T } | { ok: false };
@@ -63,7 +89,11 @@ export function settle<T>(p: Promise<T>): Promise<Settled<T>> {
 
 export type MyStake = StakeRecord & { yieldOwed: bigint };
 
-export async function readMyStake(pool: PoolRecord, staker: string): Promise<MyStake | null> {
+export function readMyStake(pool: PoolRecord, staker: string): Promise<MyStake | null> {
+  return shared(`stake:${staker}`, () => readMyStakeNow(pool, staker));
+}
+
+async function readMyStakeNow(pool: PoolRecord, staker: string): Promise<MyStake | null> {
   const stake_record = await stakeAddress(staker);
   const s = await readAccount<StakeRecord>("StakeRecord", stake_record);
   if (!s) return null;
@@ -80,7 +110,11 @@ export type MyBacking = BackerRecord & {
   maturing: PendingDeposit[];
 };
 
-export async function readMyBacking(pool: PoolRecord, backer: string): Promise<MyBacking | null> {
+export function readMyBacking(pool: PoolRecord, backer: string): Promise<MyBacking | null> {
+  return shared(`backing:${backer}`, () => readMyBackingNow(pool, backer));
+}
+
+async function readMyBackingNow(pool: PoolRecord, backer: string): Promise<MyBacking | null> {
   const backer_record = await backerAddress(backer);
   const b = await readAccount<BackerRecord>("BackerRecord", backer_record);
   if (!b) return null;
@@ -94,7 +128,7 @@ export type MyClaim = { address: string; data: ClaimRecord };
 export async function readMyClaim(stake: StakeRecord | null): Promise<MyClaim | null> {
   const a = stake?.active_claim ?? stake?.reserved_claim;
   if (!a) return null;
-  const data = await readAccount<ClaimRecord>("Claim", a);
+  const data = await shared(`claim:${a}`, () => readAccount<ClaimRecord>("Claim", a));
   return data ? { address: a, data } : null;
 }
 
@@ -173,7 +207,11 @@ export { fmtDuration } from "../../../shell/lib/duration";
 /** How many covered wallets the program holds for this staker (StakerWallets.count; 0 before the first).
  *  The real count for the Stake tab's status, in any browser. The registry writer puts each wallet on-chain
  *  a moment after the API registers it, so a just-added wallet can take a few seconds to count. */
-export async function readCoveredCount(staker: string): Promise<number> {
+export function readCoveredCount(staker: string): Promise<number> {
+  return shared(`covered:${staker}`, () => readCoveredCountNow(staker));
+}
+
+async function readCoveredCountNow(staker: string): Promise<number> {
   const w = await readAccount<{ count: number }>("StakerWallets", await stakerWalletsAddress(staker));
   return w ? Number(w.count) : 0;
 }
