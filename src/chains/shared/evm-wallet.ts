@@ -26,9 +26,30 @@ export function evmWallets(): EvmWalletOption[] {
   return list;
 }
 
+/** EIP-1193 "user rejected": the user said no in the wallet, so stop (never fall back to another prompt). */
+const USER_REJECTED = 4001;
+
+/** Asks the wallet to show its account picker (EIP-2255 `wallet_requestPermissions`), so the user picks the
+ *  account instead of getting the one the wallet last remembered for this site (B52 step 4, 18 Dec). Wallets
+ *  without it fall back to `eth_requestAccounts` (their own connect prompt). */
+export async function pickAccounts(p: Eip1193): Promise<string[]> {
+  try {
+    await p.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+  } catch (e) {
+    if ((e as { code?: number } | null)?.code === USER_REJECTED) throw e;
+  }
+  return (await p.request({ method: "eth_requestAccounts" })) as string[];
+}
+
+/** Disconnect also tells the wallet to forget this site (`wallet_revokePermissions`), so the next Connect
+ *  asks again. Best effort: a wallet without it keeps its memory, and the account picker above still asks. */
+export function forgetEvmSite(p: Eip1193): void {
+  void p.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] }).catch(() => undefined);
+}
+
 /** Connects and moves the wallet to `net` (asks the wallet to switch when it is elsewhere). */
 export async function connectEvm(opt: EvmWalletOption, net: EvmChoice): Promise<string> {
-  const accounts = (await opt.provider.request({ method: "eth_requestAccounts" })) as string[];
+  const accounts = await pickAccounts(opt.provider);
   if (!accounts?.length) throw new Error("The wallet returned no account.");
   const chain = (await opt.provider.request({ method: "eth_chainId" })) as string;
   if (parseInt(chain, 16) !== net.chainId) {

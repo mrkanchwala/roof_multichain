@@ -55,7 +55,8 @@ import type { WcSession } from "./walletconnect";
 
 export type WalletKind = "stellar" | "evm" | "solana";
 
-import { connectEvm, evmPersonalSign, evmWallets } from "../../shared/evm-wallet";
+import { connectEvm, evmPersonalSign, evmWallets, forgetEvmSite } from "../../shared/evm-wallet";
+import { notCovered } from "../../../shell/lib/coveredHere";
 import type { EvmWalletOption } from "../../shared/evm-wallet";
 export { evmWallets };
 export type { EvmWalletOption };
@@ -131,16 +132,16 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       if (k !== "stellar" && walletId === WALLETCONNECT_ID) {
         const session = k === "evm" ? await connectEvmWalletConnect() : await (await import("./walletconnect")).connect(k);
         wcRef.current = session;
-        setAddress(session.address);
+        setAddress(notCovered(session.address, "your phone wallet"));
         setWalletName("WalletConnect");
       } else if (k === "stellar") {
-        const addr = await connectStellar(STELLAR_KIT);
+        const addr = notCovered(await connectStellar(STELLAR_KIT), "your Stellar wallet");
         setAddress(addr);
         setWalletName("Stellar wallet");
       } else if (k === "evm") {
         const opt = evmWallets().find((w) => w.id === walletId) ?? evmWallets()[0];
         if (!opt) throw new Error("No EVM wallet found. Install MetaMask, Rabby or another browser wallet.");
-        const addr = await connectEvm(opt, EVM_CHOICE);
+        const addr = notCovered(await connectEvm(opt, EVM_CHOICE), opt.name);
         evmRef.current = opt;
         setAddress(addr);
         setWalletName(opt.name);
@@ -148,6 +149,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
         if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
         const account = await connectSolana(opt);
+        notCovered(account.address, opt.name);
         solRef.current = { opt, account };
         setAddress(account.address);
         setWalletName(opt.name);
@@ -160,6 +162,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     if (kind === "stellar") disconnectStellar();
+    if (evmRef.current) forgetEvmSite(evmRef.current.provider);
     const sol = solRef.current;
     const dis = sol?.opt.wallet.features["standard:disconnect"] as { disconnect?: () => Promise<void> } | undefined;
     if (dis?.disconnect) void dis.disconnect();

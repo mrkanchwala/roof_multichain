@@ -16,7 +16,8 @@ import { POOL, WALLET_CHAIN } from "./pool";
 import { SOLANA_WC_CHAIN } from "../../shared/solana-ids";
 import { WALLETCONNECT_ID } from "../../shared/walletconnect-id";
 import type { WcSession } from "../../stellar/lib/walletconnect";
-import { connectEvm, evmPersonalSign } from "../../shared/evm-wallet";
+import { connectEvm, evmPersonalSign, forgetEvmSite } from "../../shared/evm-wallet";
+import { isCoveredHere, notCovered } from "../../../shell/lib/coveredHere";
 import type { EvmWalletOption } from "../../shared/evm-wallet";
 import { evmWallets } from "../../shared/evm-wallet";
 import { connectStellar, disconnectStellar, kitNetwork, stellarSignMessage, stellarSignTransaction } from "../../shared/stellar-wallet";
@@ -115,7 +116,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       const session = await (await loadWc()).connect("solana", chain);
       wcRef.current = session;
       solRef.current = null;
-      setAddress(session.address);
+      setAddress(notCovered(session.address, "your phone wallet"));
       setWalletName("WalletConnect");
       rememberWallet(null); // no silent reconnect for a phone session
       return;
@@ -123,6 +124,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
     if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
     const account = await connectWithSignIn(opt);
+    notCovered(account.address, opt.name);
     wcRef.current = null;
     solRef.current = { opt, account };
     setAddress(account.address);
@@ -133,17 +135,17 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const connectHome = useCallback(async (k: "evm" | "stellar", walletId?: string) => {
     rememberWallet(null); // silent reconnect is for Solana wallets only
     if (k === "stellar") {
-      setAddress(await connectStellar(STELLAR_KIT));
+      setAddress(notCovered(await connectStellar(STELLAR_KIT), "your Stellar wallet"));
       setWalletName("Stellar wallet");
     } else if (walletId === WALLETCONNECT_ID) {
       const session = await (await loadWc()).connect("evm", EVM_WC_CHAIN);
       wcRef.current = session;
-      setAddress(session.address);
+      setAddress(notCovered(session.address, "your phone wallet"));
       setWalletName("WalletConnect");
     } else {
       const opt = evmWallets().find((w) => w.id === walletId) ?? evmWallets()[0];
       if (!opt) throw new Error("No Ethereum wallet found. Install MetaMask, Rabby or another browser wallet.");
-      setAddress(await connectEvm(opt, EVM_CHOICE));
+      setAddress(notCovered(await connectEvm(opt, EVM_CHOICE), opt.name));
       evmRef.current = opt;
       setWalletName(opt.name);
     }
@@ -177,6 +179,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       connectSolanaWallet(opt, true)
         .then((account) => {
           if (solRef.current || wcRef.current) return; // the user connected by hand meanwhile
+          if (isCoveredHere(account.address)) return rememberWallet(null); // never sign in as a covered wallet
           solRef.current = { opt, account };
           setKind("solana");
           setAddress(account.address);
@@ -194,6 +197,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     if (kind === "stellar") disconnectStellar();
+    if (evmRef.current) forgetEvmSite(evmRef.current.provider);
     evmRef.current = null;
     const dis = solRef.current?.opt.wallet.features["standard:disconnect"] as { disconnect?: () => Promise<void> } | undefined;
     if (dis?.disconnect) void dis.disconnect();

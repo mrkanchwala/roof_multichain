@@ -3,6 +3,7 @@ import type { StakeBounds } from "./network";
 import { addr, bytesn32, hexFromBytes, isLive, poolId, readContract } from "./soroban";
 import { readStakeSettings } from "./settings";
 import { sharedRead } from "./useLiveRead";
+import { COVERED_STORE } from "../../../shell/lib/coveredHere";
 
 // WIRED TO THE LIVE POOL, 2026-09-19 (after the pool-read fix) -- these used to be Stage 1
 // stubs returning fixed dummy values regardless of real chain state, a leftover
@@ -188,7 +189,7 @@ export type CoveredWallet = { chain: string; wallet: string; registeredAt: numbe
  * The registration-of-record that `/claim` actually checks lives server-side.
  */
 function _storageKey(owner: string): string {
-  return `safu_covered_wallets:${owner}`;
+  return `${COVERED_STORE.stellar}${owner}`;
 }
 
 export class WalletAlreadyCovered extends Error {}

@@ -3,6 +3,7 @@
 import { num, setting } from "./pool";
 import { backerAddress, hasVenue, poolAddress, readAccount, refreshReserveIx, stakeAddress, stakerWalletsAddress, view } from "./program";
 import type { Accounts, PoolRecord } from "./program";
+import { COVERED_STORE } from "../../../shell/lib/coveredHere";
 
 export type { PoolRecord };
 
@@ -183,7 +184,7 @@ export async function readCoveredCount(staker: string): Promise<number> {
 
 // `chain` is missing on rows saved before Ethereum wallets were added: those are Solana.
 export type CoveredWallet = { chain?: string; wallet: string; registeredAt: number };
-const storageKey = (owner: string) => `safu_solana_covered_wallets:${owner}`;
+const storageKey = (owner: string) => `${COVERED_STORE.solana}${owner}`;
 
 export function readCoveredWallets(owner: string): CoveredWallet[] {
   try {
