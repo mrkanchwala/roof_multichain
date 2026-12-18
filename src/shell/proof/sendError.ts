@@ -38,3 +38,9 @@ export function sendFailureText(e: unknown): string {
   if (NO_FUNDS.test(text)) return SEND_FAILED.noFunds;
   return SEND_FAILED.other;
 }
+
+/** While the page waits on the wallet. An extension that hasn't allowed this site (or this account) asks for
+ *  that first, often without popping up (Rainbow, 18 Dec): say so, or the button looks dead. */
+export function waitingText(wallet = "your wallet"): string {
+  return `Open ${wallet}. If it asks to connect, approve that first, then approve the send.`;
+}

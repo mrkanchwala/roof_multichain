@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SEND_FAILED, sendFailureText, wrongAccountText } from "./sendError";
+import { SEND_FAILED, sendFailureText, waitingText, wrongAccountText } from "./sendError";
 import { WrongAccount } from "./types";
 
 describe("sendFailureText", () => {
@@ -29,5 +29,12 @@ describe("wrongAccountText", () => {
   });
   it("asks for a second click when the wallet can't announce switches", () => {
     expect(wrongAccountText(new WrongAccount("Gt4sWANT"), "Varial", short)).toBe("Switch to Gt4s in Varial, then try again.");
+  });
+});
+
+describe("waitingText", () => {
+  it("tells the user to look in the wallet for a connect prompt first", () => {
+    expect(waitingText("Rainbow")).toBe("Open Rainbow. If it asks to connect, approve that first, then approve the send.");
+    expect(waitingText()).toMatch(/^Open your wallet\./);
   });
 });

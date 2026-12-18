@@ -5,7 +5,7 @@ import type { Wallet } from "../lib/site";
 import { shortAddr } from "../components/StakeSteps";
 import { byRegistry, isPhone, payUri, sendLink, walletsFor } from "./phoneLinks";
 import { proofWallets, proofWalletsSettled, sendProof } from "./send";
-import { sendFailureText, wrongAccountText } from "./sendError";
+import { sendFailureText, waitingText, wrongAccountText } from "./sendError";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount } from "./types";
 import { usePoll } from "./usePoll";
@@ -119,6 +119,7 @@ export function ProofBox({ target, net, pool, confirm, onCancel, onSent, resumed
         </button>
       ))}
       {onPhoneApps ? <AppButtons target={target} net={net} sending={sending} onSend={appSend} onLink={(w) => setMsg(`Approve the send in ${w.name}, then come back. This page checks by itself.`)} /> : null}
+      {sending !== null && !msg ? <div className="step-hint">{waitingText(wallets.find((w) => w.id === sending)?.name)}</div> : null}
       {msg ? <div className="step-hint">{msg}</div> : null}
       {!phone ? <Qr target={target} net={net} /> : null}
       <ManualSend target={target} open={more || (wallets.length === 0 && !onPhoneApps)} onOpen={() => setMore(true)} />
