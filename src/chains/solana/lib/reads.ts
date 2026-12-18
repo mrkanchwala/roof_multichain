@@ -96,7 +96,10 @@ export function readMyStake(pool: PoolRecord, staker: string): Promise<MyStake |
 async function readMyStakeNow(pool: PoolRecord, staker: string): Promise<MyStake | null> {
   const stake_record = await stakeAddress(staker);
   const s = await readAccount<StakeRecord>("StakeRecord", stake_record);
-  if (!s) return null;
+  // A fully withdrawn stake keeps its record (amount 0) and the program takes a new stake on it, so the
+  // page shows the stake form again, not "Staked 0.00" with a withdraw box (founder 18 Dec; the Stellar
+  // pool's rule since 29 Oct). A stake that paid a claim stays shown.
+  if (!s || (!s.forfeited && s.amount <= 0n)) return null;
   const live = !s.forfeited && s.amount > 0n;
   const v = live ? await view<{ yield_owed: bigint }>("view_staker", viewAccounts(pool, { stake_record }), staker, await refreshFirst(pool)).catch(() => null) : null;
   return { ...s, yieldOwed: v?.yield_owed ?? s.yield_owed };
