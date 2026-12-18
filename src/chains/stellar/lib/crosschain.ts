@@ -302,7 +302,7 @@ async function waitHomeMessage(stellarTx: string, onWait?: (msg: string) => void
     const r = await postJson<{ status: string; message?: string; attestation?: string; destination_domain?: number }>(
       "/relay/home", { tx_hash: stellarTx });
     if (r.status === "ready" && r.message && r.attestation) return r as { message: string; attestation: string; destination_domain: number };
-    onWait?.("Waiting for Circle to confirm the transfer home...");
+    onWait?.("Waiting for Circle to confirm the transfer home (a few minutes). Then one last signature.");
     await new Promise((res) => setTimeout(res, 10_000));
   }
   throw new Error(`Circle's bridge is taking longer than usual. Your money is safe. Send this reference to the SAFU team to finish the transfer: ${stellarTx}`);
@@ -435,7 +435,7 @@ async function solanaReceive(client: AppClient, messageHex: string, attestationH
 /** Finish a Stellar -> home transfer in the connected wallet (it pays the gas). */
 export async function finishHome(client: AppClient, stellarTx: string, onWait?: (msg: string) => void): Promise<string> {
   const m = await waitHomeMessage(stellarTx, onWait);
-  onWait?.("Approve the last step in your wallet to receive the USDC.");
+  onWait?.("Signature 2 of 2: approve receiving the USDC in your wallet (it pays a small network fee).");
   if (m.destination_domain === CCTP_DOMAIN.evm) {
     if (client.kind !== "evm") throw new Error("Connect the Ethereum wallet this money belongs to.");
     return evmReceive(EVM_NET, evmSender(client), m.message, m.attestation);
@@ -449,6 +449,8 @@ export async function relayHomeAction(
   client: AppClient, account: string, action: HomeAction, extra: { claim_id?: string; amount?: string } = {},
   onWait?: (msg: string) => void,
 ): Promise<string> {
+  // Say up front how many signatures this takes (founder 18 Dec): the request, then the receive at home.
+  onWait?.("Signature 1 of 2: sign the request in your wallet.");
   const stellarTx = await relayAction(client, account, action, extra);
   return finishHome(client, stellarTx, onWait);
 }

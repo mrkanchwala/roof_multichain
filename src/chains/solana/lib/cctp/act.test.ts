@@ -26,7 +26,11 @@ vi.mock("./relay", () => ({
   relayAction: async (_o: unknown, action: string, mode: string, extra: unknown) => (log("relay")(action, mode, extra), { tx_signature: "t" }),
   relayCrank: (owner: string, action: string, extra: unknown) => log("crank")(owner, action, extra),
 }));
-vi.mock("./home", () => ({ sendHome: (_o: unknown, _e: unknown, mode: string) => log("home")(mode) }));
+vi.mock("./home", () => ({
+  sendHome: (_o: unknown, _e: unknown, mode: string) => log("home")(mode),
+  homeSignatures: (kind: string) => (kind === "evm" ? 2 : 1),
+  signatureOf: (n: number, total: number) => `Signature ${n} of ${total}`,
+}));
 
 const act = await import("./act");
 const POOL = { settings: [] } as never;
@@ -68,6 +72,14 @@ describe("act dispatch", () => {
   it("money out from a home wallet: relayed call, then sent home", async () => {
     await act.withdraw({ client, owner: evm, pool: POOL }, 3n);
     expect(calls).toEqual(['relay:["withdraw","stake",{"amount":"3"}]', 'home:["stake"]']);
+  });
+
+  it("says how many signatures a withdrawal takes: Stellar 2, Ethereum 3 (founder 18 Dec)", async () => {
+    const steps: string[] = [];
+    await act.withdraw({ client, owner: xlm, pool: POOL, onStep: (m) => steps.push(m) }, 3n);
+    await act.withdraw({ client, owner: evm, pool: POOL, onStep: (m) => steps.push(m) }, 3n);
+    expect(steps.map((m) => m.split(":")[0])).toEqual(
+      ["Signature 1 of 2", "Signature 2 of 2", "Signature 1 of 3", "Signature 2 of 3"]);
   });
 
   it("no money out: the relayed call alone", async () => {

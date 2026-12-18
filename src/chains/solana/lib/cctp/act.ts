@@ -10,7 +10,7 @@ import { toHexString } from "../../../shared/poll";
 import { burnForStake } from "../../../shared/cctp-amount";
 import type { EvmSender } from "../../../shared/evm-cctp";
 import { STELLAR_PER_CCTP_UNIT, burnFromEthereum, burnFromStellar, ethereumUsdc, stellarBurnFor, stellarUsdc } from "./burn";
-import { sendHome } from "./home";
+import { homeSignatures, sendHome, signatureOf } from "./home";
 import { relayAction, relayCrank, waitDeposit } from "./relay";
 import type { HomeSigner, RelayAction } from "./relay";
 import type { Mode } from "./addresses";
@@ -60,11 +60,13 @@ async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
 /** A relayed call; when it pays out (into the held account), send it home right after. */
 async function relayed(a: Act, action: RelayAction, mode: Mode, paysOut: boolean, extra: { amount?: bigint; claim_id?: string } = {}) {
   const { signer, evm } = home(a);
-  a.onStep?.("Sign the request in your wallet.");
+  // Say up front how many signatures this takes (founder 18 Dec: stopped after 2, unsure if more were due).
+  const total = paysOut ? homeSignatures(a.owner.kind) + 1 : 1;
+  a.onStep?.(total > 1 ? `${signatureOf(1, total)}: sign the request in your wallet.` : "Sign the request in your wallet.");
   const r = await relayAction(signer, action, mode, extra);
   if (!paysOut) return r.tx_signature;
-  a.onStep?.("Now sign once more to send the USDC home.");
-  return sendHome(signer, evm, mode, a.onStep);
+  a.onStep?.(`${signatureOf(2, total)}: sign once more to send the USDC home.`);
+  return sendHome(signer, evm, mode, a.onStep, 2);
 }
 
 export const stake = (a: Act, amount: bigint, memo?: string) =>
@@ -109,5 +111,5 @@ export const unlockPendingClaim = (a: Act, c: MyClaim) =>
 /** Resume: USDC left in the held account (the user stopped after the first signature) goes home. */
 export const sendHeldHome = (a: Act, mode: Mode) => {
   const { signer, evm } = home(a);
-  return sendHome(signer, evm, mode, a.onStep);
+  return sendHome(signer, evm, mode, a.onStep, 1);
 };
