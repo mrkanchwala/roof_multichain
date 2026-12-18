@@ -5,6 +5,7 @@ import type { Wallet } from "../lib/site";
 import { shortAddr } from "../components/StakeSteps";
 import { byRegistry, isPhone, payUri, sendLink, walletsFor } from "./phoneLinks";
 import { proofWallets, sendProof } from "./send";
+import { sendFailureText } from "./sendError";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount } from "./types";
 import { usePoll } from "./usePoll";
@@ -64,9 +65,10 @@ export function ProofBox({ target, net, pool, confirm, onCancel, onSent, resumed
       setMsg("Sent. Checking your send…");
       await confirm(sent).catch(() => false);
     } catch (e) {
+      console.warn("proof send failed", e);
       setMsg(e instanceof WrongAccount
         ? `Switch to ${shortAddr(target.wallet)} in ${name}, then try again.`
-        : "The wallet didn't send it. Try again, or send it another way below.");
+        : sendFailureText(e));
     } finally {
       setSending(null);
     }
