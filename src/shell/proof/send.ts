@@ -1,6 +1,6 @@
 import { evmProofWallets, sendEvmProof } from "./evmSend";
 import { sendSolanaProof, solanaProofWallets } from "./solanaSend";
-import { STELLAR_KIT_WALLET, sendStellarProof } from "./stellarSend";
+import { STELLAR_KIT_WALLET, sendStellarProof, stellarProofWallets } from "./stellarSend";
 import type { ProofChain, ProofNet, ProofTarget, ProofWallet } from "./types";
 import { isEvm } from "./types";
 
@@ -21,5 +21,13 @@ function hasStellarWallet(): boolean {
 export function sendProof(walletId: string, target: ProofTarget, net: ProofNet): Promise<string> {
   if (target.chain === "solana") return sendSolanaProof(walletId, target, net);
   if (isEvm(target.chain)) return sendEvmProof(walletId, target, net);
-  return sendStellarProof(target, net);
+  return sendStellarProof(walletId, target, net);
+}
+
+/** The same list once extensions that answer only when asked have answered (Stellar: Varial and the others
+ *  set no page global). Never shorter than the quick list. */
+export async function proofWalletsSettled(chain: ProofChain): Promise<ProofWallet[]> {
+  if (chain !== "stellar") return proofWallets(chain);
+  const found = await stellarProofWallets().catch(() => [] as ProofWallet[]);
+  return found.length ? found : proofWallets(chain);
 }

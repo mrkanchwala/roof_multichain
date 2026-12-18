@@ -9,14 +9,17 @@ import {
   getSignatureFromTransaction,
   getTransactionDecoder,
   getTransactionEncoder,
+  getPublicKeyFromAddress,
   pipe,
   setTransactionMessageFeePayer,
   setTransactionMessageLifetimeUsingBlockhash,
+  verifySignature,
 } from "@solana/kit";
 import type { Address, Transaction } from "@solana/kit";
 
 import { SYSTEM_PROGRAM_ID } from "../../chains/shared/solana-ids";
 import { connectSolanaWallet, onSolanaAccount, signSolanaTransaction, solanaWallets } from "../../chains/shared/solana-wallet";
+import type { SolanaWalletOption } from "../../chains/shared/solana-wallet";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount } from "./types";
 import { baseUnits } from "./units";
@@ -78,17 +81,34 @@ export async function submitSolanaSigned(signedBytes: Uint8Array, net: ProofNet)
   return sig;
 }
 
+/** False when the wallet signed with another key than the covered wallet's (Solflare signs with its active
+ *  account, whatever account the page named: seen live 18 Dec). Null when this browser can't check
+ *  Ed25519 (old WebCrypto): the network refuses a wrong signature anyway. */
+export async function signedBy(signedBytes: Uint8Array, wallet: string): Promise<boolean | null> {
+  const tx = getTransactionDecoder().decode(signedBytes);
+  const sig = tx.signatures[address(wallet)];
+  if (!sig) return false;
+  try {
+    return await verifySignature(await getPublicKeyFromAddress(address(wallet)), sig, tx.messageBytes);
+  } catch {
+    return null;
+  }
+}
+
+function watchFor(opt: SolanaWalletOption, target: ProofTarget) {
+  return "standard:events" in opt.wallet.features
+    ? (fn: () => void) => onSolanaAccount(opt, target.wallet, fn) ?? (() => undefined)
+    : undefined;
+}
+
 /** Opens the wallet, checks it is on the covered account, has it sign the self-send, sends it. */
 export async function sendSolanaProof(walletId: string, target: ProofTarget, net: ProofNet): Promise<string> {
   const opt = solanaWallets().find((w) => w.id === walletId);
   if (!opt) throw new Error("That wallet isn't available in this browser any more.");
   const account = await connectSolanaWallet(opt);
-  if (account.address !== target.wallet) {
-    const watch = "standard:events" in opt.wallet.features
-      ? (fn: () => void) => onSolanaAccount(opt, target.wallet, fn) ?? (() => undefined)
-      : undefined;
-    throw new WrongAccount(target.wallet, account.address, watch);
-  }
+  if (account.address !== target.wallet) throw new WrongAccount(target.wallet, account.address, watchFor(opt, target));
   const unsigned = await buildSolanaSelfSend(target, net);
-  return submitSolanaSigned(await signSolanaTransaction({ opt, account }, unsigned, net.solana.walletChain), net);
+  const signed = await signSolanaTransaction({ opt, account }, unsigned, net.solana.walletChain);
+  if ((await signedBy(signed, target.wallet)) === false) throw new WrongAccount(target.wallet, undefined, watchFor(opt, target));
+  return submitSolanaSigned(signed, net);
 }

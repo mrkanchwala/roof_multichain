@@ -19,6 +19,7 @@ describe("onSolanaAccount", () => {
     const fn = vi.fn();
     const stop = onSolanaAccount(w.opt, "WANT", fn);
     w.fire(["OTHER"]);
+    w.fire(["OTHER", "WANT"]); // listed but not active: the wallet would still sign with OTHER
     expect(fn).not.toHaveBeenCalled();
     w.fire(["WANT"]);
     expect(fn).toHaveBeenCalledOnce();

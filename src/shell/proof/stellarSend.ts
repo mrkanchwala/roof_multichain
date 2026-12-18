@@ -3,6 +3,7 @@ import { Account, Asset, BASE_FEE, Operation, TransactionBuilder } from "@stella
 
 // The kit is set up (StellarWalletsKit.init) when the Stellar pool's client module loads.
 import "../../chains/stellar/lib/client";
+import { stellarExtensionModules } from "../../chains/shared/stellar-wallet";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount } from "./types";
 
@@ -42,12 +43,31 @@ export function stellarNet(net: ProofNet): NonNullable<ProofNet["stellar"]> {
   return net.stellar;
 }
 
-/** The kit opens the wallet; it must be on the covered account; it signs a payment to itself; we submit. */
-export async function sendStellarProof(target: ProofTarget, net: ProofNet): Promise<string> {
+/** The Stellar extensions this browser has (Varial, xBull, ...), one button each. They answer only when
+ *  asked (no page global), so this is async. */
+export async function stellarProofWallets(): Promise<ProofWallet[]> {
+  const mods = stellarExtensionModules();
+  const there = await Promise.all(mods.map((m) => m.isAvailable().catch(() => false)));
+  return mods.filter((_, i) => there[i]).map((m) => ({ id: m.productId, name: m.productName, icon: m.productIcon }));
+}
+
+/** `walletId` names an extension: it opens straight away, must be on the covered account, signs a payment to
+ *  itself; we submit. The kit's own window (STELLAR_KIT_WALLET) is the fallback when none was found. */
+export async function sendStellarProof(walletId: string, target: ProofTarget, net: ProofNet): Promise<string> {
   const stellar = stellarNet(net);
-  const { address } = await StellarWalletsKit.authModal();
-  if (address !== target.wallet) throw new WrongAccount(target.wallet);
-  const { signedTxXdr } = await StellarWalletsKit.signTransaction(await buildStellarSelfSend(target, net), {
+  const ext = stellarExtensionModules().find((m) => m.productId === walletId);
+  if (!ext) {
+    const { address } = await StellarWalletsKit.authModal();
+    if (address !== target.wallet) throw new WrongAccount(target.wallet, address);
+    const { signedTxXdr } = await StellarWalletsKit.signTransaction(await buildStellarSelfSend(target, net), {
+      networkPassphrase: stellar.passphrase,
+      address: target.wallet,
+    });
+    return submitStellar(stellar.horizon, signedTxXdr);
+  }
+  const { address } = await ext.getAddress({});
+  if (address !== target.wallet) throw new WrongAccount(target.wallet, address);
+  const { signedTxXdr } = await ext.signTransaction(await buildStellarSelfSend(target, net), {
     networkPassphrase: stellar.passphrase,
     address: target.wallet,
   });

@@ -8,7 +8,7 @@ import { PROOF_NET } from "../lib/proofNet";
 import { coverAdapters, coverPassUntil, passFromStake } from "../lib/claimApi";
 import { newStakeSecret } from "../lib/stakePass";
 import { POOL, num, setting } from "../lib/pool";
-import { fmtUsdc, parseUsdc, readCoveredCount, readMyStake, refreshSoon, stakeBounds, tierRatios, withdrawCheck } from "../lib/reads";
+import { fmtUsdc, parseUsdc, readCoveredCount, readMyStake, refreshSoon, settle, stakeBounds, tierRatios, withdrawCheck } from "../lib/reads";
 import type { MyStake } from "../lib/reads";
 import { usePool } from "../lib/usePool";
 import { toFriendlyError } from "../lib/friendly-error";
@@ -53,12 +53,14 @@ export function StakePanel() {
     };
   }, [staker, refreshKey]);
 
+  // Another wallet: forget the last one's stake. A failed read below keeps what is shown.
+  useEffect(() => setMyStake(null), [staker]);
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!pool || !staker) return setMyStake(null);
-      const s = await readMyStake(pool, staker).catch(() => null);
-      if (!cancelled) setMyStake(s);
+      if (!pool || !staker) return;
+      const s = await settle(readMyStake(pool, staker));
+      if (!cancelled && s.ok) setMyStake(s.value);
     })();
     return () => {
       cancelled = true;

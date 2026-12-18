@@ -133,11 +133,11 @@ desktop = "Backpack"
 
 [[wallets]]
 id = "freighter"
-name = "Freighter"
+name = "Varial"
 chains = ["stellar"]
 phone = "walletconnect"
 link = ""
-desktop = "Freighter"
+desktop = "Varial"
 
 [[wallets]]
 id = "lobstr"

@@ -53,6 +53,13 @@ export async function readPool(): Promise<PoolRecord | null> {
   return readAccount<PoolRecord>("Pool", await poolAddress());
 }
 
+/** A read that may fail: `ok: false` means "couldn't read", never "nothing there", so a panel keeps what it
+ *  showed (a dropped request showed a live stake as unstaked, B52 step 4 18 Dec). */
+export type Settled<T> = { ok: true; value: T } | { ok: false };
+export function settle<T>(p: Promise<T>): Promise<Settled<T>> {
+  return p.then((value) => ({ ok: true as const, value }), () => ({ ok: false as const }));
+}
+
 export type MyStake = StakeRecord & { yieldOwed: bigint };
 
 export async function readMyStake(pool: PoolRecord, staker: string): Promise<MyStake | null> {

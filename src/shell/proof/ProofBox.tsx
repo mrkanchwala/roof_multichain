@@ -4,7 +4,7 @@ import { faqAnswerHref, FAQ_ANSWER } from "../lib/links";
 import type { Wallet } from "../lib/site";
 import { shortAddr } from "../components/StakeSteps";
 import { byRegistry, isPhone, payUri, sendLink, walletsFor } from "./phoneLinks";
-import { proofWallets, sendProof } from "./send";
+import { proofWallets, proofWalletsSettled, sendProof } from "./send";
 import { sendFailureText, wrongAccountText } from "./sendError";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount } from "./types";
@@ -42,8 +42,16 @@ export function ProofBox({ target, net, pool, confirm, onCancel, onSent, resumed
   const [more, setMore] = useState(false);
   // Extensions announce themselves a moment after load: list them again once.
   useEffect(() => {
-    const t = setTimeout(() => setWallets(byRegistry(proofWallets(target.chain), target.chain)), 600);
-    return () => clearTimeout(t);
+    let live = true;
+    const t = setTimeout(() => {
+      proofWalletsSettled(target.chain).then((found) => {
+        if (live) setWallets(byRegistry(found, target.chain));
+      }).catch(() => undefined);
+    }, 600);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
   }, [target.chain]);
   usePoll(true, tx !== null, target.expiresAt, () => confirm(tx));
   // Wrong account in the wallet: wait for the switch, then send by itself (one watcher at a time).

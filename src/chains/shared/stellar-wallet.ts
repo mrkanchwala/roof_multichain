@@ -7,7 +7,7 @@
 // kit when the setup differs from the last one. Never assume the kit is still on your network.
 
 import { StellarWalletsKit, Networks } from "@creit.tech/stellar-wallets-kit";
-import { FreighterModule, FREIGHTER_ID } from "@creit.tech/stellar-wallets-kit/modules/freighter";
+import { VarialModule, VARIAL_ID } from "@creit.tech/stellar-wallets-kit/modules/varial";
 import { HotWalletModule } from "@creit.tech/stellar-wallets-kit/modules/hotwallet";
 import { AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";
 import { xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
@@ -29,10 +29,17 @@ const PASSPHRASE = { public: Networks.PUBLIC, testnet: Networks.TESTNET } as con
 export const kitNetwork = (passphrase: string): StellarKitSetup["network"] => (passphrase === Networks.PUBLIC ? "public" : "testnet");
 
 function extensions(s: StellarKitSetup) {
-  const signers = [new FreighterModule(), new xBullModule(), new LobstrModule(), new HanaModule()];
+  const signers = [new VarialModule(), new xBullModule(), new LobstrModule(), new HanaModule()];
   if (s.signMessageOnly) return s.network === "public" ? [...signers, new HotWalletModule()] : signers;
-  return [new FreighterModule(), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule(),
+  return [new VarialModule(), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule(),
     new AlbedoModule(), new HotWalletModule()];
+}
+
+/** Browser extensions that sign a Stellar transaction, for a covered wallet's proof send (one button each,
+ *  B52 locked: "Send from <extension>"). Fresh instances, so a proof send never touches the kit's
+ *  page-wide state (the staking wallet's connection). Albedo is a web popup and HOT is mainnet-only. */
+export function stellarExtensionModules() {
+  return [new VarialModule(), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule()];
 }
 
 let current: string | null = null;
@@ -40,7 +47,7 @@ let wcReady: Promise<void> | null = null;
 const keyOf = (s: StellarKitSetup) => `${s.network}:${s.signMessageOnly}`;
 
 function initKit(s: StellarKitSetup, extra: ReturnType<typeof extensions> = []) {
-  StellarWalletsKit.init({ modules: [...extensions(s), ...extra], selectedWalletId: FREIGHTER_ID, network: PASSPHRASE[s.network] });
+  StellarWalletsKit.init({ modules: [...extensions(s), ...extra], selectedWalletId: VARIAL_ID, network: PASSPHRASE[s.network] });
 }
 
 /** Puts the kit on `s` (re-inits only when the page last used a different setup). */

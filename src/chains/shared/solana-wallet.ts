@@ -40,13 +40,15 @@ type EventsFeature = {
   on: (event: "change", listener: (p: { accounts?: readonly WalletAccount[] }) => void) => () => void;
 };
 
-/** Calls `fn` when the wallet's accounts include `address` after a switch (wallet-standard `change`).
+/** Calls `fn` when the wallet's active account (the first one listed) becomes `address` after a switch
+ *  (wallet-standard `change`). Only the first counts: a wallet lists other approved accounts too, and
+ *  signs with its active one.
  *  Null when the wallet does not announce switches. Returns the unsubscribe. */
 export function onSolanaAccount(opt: SolanaWalletOption, address: string, fn: () => void): (() => void) | null {
   const events = opt.wallet.features["standard:events"] as EventsFeature | undefined;
   if (!events) return null;
   return events.on("change", ({ accounts }) => {
-    if (accounts?.some((a) => a.address === address)) fn();
+    if (accounts?.[0]?.address === address) fn();
   });
 }
 

@@ -3,7 +3,7 @@ import { useAction, useClient, useOwner } from "../lib/client";
 import { approveClaim, collectClaim, isHome, releaseQueuedClaim, unlockPendingClaim } from "../lib/cctp/act";
 import type { Owner } from "../lib/cctp/owner";
 import { num, setting } from "../lib/pool";
-import { fmtDuration, fmtUsdc, readMyClaim, readMyStake, refreshSoon, timeGateSecs, vested } from "../lib/reads";
+import { fmtDuration, fmtUsdc, readMyClaim, readMyStake, refreshSoon, timeGateSecs, vested, settle } from "../lib/reads";
 import type { ClaimStatus, MyClaim, MyStake } from "../lib/reads";
 import { usePool } from "../lib/usePool";
 import { TxStatus } from "./TxStatus";
@@ -64,11 +64,12 @@ export function ClaimsPanel() {
         setClaim(null);
         return;
       }
-      const s = await readMyStake(pool, staker).catch(() => null);
-      const c = await readMyClaim(s).catch(() => null);
+      const s = await settle(readMyStake(pool, staker));
+      if (!s.ok) return; // couldn't read: keep what is shown
+      const c = await settle(readMyClaim(s.value));
       if (!cancelled) {
-        setStake(s);
-        setClaim(c);
+        setStake(s.value);
+        if (c.ok) setClaim(c.value);
       }
     })();
     return () => {

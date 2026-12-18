@@ -18,3 +18,18 @@ describe("selfTransferIx", () => {
     expect(view.getBigUint64(4, true)).toBe(4_821_000n);
   });
 });
+
+describe("signedBy", () => {
+  it("is false when the covered wallet's signature slot is empty (another key signed)", async () => {
+    const { compileTransaction, createTransactionMessage, pipe, setTransactionMessageFeePayer, setTransactionMessageLifetimeUsingBlockhash, appendTransactionMessageInstruction, getTransactionEncoder, blockhash } = await import("@solana/kit");
+    const { signedBy } = await import("./solanaSend");
+    const msg = pipe(
+      createTransactionMessage({ version: "legacy" }),
+      (m) => setTransactionMessageFeePayer(WALLET, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash({ blockhash: blockhash("11111111111111111111111111111111"), lastValidBlockHeight: 1n }, m),
+      (m) => appendTransactionMessageInstruction(selfTransferIx(WALLET, 1n), m),
+    );
+    const bytes = new Uint8Array(getTransactionEncoder().encode(compileTransaction(msg)));
+    expect(await signedBy(bytes, WALLET)).toBe(false);
+  });
+});
