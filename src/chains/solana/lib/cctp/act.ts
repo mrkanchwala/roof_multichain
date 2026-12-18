@@ -9,7 +9,7 @@ import type { MyClaim } from "../reads";
 import { toHexString } from "../../../shared/poll";
 import { burnForStake } from "../../../shared/cctp-amount";
 import type { EvmSender } from "../../../shared/evm-cctp";
-import { burnFromEthereum, burnFromStellar, stellarBurnFor } from "./burn";
+import { STELLAR_PER_CCTP_UNIT, burnFromEthereum, burnFromStellar, ethereumUsdc, stellarBurnFor, stellarUsdc } from "./burn";
 import { sendHome } from "./home";
 import { relayAction, relayCrank, waitDeposit } from "./relay";
 import type { HomeSigner, RelayAction } from "./relay";
@@ -30,6 +30,14 @@ function home(a: Act): { signer: HomeSigner; evm: EvmSender | null } {
   return { signer, evm };
 }
 
+/** Stops before any wallet prompt when the home wallet holds less USDC than the burn (6 decimals).
+ *  B52 18 Dec: a stake started with 0 USDC and only failed inside the wallet. A failed balance read
+ *  never blocks: the wallet and the chain still refuse a burn it can't pay. */
+async function enoughUsdc(burn6: bigint, balance6: Promise<bigint>): Promise<void> {
+  const have = await balance6.catch(() => null);
+  if (have !== null && have < burn6) throw new Error("insufficient USDC in this wallet for this amount (Circle's fee included)");
+}
+
 /** Burn at home for `want6` to land in the pool (Circle's fee on top), then wait until it is staked/backed. */
 async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
   if (!a.pool) throw new Error("The pool isn't available right now. Try again in a minute.");
@@ -38,9 +46,11 @@ async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
   let tx: string;
   if (a.owner.kind === "evm") {
     const burn = mode === "stake" ? burnForStake(want6, min, max > want6 ? max : want6) : burnForStake(want6, want6, U64_MAX);
+    await enoughUsdc(burn, ethereumUsdc(address));
     tx = await burnFromEthereum({ address, request: a.client.evmRequest }, burn, mode, a.onStep);
   } else {
     const burn = await stellarBurnFor(want6, address);
+    await enoughUsdc(burn, stellarUsdc(address).then((b) => b / STELLAR_PER_CCTP_UNIT));
     tx = await burnFromStellar({ address, sign: a.client.stellarSign }, burn, mode, a.onStep);
   }
   await waitDeposit(a.owner.kind as "evm" | "stellar", tx, a.onStep);

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Owner } from "./owner";
 
 const calls: string[] = [];
+// Home-wallet USDC (6 decimals on Ethereum, 7 on Stellar), plenty unless a test says otherwise.
+const balance = vi.hoisted(() => ({ evm: 10n ** 12n, xlm: 10n ** 13n }));
 const log = (name: string) => (...args: unknown[]) => (calls.push(`${name}:${JSON.stringify(args, (_, v) => (typeof v === "bigint" ? v.toString() : v))}`), Promise.resolve(name));
 
 vi.mock("../actions", () => ({
@@ -15,6 +17,9 @@ vi.mock("./burn", () => ({
   burnFromEthereum: (_s: unknown, amount: bigint, mode: string) => log("burnEth")(amount, mode),
   burnFromStellar: (_s: unknown, amount: bigint, mode: string) => log("burnXlm")(amount, mode),
   stellarBurnFor: async (want: bigint) => want + 7n,
+  STELLAR_PER_CCTP_UNIT: 10n,
+  ethereumUsdc: async () => balance.evm,
+  stellarUsdc: async () => balance.xlm,
 }));
 vi.mock("./relay", () => ({
   waitDeposit: (kind: string, tx: string) => log("wait")(kind, tx),
@@ -32,7 +37,7 @@ const evm: Owner = { kind: "evm", address: "0xabc", stakeKey: "S", backKey: "B",
 const xlm: Owner = { ...evm, kind: "stellar", address: "GABC" } as Owner;
 const sol: Owner = { kind: "solana", address: "So1", stakeKey: "So1", backKey: "So1" };
 
-beforeEach(() => { calls.length = 0; });
+beforeEach(() => { calls.length = 0; balance.evm = 10n ** 12n; balance.xlm = 10n ** 13n; });
 
 describe("act dispatch", () => {
   it("Solana stakes directly, with the memo", async () => {
@@ -50,6 +55,14 @@ describe("act dispatch", () => {
     await act.back({ client, owner: xlm, pool: POOL }, 2_000_000n);
     expect(calls[0]).toBe('burnXlm:["2000007","back"]');
     expect(calls[1]).toBe('wait:["stellar","burnXlm"]');
+  });
+
+  it("a home wallet without enough USDC stops before any wallet prompt (B52 18 Dec)", async () => {
+    balance.evm = 0n;
+    await expect(act.stake({ client, owner: evm, pool: POOL }, 5_000_000n)).rejects.toThrow(/insufficient USDC/);
+    balance.xlm = 2_000_006n * 10n; // one unit short of the 2_000_007 burn, in Stellar's 7 decimals
+    await expect(act.back({ client, owner: xlm, pool: POOL }, 2_000_000n)).rejects.toThrow(/insufficient USDC/);
+    expect(calls).toEqual([]);
   });
 
   it("money out from a home wallet: relayed call, then sent home", async () => {
