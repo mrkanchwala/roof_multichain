@@ -47,7 +47,7 @@ const SECTIONS: { id: string; label: string; title: string; intro: string; items
       },
       {
         t: "Smart contract exploits covered (after the audit).",
-        d: "Oracle manipulation, admin key abuse, a break in a pool's math, a governance takeover, a stolen protocol key or a fake bridge message: the attacks an audit looks for, covered for the day one slips through.",
+        d: "Oracle manipulation, admin key abuse, a break in a pool's math, a governance takeover, a stolen admin key used on the contract or a fake bridge message: the attacks an audit looks for, covered for the day one slips through.",
       },
       {
         t: "Member protocols stake in too.",
@@ -95,7 +95,7 @@ export function Protocols({ onBack }: { onBack: () => void }) {
         <h1>Run this pool under your own name.</h1>
         <div className="sub-line">
           SAFU gives protocols, consumer dApps and platforms holding user funds a way to cover their users,
-          people or autonomous agents alike, from crypto theft (phishing, approval exploits, key compromise).
+          people or autonomous agents alike, from crypto theft (phishing, approval exploits, key compromise). A protocol can also cover its own treasury and hot wallets today, like any staker.
           {PROTOCOL_PAYOUTS_LIVE
             ? " An ecosystem can also deploy the same pool one level up and cover the protocols built on it: when one is exploited, the payout goes to the protocol itself, fast enough to stop a bank run before it starts."
             : null}{" "}
