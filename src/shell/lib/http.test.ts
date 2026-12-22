@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, REQUEST_TIMEOUT, postJson } from "./http";
+import { ApiError, REQUEST_TIMEOUT, pollJson, postJson } from "./http";
 import { makeFriendlyError } from "./friendly-error";
 
 const friendly = makeFriendlyError({ own: [], hints: {}, patterns: [] });
@@ -20,5 +20,26 @@ describe("postJson", () => {
     expect((await postJson<never>("/claim", {}).catch((e: Error) => e)).message).toBe("WALLET_NOT_COVERED");
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ detail: [{ loc: ["x"] }] }), { status: 422 })));
     expect((await postJson<never>("/claim", {}).catch((e: Error) => e)).message).toBe("Request failed (422)");
+  });
+});
+
+describe("pollJson (a wait loop on something already sent, B42)", () => {
+  const answer = (status: number, body: unknown) => vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body), { status }));
+
+  it("no answer, a rate limit or a server error means ask again", async () => {
+    vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
+    expect(await pollJson("/x", {})).toBeNull();
+    for (const status of [429, 502, 503]) {
+      answer(status, { detail: "busy" });
+      expect(await pollJson("/x", {}), String(status)).toBeNull();
+    }
+  });
+  it("a refusal is still a refusal", async () => {
+    answer(422, { detail: "DEPOSIT_FAILED: no" });
+    await expect(pollJson("/x", {})).rejects.toThrow("DEPOSIT_FAILED: no");
+  });
+  it("an answer comes back as is", async () => {
+    answer(200, { status: "done" });
+    expect(await pollJson("/x", {})).toEqual({ status: "done" });
   });
 });

@@ -49,7 +49,7 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
       {
         key: "protocolHacks",
         q: "Do you cover smart contract exploits?",
-        a: "Not yet: a pool where protocols cover smart contract exploits comes after the audit. Our scanner already detects six kinds today: oracle price manipulation, admin key abuse, a break in a pool's math, a flash loan used to take over governance, a stolen protocol key, and a fake bridge message. A protocol can stake now and cover its treasury and hot wallets like anyone else.",
+        a: "Not yet: a pool where protocols cover smart contract exploits comes after the audit. Our scanner already detects six kinds today: oracle price manipulation, admin key abuse, a break in a pool's math, a flash loan used to take over governance, a stolen admin key used on the contract, and a fake bridge message. A protocol can stake now and cover its treasury and hot wallets like anyone else.",
       },
       {
         key: "decides",

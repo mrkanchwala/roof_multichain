@@ -89,7 +89,9 @@ const ACTION_HINTS: Record<string, string> = {
   StakeForfeited: "This stake already paid a claim.",
   CHAIN_UNAVAILABLE: NETWORK_BUSY,
   STAKE_READ_FAILED: NETWORK_BUSY,
-  BROADCAST_FAILED: NETWORK_BUSY,
+  // The pool refused the relayer's send (B52, 18 Dec): never "network busy". A named program error
+  // is matched in special(); anything else is our fault, not the network's.
+  BROADCAST_FAILED: OUR_SIDE,
   "Pool not available": `The pool is being updated. ${TRY_LATER}`,
   "another cluster": OUR_SIDE,
 };
@@ -126,7 +128,7 @@ const OWN_MESSAGES = [
 
 /** Program errors. Refusals arrive as a bare code (B50, 1 Dec), so no backend detail is parsed here. */
 function special(raw: string): string | undefined {
-  const program = /PROGRAM_ERROR:(\w+)/.exec(raw);
+  const program = /PROGRAM_ERROR:(\w+)/.exec(raw) ?? /BROADCAST_FAILED: (\w+) \(\d+\)/.exec(raw);
   return program ? (PROGRAM_ERRORS[program[1]] ?? OUR_SIDE) : undefined;
 }
 

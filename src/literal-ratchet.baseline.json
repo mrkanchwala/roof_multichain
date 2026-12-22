@@ -1,5 +1,5 @@
 {
-  "chains/shared/solana-ids.ts": 5,
+  "chains/shared/solana-ids.ts": 6,
   "chains/shared/soroban.ts": 1,
   "chains/stellar/components/ClaimsPanel.tsx": 4,
   "chains/stellar/lib/crosschain.ts": 2,

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Owner } from "./owner";
 
 const calls: string[] = [];
+// Home-wallet USDC (6 decimals on Ethereum, 7 on Stellar), plenty unless a test says otherwise.
+const balance = vi.hoisted(() => ({ evm: 10n ** 12n, xlm: 10n ** 13n }));
 const log = (name: string) => (...args: unknown[]) => (calls.push(`${name}:${JSON.stringify(args, (_, v) => (typeof v === "bigint" ? v.toString() : v))}`), Promise.resolve(name));
 
 vi.mock("../actions", () => ({
@@ -15,13 +17,20 @@ vi.mock("./burn", () => ({
   burnFromEthereum: (_s: unknown, amount: bigint, mode: string) => log("burnEth")(amount, mode),
   burnFromStellar: (_s: unknown, amount: bigint, mode: string) => log("burnXlm")(amount, mode),
   stellarBurnFor: async (want: bigint) => want + 7n,
+  STELLAR_PER_CCTP_UNIT: 10n,
+  ethereumUsdc: async () => balance.evm,
+  stellarUsdc: async () => balance.xlm,
 }));
 vi.mock("./relay", () => ({
   waitDeposit: (kind: string, tx: string) => log("wait")(kind, tx),
   relayAction: async (_o: unknown, action: string, mode: string, extra: unknown) => (log("relay")(action, mode, extra), { tx_signature: "t" }),
   relayCrank: (owner: string, action: string, extra: unknown) => log("crank")(owner, action, extra),
 }));
-vi.mock("./home", () => ({ sendHome: (_o: unknown, _e: unknown, mode: string) => log("home")(mode) }));
+vi.mock("./home", () => ({
+  sendHome: (_o: unknown, _e: unknown, mode: string) => log("home")(mode),
+  homeSignatures: (kind: string) => (kind === "evm" ? 2 : 1),
+  signatureOf: (n: number, total: number) => `Signature ${n} of ${total}`,
+}));
 
 const act = await import("./act");
 const POOL = { settings: [] } as never;
@@ -32,7 +41,7 @@ const evm: Owner = { kind: "evm", address: "0xabc", stakeKey: "S", backKey: "B",
 const xlm: Owner = { ...evm, kind: "stellar", address: "GABC" } as Owner;
 const sol: Owner = { kind: "solana", address: "So1", stakeKey: "So1", backKey: "So1" };
 
-beforeEach(() => { calls.length = 0; });
+beforeEach(() => { calls.length = 0; balance.evm = 10n ** 12n; balance.xlm = 10n ** 13n; });
 
 describe("act dispatch", () => {
   it("Solana stakes directly, with the memo", async () => {
@@ -52,9 +61,25 @@ describe("act dispatch", () => {
     expect(calls[1]).toBe('wait:["stellar","burnXlm"]');
   });
 
+  it("a home wallet without enough USDC stops before any wallet prompt (B52 18 Dec)", async () => {
+    balance.evm = 0n;
+    await expect(act.stake({ client, owner: evm, pool: POOL }, 5_000_000n)).rejects.toThrow(/insufficient USDC/);
+    balance.xlm = 2_000_006n * 10n; // one unit short of the 2_000_007 burn, in Stellar's 7 decimals
+    await expect(act.back({ client, owner: xlm, pool: POOL }, 2_000_000n)).rejects.toThrow(/insufficient USDC/);
+    expect(calls).toEqual([]);
+  });
+
   it("money out from a home wallet: relayed call, then sent home", async () => {
     await act.withdraw({ client, owner: evm, pool: POOL }, 3n);
     expect(calls).toEqual(['relay:["withdraw","stake",{"amount":"3"}]', 'home:["stake"]']);
+  });
+
+  it("says how many signatures a withdrawal takes: Stellar 2, Ethereum 3 (founder 18 Dec)", async () => {
+    const steps: string[] = [];
+    await act.withdraw({ client, owner: xlm, pool: POOL, onStep: (m) => steps.push(m) }, 3n);
+    await act.withdraw({ client, owner: evm, pool: POOL, onStep: (m) => steps.push(m) }, 3n);
+    expect(steps.map((m) => m.split(":")[0])).toEqual(
+      ["Signature 1 of 2", "Signature 2 of 2", "Signature 1 of 3", "Signature 2 of 3"]);
   });
 
   it("no money out: the relayed call alone", async () => {

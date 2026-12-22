@@ -1,6 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { chainNow } from "./program";
-import { readPool } from "./reads";
+import { readPoolWithClock } from "./reads";
 import type { PoolRecord } from "./reads";
 
 // ONE poller for the Solana pool (CIE P-1, B42). Every component that shows pool data (badge, numbers, the open
@@ -9,7 +8,9 @@ import type { PoolRecord } from "./reads";
 
 export type Snapshot = { pool: PoolRecord | null; error: boolean; now: number };
 
-const POLL_MS = 5_000;
+/** 10 s (was 5): with the shared wallet reads, one open page stays well under Cloudflare's 30 requests per
+ *  10 s per visitor (B52 18 Dec). A send still re-reads at once (refreshKey). */
+const POLL_MS = 10_000;
 /** Failed reads in a row before the page says the pool is unreachable: one blip (a dropped request) is not an
  *  outage, and the last good numbers stay on screen meanwhile (B52 step 4, founder 18 Dec). */
 export const FAILS_BEFORE_NOTICE = 3;
@@ -31,8 +32,8 @@ function read(): void {
     return;
   }
   reading = true;
-  Promise.all([readPool(), chainNow()])
-    .then(([pool, now]) => {
+  readPoolWithClock()
+    .then(({ value: pool, now }) => {
       fails = 0;
       snapshot = { pool, error: !pool, now };
     })

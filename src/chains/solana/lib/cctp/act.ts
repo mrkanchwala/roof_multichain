@@ -9,8 +9,8 @@ import type { MyClaim } from "../reads";
 import { toHexString } from "../../../shared/poll";
 import { burnForStake } from "../../../shared/cctp-amount";
 import type { EvmSender } from "../../../shared/evm-cctp";
-import { burnFromEthereum, burnFromStellar, stellarBurnFor } from "./burn";
-import { sendHome } from "./home";
+import { STELLAR_PER_CCTP_UNIT, burnFromEthereum, burnFromStellar, ethereumUsdc, stellarBurnFor, stellarUsdc } from "./burn";
+import { homeSignatures, sendHome, signatureOf } from "./home";
 import { relayAction, relayCrank, waitDeposit } from "./relay";
 import type { HomeSigner, RelayAction } from "./relay";
 import type { Mode } from "./addresses";
@@ -30,6 +30,14 @@ function home(a: Act): { signer: HomeSigner; evm: EvmSender | null } {
   return { signer, evm };
 }
 
+/** Stops before any wallet prompt when the home wallet holds less USDC than the burn (6 decimals).
+ *  B52 18 Dec: a stake started with 0 USDC and only failed inside the wallet. A failed balance read
+ *  never blocks: the wallet and the chain still refuse a burn it can't pay. */
+async function enoughUsdc(burn6: bigint, balance6: Promise<bigint>): Promise<void> {
+  const have = await balance6.catch(() => null);
+  if (have !== null && have < burn6) throw new Error("insufficient USDC in this wallet for this amount (Circle's fee included)");
+}
+
 /** Burn at home for `want6` to land in the pool (Circle's fee on top), then wait until it is staked/backed. */
 async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
   if (!a.pool) throw new Error("The pool isn't available right now. Try again in a minute.");
@@ -38,9 +46,11 @@ async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
   let tx: string;
   if (a.owner.kind === "evm") {
     const burn = mode === "stake" ? burnForStake(want6, min, max > want6 ? max : want6) : burnForStake(want6, want6, U64_MAX);
+    await enoughUsdc(burn, ethereumUsdc(address));
     tx = await burnFromEthereum({ address, request: a.client.evmRequest }, burn, mode, a.onStep);
   } else {
     const burn = await stellarBurnFor(want6, address);
+    await enoughUsdc(burn, stellarUsdc(address).then((b) => b / STELLAR_PER_CCTP_UNIT));
     tx = await burnFromStellar({ address, sign: a.client.stellarSign }, burn, mode, a.onStep);
   }
   await waitDeposit(a.owner.kind as "evm" | "stellar", tx, a.onStep);
@@ -50,11 +60,13 @@ async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
 /** A relayed call; when it pays out (into the held account), send it home right after. */
 async function relayed(a: Act, action: RelayAction, mode: Mode, paysOut: boolean, extra: { amount?: bigint; claim_id?: string } = {}) {
   const { signer, evm } = home(a);
-  a.onStep?.("Sign the request in your wallet.");
+  // Say up front how many signatures this takes (founder 18 Dec: stopped after 2, unsure if more were due).
+  const total = paysOut ? homeSignatures(a.owner.kind) + 1 : 1;
+  a.onStep?.(total > 1 ? `${signatureOf(1, total)}: sign the request in your wallet.` : "Sign the request in your wallet.");
   const r = await relayAction(signer, action, mode, extra);
   if (!paysOut) return r.tx_signature;
-  a.onStep?.("Now sign once more to send the USDC home.");
-  return sendHome(signer, evm, mode, a.onStep);
+  a.onStep?.(`${signatureOf(2, total)}: sign once more to send the USDC home.`);
+  return sendHome(signer, evm, mode, a.onStep, 2);
 }
 
 export const stake = (a: Act, amount: bigint, memo?: string) =>
@@ -99,5 +111,5 @@ export const unlockPendingClaim = (a: Act, c: MyClaim) =>
 /** Resume: USDC left in the held account (the user stopped after the first signature) goes home. */
 export const sendHeldHome = (a: Act, mode: Mode) => {
   const { signer, evm } = home(a);
-  return sendHome(signer, evm, mode, a.onStep);
+  return sendHome(signer, evm, mode, a.onStep, 1);
 };

@@ -34,10 +34,11 @@ import {
 } from "@solana/kit";
 import type { Address as SolAddress, SignatureBytes, Transaction } from "@solana/kit";
 
-import { postJson } from "../../../shell/lib/http";
+import { pollJson, postJson } from "../../../shell/lib/http";
 import { burnForStake, CCTP_FAST_FEE_BPS, maxFeeFor } from "../../shared/cctp-amount";
 import { evmBurn, evmReceive, evmUsdcBalance as sharedEvmUsdcBalance } from "../../shared/evm-cctp";
 import type { EvmNet } from "../../shared/evm-cctp";
+import { confirmSolana } from "../../shared/solana-confirm";
 import { SYSTEM_PROGRAM_ID } from "../../shared/solana-ids";
 import type { AppClient } from "./client";
 import {
@@ -210,16 +211,10 @@ export async function solanaBurnToAdapter(client: AppClient, usdc6: bigint, mode
   const sig = getSignatureFromTransaction(signed as Parameters<typeof getSignatureFromTransaction>[0]);
   await solRpc.sendTransaction(getBase64EncodedWireTransaction(signed), {
     encoding: "base64", preflightCommitment: "confirmed" }).send();
-  for (let i = 0; i < 60; i++) {
-    const st = await solRpc.getSignatureStatuses([sig]).send();
-    const s = st.value[0];
-    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) {
-      if (s.err) throw new Error("Your Solana transaction failed. Check you have enough SOL for the fee, then try again.");
-      return sig;
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  throw new Error("Your Solana transaction wasn't confirmed in time. Check your wallet before trying again, so it doesn't happen twice.");
+  return confirmSolana(solRpc, sig, {
+    failed: "Your Solana transaction failed. Check you have enough SOL for the fee, then try again.",
+    slow: "Your Solana transaction wasn't confirmed in time. Check your wallet before trying again, so it doesn't happen twice.",
+  });
 }
 
 // --- relayer (backend/relay.py) ----------------------------------------------------------------
@@ -232,9 +227,9 @@ export async function finishOnStellar(
   const deadline = Date.now() + 35 * 60_000;
   while (Date.now() < deadline) {
     if (signal?.aborted) throw new Error("Stopped.");
-    const r = await postJson<{ status: string; account?: string; circle_status?: string }>("/relay/mint", {
+    const r = await pollJson<{ status: string; account?: string; circle_status?: string }>("/relay/mint", {
       adapter: mode, source_domain: kind === "evm" ? CCTP_DOMAIN.evm : CCTP_DOMAIN.solana, burn_tx: burnTx });
-    if (r.status === "done" && r.account) return r.account;
+    if (r?.status === "done" && r.account) return r.account;
     onWait?.("Waiting for Circle to confirm (usually under a minute)...");
     await new Promise((res) => setTimeout(res, 15_000));
   }
@@ -299,10 +294,10 @@ const DISC_RECEIVE = Uint8Array.from([38, 144, 127, 225, 31, 225, 238, 25]);
 async function waitHomeMessage(stellarTx: string, onWait?: (msg: string) => void) {
   const deadline = Date.now() + 20 * 60_000;
   while (Date.now() < deadline) {
-    const r = await postJson<{ status: string; message?: string; attestation?: string; destination_domain?: number }>(
+    const r = await pollJson<{ status: string; message?: string; attestation?: string; destination_domain?: number }>(
       "/relay/home", { tx_hash: stellarTx });
-    if (r.status === "ready" && r.message && r.attestation) return r as { message: string; attestation: string; destination_domain: number };
-    onWait?.("Waiting for Circle to confirm the transfer home...");
+    if (r?.status === "ready" && r.message && r.attestation) return r as { message: string; attestation: string; destination_domain: number };
+    onWait?.("Waiting for Circle to confirm the transfer home (a few minutes). Then one last signature.");
     await new Promise((res) => setTimeout(res, 10_000));
   }
   throw new Error(`Circle's bridge is taking longer than usual. Your money is safe. Send this reference to the SAFU team to finish the transfer: ${stellarTx}`);
@@ -325,15 +320,10 @@ async function solSendAndConfirm(
   const signed = getTransactionDecoder().decode(signedBytes) as Transaction;
   const sig = getSignatureFromTransaction(signed as Parameters<typeof getSignatureFromTransaction>[0]);
   await solRpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed" }).send();
-  for (let i = 0; i < 60; i++) {
-    const s = (await solRpc.getSignatureStatuses([sig]).send()).value[0];
-    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) {
-      if (s.err) throw new Error("Couldn't set up your USDC account on Solana. Check you have enough SOL for the fee, then try again.");
-      return sig;
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  throw new Error("Couldn't confirm your USDC account on Solana in time. Wait a minute and try again.");
+  return confirmSolana(solRpc, sig, {
+    failed: "Couldn't set up your USDC account on Solana. Check you have enough SOL for the fee, then try again.",
+    slow: "Couldn't confirm your USDC account on Solana in time. Wait a minute and try again.",
+  });
 }
 
 async function solanaReceive(client: AppClient, messageHex: string, attestationHex: string): Promise<string> {
@@ -420,22 +410,16 @@ async function solanaReceive(client: AppClient, messageHex: string, attestationH
   const sig = getSignatureFromTransaction(signed as Parameters<typeof getSignatureFromTransaction>[0]);
   await solRpc.sendTransaction(getBase64EncodedWireTransaction(signed), {
     encoding: "base64", preflightCommitment: "confirmed" }).send();
-  for (let i = 0; i < 60; i++) {
-    const st = await solRpc.getSignatureStatuses([sig]).send();
-    const s = st.value[0];
-    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) {
-      if (s.err) throw new Error("Your USDC couldn't be received on Solana. Your money is safe. Try again.");
-      return sig;
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  throw new Error("Your USDC transfer on Solana wasn't confirmed in time. Check your wallet balance before trying again.");
+  return confirmSolana(solRpc, sig, {
+    failed: "Your USDC couldn't be received on Solana. Your money is safe. Try again.",
+    slow: "Your USDC transfer on Solana wasn't confirmed in time. Check your wallet balance before trying again.",
+  });
 }
 
 /** Finish a Stellar -> home transfer in the connected wallet (it pays the gas). */
 export async function finishHome(client: AppClient, stellarTx: string, onWait?: (msg: string) => void): Promise<string> {
   const m = await waitHomeMessage(stellarTx, onWait);
-  onWait?.("Approve the last step in your wallet to receive the USDC.");
+  onWait?.("Signature 2 of 2: approve receiving the USDC in your wallet (it pays a small network fee).");
   if (m.destination_domain === CCTP_DOMAIN.evm) {
     if (client.kind !== "evm") throw new Error("Connect the Ethereum wallet this money belongs to.");
     return evmReceive(EVM_NET, evmSender(client), m.message, m.attestation);
@@ -449,6 +433,8 @@ export async function relayHomeAction(
   client: AppClient, account: string, action: HomeAction, extra: { claim_id?: string; amount?: string } = {},
   onWait?: (msg: string) => void,
 ): Promise<string> {
+  // Say up front how many signatures this takes (founder 18 Dec): the request, then the receive at home.
+  onWait?.("Signature 1 of 2: sign the request in your wallet.");
   const stellarTx = await relayAction(client, account, action, extra);
   return finishHome(client, stellarTx, onWait);
 }

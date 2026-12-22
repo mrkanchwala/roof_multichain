@@ -24,6 +24,17 @@ export function postJson<T>(path: string, body: unknown, timeoutMs = QUICK_MS): 
   return requestJson<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, timeoutMs);
 }
 
+/** postJson for a wait loop on something already sent: no answer, a rate limit or a server error says nothing
+ *  about it, so it is null ("ask again"). A refusal (any other 4xx) is a real answer and throws. */
+export async function pollJson<T>(path: string, body: unknown): Promise<T | null> {
+  try {
+    return await postJson<T>(path, body);
+  } catch (e) {
+    if (e instanceof ApiError && e.status !== 0 && e.status !== 429 && e.status < 500) throw e;
+    return null;
+  }
+}
+
 export function getJson<T>(path: string, timeoutMs = QUICK_MS): Promise<T> {
   return requestJson<T>(path, { method: "GET" }, timeoutMs);
 }
