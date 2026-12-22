@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./relay", () => ({ relayAction: async () => ({ tx_signature: "t", home_tx: "H" }) }));
 vi.mock("../../../../shell/lib/http", () => ({
-  postJson: async () => ({ status: "ready", message: "0x01", attestation: "0x02", destination_domain: dest.domain }),
+  pollJson: async () => ({ status: "ready", message: "0x01", attestation: "0x02", destination_domain: dest.domain }),
 }));
 vi.mock("../../../shared/evm-cctp", () => ({ evmReceive: async () => "0xreceive" }));
 const dest = vi.hoisted(() => ({ domain: 27 }));
