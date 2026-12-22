@@ -34,10 +34,11 @@ import {
 } from "@solana/kit";
 import type { Address as SolAddress, SignatureBytes, Transaction } from "@solana/kit";
 
-import { postJson } from "../../../shell/lib/http";
+import { pollJson, postJson } from "../../../shell/lib/http";
 import { burnForStake, CCTP_FAST_FEE_BPS, maxFeeFor } from "../../shared/cctp-amount";
 import { evmBurn, evmReceive, evmUsdcBalance as sharedEvmUsdcBalance } from "../../shared/evm-cctp";
 import type { EvmNet } from "../../shared/evm-cctp";
+import { confirmSolana } from "../../shared/solana-confirm";
 import { SYSTEM_PROGRAM_ID } from "../../shared/solana-ids";
 import type { AppClient } from "./client";
 import {
@@ -210,16 +211,10 @@ export async function solanaBurnToAdapter(client: AppClient, usdc6: bigint, mode
   const sig = getSignatureFromTransaction(signed as Parameters<typeof getSignatureFromTransaction>[0]);
   await solRpc.sendTransaction(getBase64EncodedWireTransaction(signed), {
     encoding: "base64", preflightCommitment: "confirmed" }).send();
-  for (let i = 0; i < 60; i++) {
-    const st = await solRpc.getSignatureStatuses([sig]).send();
-    const s = st.value[0];
-    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) {
-      if (s.err) throw new Error("Your Solana transaction failed. Check you have enough SOL for the fee, then try again.");
-      return sig;
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  throw new Error("Your Solana transaction wasn't confirmed in time. Check your wallet before trying again, so it doesn't happen twice.");
+  return confirmSolana(solRpc, sig, {
+    failed: "Your Solana transaction failed. Check you have enough SOL for the fee, then try again.",
+    slow: "Your Solana transaction wasn't confirmed in time. Check your wallet before trying again, so it doesn't happen twice.",
+  });
 }
 
 // --- relayer (backend/relay.py) ----------------------------------------------------------------
@@ -232,9 +227,9 @@ export async function finishOnStellar(
   const deadline = Date.now() + 35 * 60_000;
   while (Date.now() < deadline) {
     if (signal?.aborted) throw new Error("Stopped.");
-    const r = await postJson<{ status: string; account?: string; circle_status?: string }>("/relay/mint", {
+    const r = await pollJson<{ status: string; account?: string; circle_status?: string }>("/relay/mint", {
       adapter: mode, source_domain: kind === "evm" ? CCTP_DOMAIN.evm : CCTP_DOMAIN.solana, burn_tx: burnTx });
-    if (r.status === "done" && r.account) return r.account;
+    if (r?.status === "done" && r.account) return r.account;
     onWait?.("Waiting for Circle to confirm (usually under a minute)...");
     await new Promise((res) => setTimeout(res, 15_000));
   }
@@ -299,9 +294,9 @@ const DISC_RECEIVE = Uint8Array.from([38, 144, 127, 225, 31, 225, 238, 25]);
 async function waitHomeMessage(stellarTx: string, onWait?: (msg: string) => void) {
   const deadline = Date.now() + 20 * 60_000;
   while (Date.now() < deadline) {
-    const r = await postJson<{ status: string; message?: string; attestation?: string; destination_domain?: number }>(
+    const r = await pollJson<{ status: string; message?: string; attestation?: string; destination_domain?: number }>(
       "/relay/home", { tx_hash: stellarTx });
-    if (r.status === "ready" && r.message && r.attestation) return r as { message: string; attestation: string; destination_domain: number };
+    if (r?.status === "ready" && r.message && r.attestation) return r as { message: string; attestation: string; destination_domain: number };
     onWait?.("Waiting for Circle to confirm the transfer home (a few minutes). Then one last signature.");
     await new Promise((res) => setTimeout(res, 10_000));
   }
@@ -325,15 +320,10 @@ async function solSendAndConfirm(
   const signed = getTransactionDecoder().decode(signedBytes) as Transaction;
   const sig = getSignatureFromTransaction(signed as Parameters<typeof getSignatureFromTransaction>[0]);
   await solRpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed" }).send();
-  for (let i = 0; i < 60; i++) {
-    const s = (await solRpc.getSignatureStatuses([sig]).send()).value[0];
-    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) {
-      if (s.err) throw new Error("Couldn't set up your USDC account on Solana. Check you have enough SOL for the fee, then try again.");
-      return sig;
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  throw new Error("Couldn't confirm your USDC account on Solana in time. Wait a minute and try again.");
+  return confirmSolana(solRpc, sig, {
+    failed: "Couldn't set up your USDC account on Solana. Check you have enough SOL for the fee, then try again.",
+    slow: "Couldn't confirm your USDC account on Solana in time. Wait a minute and try again.",
+  });
 }
 
 async function solanaReceive(client: AppClient, messageHex: string, attestationHex: string): Promise<string> {
@@ -420,16 +410,10 @@ async function solanaReceive(client: AppClient, messageHex: string, attestationH
   const sig = getSignatureFromTransaction(signed as Parameters<typeof getSignatureFromTransaction>[0]);
   await solRpc.sendTransaction(getBase64EncodedWireTransaction(signed), {
     encoding: "base64", preflightCommitment: "confirmed" }).send();
-  for (let i = 0; i < 60; i++) {
-    const st = await solRpc.getSignatureStatuses([sig]).send();
-    const s = st.value[0];
-    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) {
-      if (s.err) throw new Error("Your USDC couldn't be received on Solana. Your money is safe. Try again.");
-      return sig;
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  throw new Error("Your USDC transfer on Solana wasn't confirmed in time. Check your wallet balance before trying again.");
+  return confirmSolana(solRpc, sig, {
+    failed: "Your USDC couldn't be received on Solana. Your money is safe. Try again.",
+    slow: "Your USDC transfer on Solana wasn't confirmed in time. Check your wallet balance before trying again.",
+  });
 }
 
 /** Finish a Stellar -> home transfer in the connected wallet (it pays the gas). */

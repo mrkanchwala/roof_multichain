@@ -6,7 +6,7 @@
 import nacl from "tweetnacl";
 import { StrKey } from "@stellar/stellar-sdk";
 import { POOL } from "../pool";
-import { postJson } from "../../../../shell/lib/http";
+import { pollJson, postJson } from "../../../../shell/lib/http";
 import { fromHex, sleep } from "../../../shared/poll";
 import { DOMAIN, sep53Message } from "./addresses";
 import type { HomeKind, Mode } from "./addresses";
@@ -27,9 +27,9 @@ export async function waitDeposit(kind: HomeKind, burnTx: string, onWait?: (m: s
   const deadline = Date.now() + MINT_WAIT_MS;
   while (Date.now() < deadline) {
     if (signal?.aborted) throw new Error("Stopped.");
-    const r = await postJson<{ status: string; identity?: string; account?: string; detail?: string }>(
+    const r = await pollJson<{ status: string; identity?: string; account?: string; detail?: string }>(
       api("/mint"), { source_domain: DOMAIN[kind], burn_tx: burnTx });
-    if (r.status === "done" && r.identity) return { identity: r.identity, account: r.account };
+    if (r?.status === "done" && r.identity) return { identity: r.identity, account: r.account };
     onWait?.("Waiting for Circle to confirm (usually under a minute)...");
     await sleep(MINT_POLL_MS);
   }

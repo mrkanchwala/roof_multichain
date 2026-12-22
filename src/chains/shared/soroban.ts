@@ -13,6 +13,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
+import { look } from "./poll";
 
 /** One pool's Stellar network: passphrase and RPCs, primary first. */
 export type SorobanNet = { passphrase: string; rpcs: string[] };
@@ -204,11 +205,11 @@ function resultCode(result?: xdr.TransactionResult): string {
 async function waitForTransaction(onRpc: OnRpc, hash: string, method: string): Promise<string> {
   const deadline = Date.now() + 45_000;
   while (Date.now() < deadline) {
-    const result = await onRpc((s) => s.getTransaction(hash));
-    if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+    const result = await look(() => onRpc((s) => s.getTransaction(hash)));
+    if (result?.status === rpc.Api.GetTransactionStatus.SUCCESS) {
       return hash;
     }
-    if (result.status === rpc.Api.GetTransactionStatus.FAILED) {
+    if (result?.status === rpc.Api.GetTransactionStatus.FAILED) {
       throw new Error(`${method}: rejected on chain (${resultCode(result.resultXdr)})`);
     }
     await new Promise((resolve) => setTimeout(resolve, 1_000));

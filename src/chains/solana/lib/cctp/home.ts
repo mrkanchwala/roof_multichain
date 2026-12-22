@@ -5,7 +5,7 @@
 // offers "Send home" whenever it holds anything, so stopping after the first signature loses nothing.
 import { POOL } from "../pool";
 import { fetchAccount } from "../program";
-import { postJson } from "../../../../shell/lib/http";
+import { pollJson } from "../../../../shell/lib/http";
 import { evmReceive } from "../../../shared/evm-cctp";
 import type { EvmSender } from "../../../shared/evm-cctp";
 import { sleep } from "../../../shared/poll";
@@ -38,8 +38,8 @@ type HomeMessage = { status: string; destination_domain?: number; message?: stri
 async function waitHomeMessage(homeTx: string, onWait?: (m: string) => void, waiting: string = WAIT_TEXT.evm): Promise<Required<HomeMessage>> {
   const deadline = Date.now() + HOME_WAIT_MS;
   while (Date.now() < deadline) {
-    const r = await postJson<HomeMessage>(`${POOL.apiBase}/relay/home`, { tx_signature: homeTx });
-    if (r.status === "ready" && r.message && r.attestation) return r as Required<HomeMessage>;
+    const r = await pollJson<HomeMessage>(`${POOL.apiBase}/relay/home`, { tx_signature: homeTx });
+    if (r?.status === "ready" && r.message && r.attestation) return r as Required<HomeMessage>;
     onWait?.(waiting);
     await sleep(HOME_POLL_MS);
   }

@@ -29,6 +29,7 @@ import { decodeAccount, decodeReturn, encodeIx, programErrorName } from "./idl";
 import {
   ATA_PROGRAM_ID, SYSTEM_PROGRAM_ID, SYSVAR_CLOCK_ID, SYSVAR_INSTRUCTIONS_ID, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID,
 } from "../../shared/solana-ids";
+import { confirmSolana } from "../../shared/solana-confirm";
 
 // The deployed site reads through its own /rpc (keys and failover stay on the server; the public
 // devnet RPC limits each IP). Local dev, tests and localnet use rpcUrl directly.
@@ -448,13 +449,8 @@ export async function send(wallet: Signer, ixs: Instruction[]): Promise<string> 
   } catch (e) {
     throw explain(e);
   }
-  for (let i = 0; i < 60; i++) {
-    const s = (await rpc.getSignatureStatuses([sig]).send()).value[0];
-    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) {
-      if (s.err) throw new Error("The transaction failed on-chain. Nothing moved. Try again.");
-      return sig;
-    }
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  throw new Error("The transaction wasn't confirmed in time. Check your wallet before trying again, so it doesn't happen twice.");
+  return confirmSolana(rpc, sig, {
+    failed: "The transaction failed on-chain. Nothing moved. Try again.",
+    slow: "The transaction wasn't confirmed in time. Check your wallet before trying again, so it doesn't happen twice.",
+  }, 1000);
 }
