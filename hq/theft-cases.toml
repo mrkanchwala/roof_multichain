@@ -1,7 +1,7 @@
 # The cases on the "Real theft or fake?" page (B64). Checked at build time by vite/theftCases.ts.
 #
-# Every case was scanned on the live site on 23 Dec 2026 (scanner release f9eb72b07038) and its answer matches the
-# truth. Cases the scanner refused or held are left out. After a scanner release, scan them all again: a visitor can
+# Every case was scanned twice on the live site on 23 Dec 2026 and gave the same, right answer both times. Cases the
+# scanner refused, held or changed its answer on are left out. After a scanner release, scan them all again: a visitor can
 # paste a case's transaction into the scanner on the same page and would see a different answer.
 # The scanner box lives on this page's last screen, so live = false also takes the scanner off the site.
 #
@@ -153,23 +153,6 @@ tx = "3BXKc5QQcjs7H3KBKwSej46ctq8A5YCniWhBBpeerpaDqp7Zx1NWS61qXDZGVvfkMm6hLhrEAs
 reason = "The thief’s address was made to look like part of Solana itself."
 report_url = "https://arxiv.org/abs/2505.04094"
 report_label = "Read the research paper"
-
-[[cases]]
-safu = "real"
-id = "poison-2"
-truth = "real"
-theft_type = "look-alike address"
-title = "I paid the wrong address"
-quote = "It looked just like the one I always use."
-staked_usd = 250
-staked_ago = "7 months ago"
-lost_usd = 2500
-lost_asset = "USDT"
-chain = "eth"
-tx = "0x5dabe1520b3c4afe7191559e8842c201c5317a639947c27e5ec6af87beec562f"
-reason = "A thief planted a look-alike address, and the owner copied it."
-report_url = "https://doi.org/10.1184/R1/29212703.v1"
-report_label = "See the list of confirmed thefts"
 
 [[cases]]
 safu = "fake"
