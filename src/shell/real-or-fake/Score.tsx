@@ -63,6 +63,7 @@ export function Score({ score, total, onAgain }: { score: number; total: number;
             </li>
           ))}
         </ol>
+        <p className="rf-fake-cost">{copy.fake_cost}</p>
       </section>
 
       <section className="rf-part">

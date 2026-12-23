@@ -38,6 +38,9 @@ share_text = "I got {score} of {total} right. Can you tell a real crypto theft f
 score_note = "We picked these examples and ran them through SAFU beforehand. No check catches everything."
 scan_title = "Test the scanner yourself"
 rules_title = "Passing the check is only one part."
+# Maximum stake 0.1% of the pool's limit x (5x, the lowest tier - the stake the faker gives up); game.test.ts checks it.
+# Wallets under 60 days or 10 transactions get no payout at all.
+fake_cost = "In a full pool, one fake from a newer wallet costs 0.4% at most. The scanner keeps fakes rare."
 next_lead = "And if a fake gets through? It’s one more claim. See how the pool handles claims."
 next_pool = "See how the pool pays"
 next_stake = "Stake"

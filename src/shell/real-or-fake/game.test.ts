@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { GAME } from "./config";
 import type { TheftCase, Truth } from "./config";
 import { newRound, score, withGuess } from "./game";
 
@@ -54,4 +56,11 @@ describe("score", () => {
     expect(score(round)).toBe(1);
     expect(withGuess(round, "fake")).toBe(round);
   });
+});
+
+it("the last line's cost of one fake matches the contract", () => {
+  const types = readFileSync("contracts/protection-pool/src/types.rs", "utf8");
+  const constant = (name: string) => Number(types.match(new RegExp(`pub const ${name}: i128 = (\\d+);`))?.[1]);
+  const pct = (constant("MAX_STAKE_BPS") * (constant("TIER_C_RATIO") - 1)) / 100;
+  expect(GAME.copy.fake_cost).toContain(` ${pct}% `);
 });
