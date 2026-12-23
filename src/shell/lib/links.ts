@@ -18,9 +18,9 @@ export const LINKS = {
 } as const;
 
 // Pages with their own address (B53, founder 2026-12-05, Liquidity added 12-14): /faq, /whitepaper,
-// /protocols, /integrate, /liquidity, so search engines index each one. About, Partners and the scan bar
+// /protocols, /integrate, /liquidity, /real-or-fake (B64), so search engines index each one. About and Partners
 // stay "#" sections of the home page.
-export type View = "main" | "faq" | "whitepaper" | "protocols" | "integrate" | "liquidity";
+export type View = "main" | "faq" | "whitepaper" | "protocols" | "integrate" | "liquidity" | "real_or_fake";
 export type PageView = Exclude<View, "main">;
 
 export const PAGE_PATH: Record<PageView, string> = {
@@ -29,7 +29,12 @@ export const PAGE_PATH: Record<PageView, string> = {
   protocols: "/protocols",
   integrate: "/integrate",
   liquidity: "/liquidity",
+  real_or_fake: "/real-or-fake",
 };
+
+// Set by the build (vite/theftCases.ts): the "Real theft or fake?" page exists only once its cases are live.
+declare const __REAL_OR_FAKE_ON__: boolean;
+export const PAGES_OFF: PageView[] = __REAL_OR_FAKE_ON__ ? [] : ["real_or_fake"];
 
 export const HOME_PATH = "/";
 
@@ -46,10 +51,11 @@ export function isHomePath(pathname: string): boolean {
   return trimPath(pathname) === HOME_PATH;
 }
 
-/** Address → page. Any unknown path shows the home page (the server sends the app for every path). */
-export function viewFromLocation(pathname: string): View {
+/** Address → page. Any unknown path, or a page that is off, shows the home page (the server sends the app
+ *  for every path). */
+export function viewFromLocation(pathname: string, off: PageView[] = PAGES_OFF): View {
   const path = trimPath(pathname);
-  const page = (Object.keys(PAGE_PATH) as PageView[]).find((v) => PAGE_PATH[v] === path);
+  const page = (Object.keys(PAGE_PATH) as PageView[]).find((v) => PAGE_PATH[v] === path && !off.includes(v));
   return page ?? "main";
 }
 
@@ -69,6 +75,10 @@ const OLD_HASH: Record<string, PageView> = {
   "#integrate": "integrate",
   "#liquidity": "liquidity",
 };
+// The scan bar (M34) left the home page for the last screen of /real-or-fake (B64, founder 23 Dec). "/#scan" (X campaign
+// links) opens that page with the box already showing, focused.
+export const SCAN_ID = "scan";
+export const SCAN_HASH = `#${SCAN_ID}`;
 const OLD_FAQ_ANSWER = "#faq/";
 const OLD_LIQUIDITY_STATE = "#liquidity/";
 
@@ -77,18 +87,15 @@ export function movedFromHash(hash: string): { path: string; hash: string } | nu
   if (hash.startsWith(OLD_FAQ_ANSWER)) return { path: PAGE_PATH.faq, hash: `#${hash.slice(OLD_FAQ_ANSWER.length)}` };
   if (hash.startsWith(OLD_LIQUIDITY_STATE))
     return { path: PAGE_PATH.liquidity, hash: `#${hash.slice(OLD_LIQUIDITY_STATE.length)}` };
+  if (hash === SCAN_HASH) return { path: PAGE_PATH.real_or_fake, hash };
   const page = OLD_HASH[hash];
   return page ? { path: PAGE_PATH[page], hash: "" } : null;
 }
 
-/** A home-page section ("about", "partners", "scan"), reachable from any page. */
+/** A home-page section ("about", "partners"), reachable from any page. */
 export function homeSectionHref(id: string): string {
   return `${HOME_PATH}#${id}`;
 }
-
-// The hero scan bar (M34): "#scan" scrolls to it and focuses the box (X campaign links). A main-page section.
-export const SCAN_ID = "scan";
-export const SCAN_HASH = `#${SCAN_ID}`;
 
 // One FAQ answer, linked from the stake panel (B19): "/faq#<id>" opens the FAQ at that answer.
 export const FAQ_ANSWER = { whichWallet: "which-wallet", addCovered: "add-covered" } as const;

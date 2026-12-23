@@ -6,9 +6,8 @@ import { PartnersSection } from "./shell/components/PartnersSection";
 import { Whitepaper } from "./shell/components/Whitepaper";
 import { Protocols } from "./shell/components/Protocols";
 import { Faq } from "./shell/components/Faq";
-import { ScanBar } from "./shell/components/ScanBar";
 import { SITE } from "./shell/lib/site";
-import { HOME_PATH, SCAN_ID, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
+import { HOME_PATH, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
 import type { View } from "./shell/lib/links";
 import type { ChainAdapter, PoolTab } from "./chains/types";
 import { CHAIN_LOGO } from "./shell/components/Icons";
@@ -17,6 +16,9 @@ import { CHAIN_LOGO } from "./shell/components/Icons";
 const Liquidity = lazy(() => import("./shell/liquidity/Liquidity"));
 // The partner page (/integrate): its own chunk, loaded only when opened.
 const Integrate = lazy(() => import("./shell/integrate/Integrate"));
+
+// "Real theft or fake?" (/real-or-fake, B64): its own chunk, loaded only when opened.
+const RealOrFake = lazy(() => import("./shell/real-or-fake/RealOrFake"));
 
 // The four dapp tabs every pool has (2026-09-24); each adapter supplies the panel behind a tab.
 const TABS: { id: PoolTab; label: string }[] = [
@@ -30,7 +32,7 @@ const TABS: { id: PoolTab; label: string }[] = [
 const HOME_TITLE = document.title;
 
 // Sections of the main page that have their own nav link (the hash stays on the main view).
-const MAIN_SECTIONS = ["about", "partners", SCAN_ID];
+const MAIN_SECTIONS = ["about", "partners"];
 
 /** An old "#faq"-style address on the home page → its own page (B53), without adding a history entry. */
 function redirectOldHash() {
@@ -54,7 +56,7 @@ function appLinkTarget(e: MouseEvent): URL | null {
   return url;
 }
 
-/** Address → page (/faq, /whitepaper, /protocols, /integrate, /liquidity; old # links redirect), so each page can be
+/** Address → page (/faq, /whitepaper, /protocols, /integrate, /liquidity, /real-or-fake; old # links redirect), so each page can be
  *  linked and indexed and back works. `go` moves to another address inside the app. */
 function useView(): [View, (href: string) => void] {
   const [nav, setNav] = useState(() => {
@@ -184,12 +186,26 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
     );
   }
 
+  if (view === "real_or_fake") {
+    return (
+      <>
+        <Badge />
+        {header}
+        <Suspense fallback={null}>
+          <RealOrFake />
+        </Suspense>
+        <SiteFooter />
+      </>
+    );
+  }
+
   if (view !== "main") {
     return (
       <>
         <Badge />
         {header}
         <ExplainerPage view={view} onBack={backToApp} />
+        <SiteFooter />
       </>
     );
   }
@@ -199,23 +215,16 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
       <Badge />
       {header}
 
-      {/* B52 spec §8, founder 16 Dec: the pitch on the left, the scanner on the right; the pool box in one
+      {/* Founder 23 Dec (B64): the pitch runs the full width, the scanner is on /real-or-fake; the pool box in one
           narrower centred column with the chain logos floating at its left; no reading links under the box (the header has FAQ and
           Whitepaper). No short "What is SAFU?" or pool-numbers section: the About section says it and the box
           shows the numbers. Stacked on a phone. */}
       <section className="hero">
-        <div className="wrap hero-grid">
-          <div className="hero-pitch">
-            <h1>
-              {SITE.hero.headline}
-              <br />
-              <em>{SITE.hero.accent}</em>
-            </h1>
-            <p className="hero-tagline">{SITE.hero.tagline}</p>
-          </div>
-          <div className="hero-scan">
-            <ScanBar />
-          </div>
+        <div className="wrap">
+          <h1>
+            {SITE.hero.headline} <em>{SITE.hero.accent}</em>
+          </h1>
+          <p className="hero-tagline">{SITE.hero.tagline}</p>
         </div>
       </section>
 

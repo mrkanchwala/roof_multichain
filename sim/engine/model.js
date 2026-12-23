@@ -248,6 +248,8 @@ function payClaims(p) {
     if (c.streamed >= c.entitlement - 1e-6) {
       c.status = 'done';
       p.m.claimsPaid += 1;
+      // Joins the same budget as the monthly inflow. Nobody new joins in a panic, so nothing is saved up for later.
+      if (!panic(p)) p.inflowCarry = (p.inflowCarry || 0) + p.a.newStakePerPayout;
       p.m.daysToPaid.push(p.day - c.theftDay);
       p.m.paidLog.push({ theft: c.theftDay, staked: c.staker.day, done: p.day });
     }

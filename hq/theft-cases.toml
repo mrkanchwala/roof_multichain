@@ -1,0 +1,260 @@
+# The cases on the "Real theft or fake?" page (B64). Checked at build time by vite/theftCases.ts.
+#
+# Every case was scanned twice on the live site on 23 Dec 2026 and gave the same, right answer both times. Cases the
+# scanner refused, held or changed its answer on are left out. After a scanner release, scan them all again: a visitor can
+# paste a case's transaction into the scanner on the same page and would see a different answer.
+# The scanner box lives on this page's last screen, so live = false also takes the scanner off the site.
+#
+# A real case (no `placeholder` line) needs:
+#   id            short and unique
+#   truth         "real" or "fake" (fake = no theft: an ordinary transfer, or one we staged with our own wallets)
+#   theft_type    for our own mix of cases, never shown
+#   title, quote  the story, written by us
+#   staked_usd, staked_ago, lost_usd, lost_asset
+#   chain, tx     "eth", "solana" or "stellar", and the full transaction id
+#   safu          the live scan's own answer, "real" or "fake". It must match the truth; leave out held cases.
+#   reason        one line shown with the answer
+#   report_url, report_label   real thefts only: a public report, or a public hacker label
+
+live = true
+
+[[cases]]
+safu = "real"
+id = "trust-1"
+truth = "real"
+theft_type = "stolen recovery words"
+title = "My wallet was emptied on Christmas"
+quote = "I hadn’t signed anything."
+staked_usd = 150
+staked_ago = "6 months ago"
+lost_usd = 1163
+lost_asset = "USDC"
+chain = "eth"
+tx = "0x068b48ad15ee07666666e384a1dbb8cda216b44cb2373e54ca9c73628cc8544d"
+reason = "A tampered update of a browser wallet leaked the recovery words."
+report_url = "https://trustwallet.com/blog/company/trust-wallet-browser-extension-v268-incident-community-update"
+report_label = "Read Trust Wallet's report"
+
+[[cases]]
+safu = "real"
+id = "trust-2"
+truth = "real"
+theft_type = "stolen recovery words"
+title = "My ETH left without me"
+quote = "I only opened my wallet, like every day."
+staked_usd = 100
+staked_ago = "5 months ago"
+lost_usd = 1039
+lost_asset = "ETH"
+chain = "eth"
+tx = "0x0796509300f360ffaad73260b452ae6c94fc63d40997cf90a81f1e9c94414f70"
+reason = "A tampered update of a browser wallet leaked the recovery words."
+report_url = "https://trustwallet.com/blog/company/trust-wallet-browser-extension-v268-incident-community-update"
+report_label = "Read Trust Wallet's report"
+
+[[cases]]
+safu = "real"
+id = "ledger-1"
+truth = "real"
+theft_type = "bad approval"
+title = "My savings went while I was at work"
+quote = "I only connected my wallet to one app."
+staked_usd = 180
+staked_ago = "10 months ago"
+lost_usd = 2333
+lost_asset = "USDC"
+chain = "eth"
+tx = "0x41f8871ad1f0e9f4bf76819411db38e7869fc9704187b364c1d8a2c36f18293c"
+reason = "Thieves slipped bad code into real apps, and one approval gave them the tokens."
+report_url = "https://www.ledger.com/blog/security-incident-report"
+report_label = "Read Ledger's report"
+
+[[cases]]
+safu = "real"
+id = "ledger-2"
+truth = "real"
+theft_type = "bad approval"
+title = "An app I trust took my dollars"
+quote = "I had used that site many times."
+staked_usd = 300
+staked_ago = "8 months ago"
+lost_usd = 4393
+lost_asset = "USDC"
+chain = "eth"
+tx = "0x4c125ddb2bc6f24fff17a7bcf87d62842d78665cf4a898d4b7c37f76ee5db3ca"
+reason = "Thieves slipped bad code into real apps, and one approval gave them the tokens."
+report_url = "https://www.ledger.com/blog/security-incident-report"
+report_label = "Read Ledger's report"
+
+[[cases]]
+safu = "real"
+id = "ledger-3"
+truth = "real"
+theft_type = "bad approval"
+title = "I connected my wallet and lost it all"
+quote = "The site was the real one, I checked."
+staked_usd = 120
+staked_ago = "4 months ago"
+lost_usd = 1536
+lost_asset = "USDC"
+chain = "eth"
+tx = "0xa25f24372db0736a3718a2753ec8b95130f77d07c9723bd47c670344baccd4b2"
+reason = "Thieves slipped bad code into real apps, and one approval gave them the tokens."
+report_url = "https://www.ledger.com/blog/security-incident-report"
+report_label = "Read Ledger's report"
+
+[[cases]]
+safu = "real"
+id = "angel-1"
+truth = "real"
+theft_type = "fake site"
+title = "I pressed one button and my ETH was gone"
+quote = "I thought I was signing in to a new app."
+staked_usd = 80
+staked_ago = "7 months ago"
+lost_usd = 566
+lost_asset = "ETH"
+chain = "eth"
+tx = "0x05e1c27dbd01cc5a483d62feb434804f2e10c3262645cf263d74dabc9b58118e"
+reason = "The wallet’s owner sent the ETH to a known thief’s contract, set up for fake sites."
+report_url = "https://etherscan.io/address/0x0000626d6DC72989e3809920C67D01a7fe030000"
+report_label = "See the thief's label on Etherscan"
+
+[[cases]]
+safu = "real"
+id = "angel-2"
+truth = "real"
+theft_type = "fake site"
+title = "A website cheated me"
+quote = "It looked just like the real page."
+staked_usd = 90
+staked_ago = "5 months ago"
+lost_usd = 921
+lost_asset = "ETH"
+chain = "eth"
+tx = "0x08dc62bc1a6528cf9eb0ad0a6e5b30e8c51915e63a05e25104e7fd9f927bef9d"
+reason = "The wallet’s owner sent the ETH to a known thief’s contract, set up for fake sites."
+report_url = "https://etherscan.io/address/0x0000626d6DC72989e3809920C67D01a7fe030000"
+report_label = "See the thief's label on Etherscan"
+
+[[cases]]
+safu = "real"
+id = "solphish-1"
+truth = "real"
+theft_type = "fake site on Solana"
+title = "My SOL vanished in a second"
+quote = "The message in my wallet looked official."
+staked_usd = 75
+staked_ago = "6 months ago"
+lost_usd = 587
+lost_asset = "SOL"
+chain = "solana"
+tx = "3BXKc5QQcjs7H3KBKwSej46ctq8A5YCniWhBBpeerpaDqp7Zx1NWS61qXDZGVvfkMm6hLhrEAsVXgjjBtaM88HTa"
+reason = "The thief’s address was made to look like part of Solana itself."
+report_url = "https://arxiv.org/abs/2505.04094"
+report_label = "Read the research paper"
+
+[[cases]]
+safu = "fake"
+id = "aave-1"
+truth = "fake"
+theft_type = "deposit"
+title = "My dollars are gone"
+quote = "I never approved anything."
+staked_usd = 90
+staked_ago = "5 months ago"
+lost_usd = 646
+lost_asset = "USDC"
+chain = "eth"
+tx = "0x20f7f364d6d146b1d87f91dbcf357bc0a301e37d462423af412baaa543af526c"
+reason = "No theft. The owner put the USDC into Aave, a lending app."
+
+[[cases]]
+safu = "fake"
+id = "aave-2"
+truth = "fake"
+theft_type = "deposit"
+title = "They cleaned out my savings"
+quote = "I noticed it the next morning."
+staked_usd = 220
+staked_ago = "8 months ago"
+lost_usd = 3087
+lost_asset = "USDC"
+chain = "eth"
+tx = "0x924f7c771d5642d302114413654d7edcfd027427b4e71c74964a00fdaf50a58f"
+reason = "No theft. The owner put the USDC into Aave, a lending app."
+
+[[cases]]
+safu = "fake"
+id = "aave-3"
+truth = "fake"
+theft_type = "deposit"
+title = "A bad approval cost me everything"
+quote = "I only wanted to try a new app."
+staked_usd = 160
+staked_ago = "6 months ago"
+lost_usd = 2159
+lost_asset = "USDC"
+chain = "eth"
+tx = "0x40a5d0313b2ab7eba35b2793d0e48755004273dd20cab5dca02eb1a647ef36a3"
+reason = "No theft. The owner put the USDC into Aave, a lending app."
+
+[[cases]]
+safu = "fake"
+id = "aave-4"
+truth = "fake"
+theft_type = "deposit"
+title = "A fake helper tricked me"
+quote = "They sounded so professional."
+staked_usd = 100
+staked_ago = "4 months ago"
+lost_usd = 1064
+lost_asset = "USDC"
+chain = "eth"
+tx = "0xff58abc132a9458b6398aa8b2f732c5fa04af7b0fa98bcfcf5fba9a2a1997d2c"
+reason = "No theft. The owner put the USDC into Aave, a lending app."
+
+[[cases]]
+safu = "fake"
+id = "lido-1"
+truth = "fake"
+theft_type = "deposit"
+title = "Somebody got hold of my key"
+quote = "I kept it in a notes app."
+staked_usd = 130
+staked_ago = "7 months ago"
+lost_usd = 1094
+lost_asset = "ETH"
+chain = "eth"
+tx = "0xeed5a17cdf22d3c088e4bd6e4ae6dc6b63ebe820de523363251b4b929c8f97da"
+reason = "No theft. The owner staked the ETH with Lido."
+
+[[cases]]
+safu = "fake"
+id = "lido-2"
+truth = "fake"
+theft_type = "deposit"
+title = "My ETH left while I was asleep"
+quote = "My phone was next to me all night."
+staked_usd = 140
+staked_ago = "5 months ago"
+lost_usd = 1719
+lost_asset = "ETH"
+chain = "eth"
+tx = "0x636596a2f1348ca7bcea308f30d284f70a48f9fe3cc2ba57b323c019174a8781"
+reason = "No theft. The owner staked the ETH with Lido."
+
+[[cases]]
+safu = "fake"
+id = "transfer-1"
+truth = "fake"
+theft_type = "plain transfer"
+title = "A stranger emptied my wallet"
+quote = "I clicked a link a friend sent me."
+staked_usd = 70
+staked_ago = "6 months ago"
+lost_usd = 500
+lost_asset = "ETH"
+chain = "eth"
+tx = "0x09e625998f6fca8068a82dced5d16fa411778f143336e24c2f069d81a7c20540"
+reason = "No theft. An ordinary transfer, signed by the owner."

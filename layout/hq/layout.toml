@@ -17,7 +17,7 @@ device_scale_factor = 1
 
 [site]
 # The real site build (dist/), loaded page by page. Its reads go to the live chains as usual (read-only).
-pages = ["/", "/?chain=solana", "/faq", "/whitepaper", "/protocols", "/integrate", "/liquidity"]
+pages = ["/", "/?chain=solana", "/faq", "/whitepaper", "/protocols", "/integrate", "/liquidity", "/real-or-fake"]
 # Milliseconds a page may keep loading data before its screenshot.
 settle_ms = 4000
 

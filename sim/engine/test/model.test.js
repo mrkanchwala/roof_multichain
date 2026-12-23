@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, check, SETTINGS } from '../settings.js';
 import { assumptionDefaults, checkAssumptions } from '../assumptions.js';
-import { simulate, runMany, bandPct, dripDays, ceiling, safeRegion } from '../model.js';
+import { simulate, runMany, bandPct, dripDays, ceiling, safeRegion, PANIC_DAYS } from '../model.js';
 
 const S = defaults();
 const A = { ...assumptionDefaults(), runs: 10 };
@@ -103,4 +103,21 @@ test('safe-region grid has one cell per pair', () => {
   const g = safeRegion(S, { ...A, years: 1 }, [0.5, 5], [0, 10], 3);
   assert.equal(g.length, 2);
   assert.equal(g[0].length, 2);
+});
+
+test('new stake per real payout: off by default, brings stakers in when set', () => {
+  assert.equal(A.newStakePerPayout, 0);
+  const world = { ...A, theftPctYear: 5, startFillPct: 20, inflowPctMonth: 0 };
+  const off = simulate(S, world, 7);
+  const on = simulate(S, { ...world, newStakePerPayout: 5000 }, 7);
+  assert.ok(off.claimsPaid > 0);
+  assert.ok(on.series.at(-1).stakers > off.series.at(-1).stakers);
+});
+
+test('new stake per real payout: nobody joins during a panic', () => {
+  // Panic covers the whole run after day 1, so the slider must change nothing.
+  const world = { ...A, years: 1, theftPctYear: 5, startFillPct: 20, inflowPctMonth: 0, panicDay: 1 };
+  const last = 1 + PANIC_DAYS - 1;
+  const stakers = (n) => simulate(S, { ...world, newStakePerPayout: n }, 7).series.filter((d) => d.day <= last).map((d) => d.stakers);
+  assert.deepEqual(stakers(5000), stakers(0));
 });

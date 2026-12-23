@@ -1,0 +1,57 @@
+# "Real theft or fake?" page (B64, founder 23 Dec 2026): settings and copy. The cases: hq/theft-cases.toml.
+# Loaded at build time by vite/theftCases.ts as __REAL_OR_FAKE__; a missing key fails the build.
+
+[rules]
+cards_per_round = 5
+# The page can't go live with fewer cases than this on either side.
+min_per_side = 7
+# Three games of five with no repeat.
+min_total = 15
+min_usd = 500
+max_usd = 5000
+# Phrases the cards do not use (copy style).
+banned_phrases = ["went to", "in one transfer"]
+
+# Transaction page per chain; {tx} is the transaction id. A case's chain must be one of these.
+[explorers]
+eth = "https://etherscan.io/tx/{tx}"
+solana = "https://solscan.io/tx/{tx}"
+stellar = "https://stellar.expert/explorer/public/tx/{tx}"
+
+[copy]
+title = "Real theft or fake?"
+lead = "Five people say their crypto was stolen. Some thefts are real, some never happened. Can you tell which?"
+start = "Start"
+start_note = "We wrote the stories. The transactions are real, and you can check each one after you guess."
+placeholder_note = "Preview: these cases have not been through the live scan yet."
+ask = "Real or fake?"
+truth_real = "It was real."
+truth_fake = "It was fake."
+verdict_pending = "Not added yet"
+tx_link = "See the transaction"
+score_line = "Hard to tell, right? SAFU checks every claim on-chain, with no vote."
+score_line_perfect = "You got them all. SAFU checks every claim on-chain, with no vote."
+again = "Play 5 more"
+share = "Share my score"
+share_done = "Copied"
+share_text = "I got {score} of {total} right. Can you tell a real crypto theft from a fake one?"
+score_note = "We picked these examples and ran them through SAFU beforehand. No check catches everything."
+scan_title = "Test the scanner yourself"
+rules_title = "Passing the check is only one part."
+next_lead = "And if a fake gets through? It’s one more claim. See how the pool handles claims."
+next_pool = "See how the pool pays"
+next_stake = "Stake"
+
+# The pool's own rules, in plain words (contracts/protection-pool/src/types.rs: TIME_GATE, COOLDOWN, PENALTY_LOCK_LEDGERS).
+[[steps]]
+name = "90 days"
+text = "No payout until your stake is 90 days old."
+[[steps]]
+name = "7 days"
+text = "A cooldown before any money moves. Then it’s paid out bit by bit."
+[[steps]]
+name = "Once"
+text = "One paid claim per address. You give up the stake, and that address can never stake again."
+[[steps]]
+name = "365 days"
+text = "Get caught with a fake claim after it’s approved, and your stake is locked for 365 days."
