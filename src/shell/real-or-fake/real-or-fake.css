@@ -200,6 +200,12 @@
   color: var(--text-muted);
 }
 
+.rf-fake-cost {
+  max-width: 760px;
+  padding-top: var(--sp-16);
+  border-top: 1px solid var(--border);
+}
+
 @media (max-width: 760px) {
   .rf {
     padding-top: var(--sp-32);
