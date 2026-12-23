@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { LinkedInIcon, TelegramIcon, XIcon } from "./Icons";
-import { HOME_PATH, LINKS, LIQUIDITY_HREF, PAGE_PATH, homeSectionHref } from "../lib/links";
-import type { View } from "../lib/links";
+import { HOME_PATH, LINKS, LIQUIDITY_HREF, PAGES_OFF, PAGE_PATH, homeSectionHref } from "../lib/links";
+import type { PageView, View } from "../lib/links";
 
-const NAV: { label: string; href: string; view?: View; external?: boolean }[] = [
-  { label: "FAQ", href: PAGE_PATH.faq, view: "faq" },
-  { label: "Whitepaper", href: PAGE_PATH.whitepaper, view: "whitepaper" },
-  { label: "Liquidity", href: LIQUIDITY_HREF, view: "liquidity" },
+// Order: founder 23 Dec (B64). FAQ, Whitepaper and Feedback are in the footer of every page.
+const NAV: { label: string; href: string; view?: PageView }[] = [
   { label: "About", href: homeSectionHref("about") },
-  { label: "For protocols", href: PAGE_PATH.protocols, view: "protocols" },
+  { label: "Liquidity", href: LIQUIDITY_HREF, view: "liquidity" },
+  { label: "Real or fake?", href: PAGE_PATH.real_or_fake, view: "real_or_fake" },
+  { label: "Protocols", href: PAGE_PATH.protocols, view: "protocols" },
   { label: "Partners", href: homeSectionHref("partners") },
-  { label: "Feedback", href: LINKS.feedback, external: true },
 ];
+const SHOWN = NAV.filter((n) => !n.view || !PAGES_OFF.includes(n.view));
 
 const EXT = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -31,13 +31,12 @@ export function SiteHeader({ wallet, view }: { wallet: ReactNode; view: View }) 
     return () => document.removeEventListener("mousedown", onDown);
   }, [menuOpen]);
 
-  const links = NAV.map((n) => (
+  const links = SHOWN.map((n) => (
     <a
       key={n.label}
       href={n.href}
       className={n.view && n.view === view ? "active" : undefined}
       onClick={() => setMenuOpen(false)}
-      {...(n.external ? EXT : {})}
     >
       {n.label}
     </a>

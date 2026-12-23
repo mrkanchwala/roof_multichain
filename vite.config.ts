@@ -4,6 +4,7 @@ import { parse as parseToml } from 'smol-toml'
 import { defineConfig } from 'vite'
 import { configDefaults } from 'vitest/config'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
+import { theftPage } from './vite/theftCases.ts'
 
 // The pool's ONE network switch (C1, 2026-09-29): SAFU_POOL_NETWORK=testnet|mainnet picks
 // config/pool.<network>.json, the same file the backend reads (backend/pool_net.py). No default for a
@@ -28,7 +29,7 @@ const SITE_KEYS = {
   site: ['name', 'url', 'icon', 'walletconnect_project_id'],
   hero: ['headline', 'accent', 'tagline'],
   links: ['feedback', 'x', 'telegram', 'linkedin', 'github', 'bd_intake', 'calendly', 'telegram_bd'],
-  pages: ['faq', 'whitepaper', 'protocols', 'integrate', 'liquidity'],
+  pages: ['faq', 'whitepaper', 'protocols', 'integrate', 'liquidity', 'real_or_fake'],
   integrate: ['cover_after', 'max_covered', 'max_claim_txs', 'proof_window'],
   chains: ['enabled', 'default'],
   proof: ['poll_secs', 'poll_secs_manual', 'path'],
@@ -86,6 +87,14 @@ function liquidityConfig() {
   return cfg
 }
 
+// "Real theft or fake?" page (B64). Off in a normal build until hq/theft-cases.toml says live = true;
+// `npm run dev`, the tests and SAFU_REAL_OR_FAKE_PREVIEW=1 show it with its placeholder cases.
+function realOrFake(mode: string) {
+  const read = (rel: string) => parseToml(readFileSync(new URL(rel, import.meta.url), 'utf8')) as Record<string, unknown>
+  const preview = mode !== 'production' || process.env.SAFU_REAL_OR_FAKE_PREVIEW === '1'
+  return theftPage(read('./hq/real-or-fake.toml'), read('./hq/theft-cases.toml'), preview)
+}
+
 // The Solana pool (B42): config/solana.<cluster>.json (hq/site.toml [chains.solana]) + the deployed program's pinned IDL (config/solana.idl.json,
 // the same two files its claim API reads) are baked in only when hq/site.toml
 // enables Solana. __CHAIN_SOLANA__ is a build constant, so with Solana off the registry's import is dead
@@ -129,6 +138,7 @@ function solanaPoolFile(read: (rel: string) => any, cluster: string, apiBase: st
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const site = siteConfig()
+  const game = realOrFake(mode)
   return {
   // Served from the safustaking.com domain root (since 2026-09-25;
   // the older T3 site lives at /t3). Asset URLs are
@@ -143,6 +153,8 @@ export default defineConfig(({ mode }) => {
     __POOL__: JSON.stringify(poolConfig(mode)),
     __SITE__: JSON.stringify(site),
     __LIQ__: JSON.stringify(liquidityConfig()),
+    __REAL_OR_FAKE__: JSON.stringify(game.page),
+    __REAL_OR_FAKE_ON__: JSON.stringify(game.on),
     ...solanaDefines(site.chains as { enabled: string[]; solana?: { cluster?: string } }),
   },
   server: {

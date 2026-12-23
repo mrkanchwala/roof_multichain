@@ -18,6 +18,9 @@ const Liquidity = lazy(() => import("./shell/liquidity/Liquidity"));
 // The partner page (/integrate): its own chunk, loaded only when opened.
 const Integrate = lazy(() => import("./shell/integrate/Integrate"));
 
+// "Real theft or fake?" (/real-or-fake, B64): its own chunk, loaded only when opened.
+const RealOrFake = lazy(() => import("./shell/real-or-fake/RealOrFake"));
+
 // The four dapp tabs every pool has (2026-09-24); each adapter supplies the panel behind a tab.
 const TABS: { id: PoolTab; label: string }[] = [
   { id: "stake", label: "Stake" },
@@ -54,7 +57,7 @@ function appLinkTarget(e: MouseEvent): URL | null {
   return url;
 }
 
-/** Address → page (/faq, /whitepaper, /protocols, /integrate, /liquidity; old # links redirect), so each page can be
+/** Address → page (/faq, /whitepaper, /protocols, /integrate, /liquidity, /real-or-fake; old # links redirect), so each page can be
  *  linked and indexed and back works. `go` moves to another address inside the app. */
 function useView(): [View, (href: string) => void] {
   const [nav, setNav] = useState(() => {
@@ -184,12 +187,26 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
     );
   }
 
+  if (view === "real_or_fake") {
+    return (
+      <>
+        <Badge />
+        {header}
+        <Suspense fallback={null}>
+          <RealOrFake />
+        </Suspense>
+        <SiteFooter />
+      </>
+    );
+  }
+
   if (view !== "main") {
     return (
       <>
         <Badge />
         {header}
         <ExplainerPage view={view} onBack={backToApp} />
+        <SiteFooter />
       </>
     );
   }

@@ -52,6 +52,7 @@ whitepaper = "Whitepaper | SAFU Staking"
 protocols = "For protocols | SAFU Staking"
 integrate = "Integrate SAFU | SAFU Staking"
 liquidity = "Liquidity | SAFU Staking"
+real_or_fake = "Real theft or fake? | SAFU Staking"
 
 [integrate]
 # "Integrate SAFU" page (/integrate). Rule values SAFU's backend decides. The ones the pool decides

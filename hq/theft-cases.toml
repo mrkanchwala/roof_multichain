@@ -1,0 +1,228 @@
+# The cases on the "Real theft or fake?" page (B64). Checked at build time by vite/theftCases.ts.
+#
+# ALL CASES BELOW ARE PLACEHOLDERS (founder 23 Dec: build the page first, add the real ones after).
+# To go live: replace every placeholder with a checked case, then set live = true. While live = false the
+# site has no such page and no nav link; `npm run dev` or SAFU_REAL_OR_FAKE_PREVIEW=1 shows it.
+#
+# A real case (no `placeholder` line) needs:
+#   id            short and unique
+#   truth         "real" or "fake" (fake = no theft: an ordinary transfer, or one we staged with our own wallets)
+#   theft_type    for our own mix of cases, never shown
+#   title, quote  the story, written by us
+#   staked_usd, staked_ago, lost_usd, lost_asset
+#   chain, tx     "eth", "solana" or "stellar", and the full transaction id
+#   safu          the live scan's own answer, "real" or "fake". It must match the truth; leave out held cases.
+#   reason        one line shown with the answer
+#   report_url, report_label   real thefts only: a public report, or a public hacker label
+
+live = false
+
+[[cases]]
+placeholder = true
+id = "placeholder-1"
+truth = "real"
+theft_type = "fake airdrop"
+title = "My wallet was emptied overnight"
+quote = "I clicked a fake airdrop link."
+staked_usd = 100
+staked_ago = "5 months ago"
+lost_usd = 2400
+lost_asset = "USDC"
+chain = "eth"
+reason = "Signing on a fake airdrop page handed over the tokens."
+
+[[cases]]
+placeholder = true
+id = "placeholder-2"
+truth = "real"
+theft_type = "look-alike address"
+title = "I paid the wrong address"
+quote = "It looked just like the one I always use."
+staked_usd = 150
+staked_ago = "7 months ago"
+lost_usd = 1900
+lost_asset = "USDC"
+chain = "eth"
+reason = "A scammer planted a look-alike address, and the owner copied it."
+
+[[cases]]
+placeholder = true
+id = "placeholder-3"
+truth = "real"
+theft_type = "leaked key"
+title = "Everything left while I was asleep"
+quote = "I kept my recovery words in a notes app."
+staked_usd = 80
+staked_ago = "4 months ago"
+lost_usd = 3100
+lost_asset = "SOL"
+chain = "solana"
+reason = "Someone else had the recovery words."
+
+[[cases]]
+placeholder = true
+id = "placeholder-4"
+truth = "real"
+theft_type = "fake support"
+title = "Support helped me, then my coins were gone"
+quote = "They asked me to verify my wallet."
+staked_usd = 200
+staked_ago = "6 months ago"
+lost_usd = 4200
+lost_asset = "XLM"
+chain = "stellar"
+reason = "The support account was run by a scammer."
+
+[[cases]]
+placeholder = true
+id = "placeholder-5"
+truth = "real"
+theft_type = "bad approval"
+title = "My tokens left without me"
+quote = "I had not touched that wallet in weeks."
+staked_usd = 120
+staked_ago = "8 months ago"
+lost_usd = 850
+lost_asset = "USDT"
+chain = "eth"
+reason = "An old approval let someone else take the tokens."
+
+[[cases]]
+placeholder = true
+id = "placeholder-6"
+truth = "fake"
+theft_type = "self transfer"
+title = "I was hacked on holiday"
+quote = "I only saw it when I got home."
+staked_usd = 100
+staked_ago = "3 months ago"
+lost_usd = 1500
+lost_asset = "USDC"
+chain = "eth"
+reason = "We staged it. Both wallets were ours."
+
+[[cases]]
+placeholder = true
+id = "placeholder-7"
+truth = "fake"
+theft_type = "fake phishing"
+title = "A mint page took everything"
+quote = "It was a link in a group chat."
+staked_usd = 250
+staked_ago = "5 months ago"
+lost_usd = 2800
+lost_asset = "SOL"
+chain = "solana"
+reason = "We staged it. Both wallets were ours."
+
+[[cases]]
+placeholder = true
+id = "placeholder-8"
+truth = "fake"
+theft_type = "fake leaked key"
+title = "Someone got my key"
+quote = "I think my laptop had a virus."
+staked_usd = 90
+staked_ago = "4 months ago"
+lost_usd = 700
+lost_asset = "USDC"
+chain = "stellar"
+reason = "We staged it. Both wallets were ours."
+
+[[cases]]
+placeholder = true
+id = "placeholder-9"
+truth = "fake"
+theft_type = "fake look-alike"
+title = "I copied a bad address"
+quote = "I was in a hurry."
+staked_usd = 180
+staked_ago = "9 months ago"
+lost_usd = 3600
+lost_asset = "ETH"
+chain = "eth"
+reason = "We staged it. Both wallets were ours."
+
+[[cases]]
+placeholder = true
+id = "placeholder-10"
+truth = "fake"
+theft_type = "fake support"
+title = "A fake helper tricked me"
+quote = "They sounded so professional."
+staked_usd = 140
+staked_ago = "6 months ago"
+lost_usd = 4700
+lost_asset = "USDC"
+chain = "solana"
+reason = "We staged it. Both wallets were ours."
+
+[[cases]]
+placeholder = true
+id = "placeholder-11"
+truth = "real"
+theft_type = "fake app"
+title = "I installed the wrong app"
+quote = "It had the same logo."
+staked_usd = 110
+staked_ago = "4 months ago"
+lost_usd = 1300
+lost_asset = "USDT"
+chain = "eth"
+reason = "The app was a copy made by a scammer."
+
+[[cases]]
+placeholder = true
+id = "placeholder-12"
+truth = "real"
+theft_type = "fake job"
+title = "The job interview was a trap"
+quote = "They sent me a file to open."
+staked_usd = 160
+staked_ago = "6 months ago"
+lost_usd = 2200
+lost_asset = "ETH"
+chain = "eth"
+reason = "The file stole the wallet's key."
+
+[[cases]]
+placeholder = true
+id = "placeholder-13"
+truth = "real"
+theft_type = "bad extension"
+title = "My browser wallet was drained"
+quote = "I had only updated it."
+staked_usd = 130
+staked_ago = "5 months ago"
+lost_usd = 980
+lost_asset = "ETH"
+chain = "eth"
+reason = "A tampered update leaked the recovery words."
+
+[[cases]]
+placeholder = true
+id = "placeholder-14"
+truth = "fake"
+theft_type = "plain transfer"
+title = "My savings disappeared"
+quote = "I noticed it the next morning."
+staked_usd = 170
+staked_ago = "7 months ago"
+lost_usd = 2650
+lost_asset = "XLM"
+chain = "stellar"
+reason = "An ordinary transfer. The story was ours."
+
+[[cases]]
+placeholder = true
+id = "placeholder-15"
+truth = "fake"
+theft_type = "plain transfer"
+title = "A stranger took my dollars"
+quote = "I never approved anything."
+staked_usd = 95
+staked_ago = "4 months ago"
+lost_usd = 650
+lost_asset = "USDT"
+chain = "eth"
+reason = "An ordinary payment. The story was ours."
