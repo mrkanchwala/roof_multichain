@@ -219,3 +219,14 @@
     gap: var(--sp-4);
   }
 }
+
+/* The scanner on the last screen: its label reads as the section's lead line. */
+.rf-scan .scan-bar {
+  margin: 14px 0 0;
+}
+.rf-scan .scan-label {
+  color: var(--text-muted);
+  font-size: 18px;
+  font-weight: 400;
+  margin-bottom: 18px;
+}

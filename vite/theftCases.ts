@@ -27,7 +27,7 @@ interface Rules { cards_per_round: number; min_per_side: number; min_total: numb
 const RULE_KEYS = ['cards_per_round', 'min_per_side', 'min_total', 'min_usd', 'max_usd', 'banned_phrases']
 const COPY_KEYS = ['title', 'lead', 'start', 'start_note', 'placeholder_note', 'ask', 'truth_real', 'truth_fake',
   'verdict_pending', 'tx_link', 'score_line', 'score_line_perfect', 'again', 'share', 'share_done', 'share_text',
-  'score_note', 'rules_title', 'next_lead', 'next_pool', 'next_stake']
+  'score_note', 'scan_title', 'rules_title', 'next_lead', 'next_pool', 'next_stake']
 const TEXT_KEYS = ['id', 'theft_type', 'title', 'quote', 'staked_ago', 'lost_asset', 'reason', 'chain']
 const TX_SHAPE: Record<string, RegExp> = {
   eth: /^0x[0-9a-fA-F]{64}$/,

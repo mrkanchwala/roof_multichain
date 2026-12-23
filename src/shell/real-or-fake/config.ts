@@ -7,7 +7,7 @@ export type { TheftCase, Truth } from "../../../vite/theftCases";
 type CopyKey =
   | "title" | "lead" | "start" | "start_note" | "placeholder_note" | "ask" | "truth_real" | "truth_fake"
   | "verdict_pending" | "tx_link" | "score_line" | "score_line_perfect" | "again" | "share" | "share_done"
-  | "share_text" | "score_note" | "rules_title" | "next_lead" | "next_pool" | "next_stake";
+  | "share_text" | "score_note" | "scan_title" | "rules_title" | "next_lead" | "next_pool" | "next_stake";
 
 export interface RealOrFakeConfig {
   rules: { cards_per_round: number };

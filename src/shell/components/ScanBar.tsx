@@ -7,8 +7,7 @@ import type { ScanReply, Theft } from "../lib/scanApi";
 import { SITE } from "../lib/site";
 import type { ScanCopy } from "../lib/site";
 
-// Hero scan bar (M34): one box for a tx hash, a result card, no stake button (the headline and the stake box
-// below make that ask). Placement and states: outputs/2026-12-01_marketing-campaign-safu-public-scanner-placement.md.
+// Scan bar (M34): one box for a tx hash, a result card, no stake button. On /real-or-fake since B64. Placement and states: outputs/2026-12-01_marketing-campaign-safu-public-scanner-placement.md.
 
 export interface ResultView {
   tone: Theft;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { HOME_PATH, LIQUIDITY_HREF, PAGE_PATH } from "../lib/links";
 import { SITE } from "../lib/site";
 import { GAME } from "./config";
+import { TryScanner } from "./TryScanner";
 
 const COPIED_MS = 2000;
 
@@ -49,6 +50,8 @@ export function Score({ score, total, onAgain }: { score: number; total: number;
         </div>
         <p className="rf-small">{copy.score_note}</p>
       </section>
+
+      <TryScanner />
 
       <section className="rf-part">
         <h2>{copy.rules_title}</h2>

@@ -44,8 +44,12 @@ describe("movedFromHash (old links)", () => {
     expect(movedFromHash("#liquidity/abc")).toEqual({ path: "/liquidity", hash: "#abc" });
   });
 
+  it("opens the scanner on its new page", () => {
+    expect(movedFromHash("#scan")).toEqual({ path: "/real-or-fake", hash: "#scan" });
+  });
+
   it("leaves home sections alone", () => {
-    for (const h of ["", "#about", "#partners", "#scan"]) expect(movedFromHash(h)).toBeNull();
+    for (const h of ["", "#about", "#partners"]) expect(movedFromHash(h)).toBeNull();
   });
 });
 

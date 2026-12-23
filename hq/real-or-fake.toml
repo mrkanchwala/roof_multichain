@@ -36,12 +36,13 @@ share = "Share my score"
 share_done = "Copied"
 share_text = "I got {score} of {total} right. Can you tell a real crypto theft from a fake one?"
 score_note = "We picked these examples and ran them through SAFU beforehand. No check catches everything."
+scan_title = "Test the scanner yourself"
 rules_title = "Passing the check is only one part."
 next_lead = "And if a fake gets through? It’s one more claim. See how the pool handles claims."
 next_pool = "See how the pool pays"
 next_stake = "Stake"
 
-# The pool's own rules, in plain words (contracts/protection-pool/src/types.rs: TIME_GATE, COOLDOWN).
+# The pool's own rules, in plain words (contracts/protection-pool/src/types.rs: TIME_GATE, COOLDOWN, PENALTY_LOCK_LEDGERS).
 [[steps]]
 name = "90 days"
 text = "No payout until your stake is 90 days old."
@@ -51,3 +52,6 @@ text = "A cooldown before any money moves. Then it’s paid out bit by bit."
 [[steps]]
 name = "Once"
 text = "One paid claim per address. You give up the stake, and that address can never stake again."
+[[steps]]
+name = "365 days"
+text = "Get caught with a fake claim after it’s approved, and your stake is locked for 365 days."

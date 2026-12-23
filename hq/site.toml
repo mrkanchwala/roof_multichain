@@ -18,11 +18,10 @@ accent = "Crypto stolen? Code pays up to 15x."
 max_multiple = "15x"
 tagline = "A stake that turns stolen crypto into payouts."
 
-# Public scan bar in the hero (M34, B47 item 8; placement: outputs/2026-12-01_marketing-campaign-safu-public-scanner-placement.md).
-# One box, the tx hash; the backend reads the chain and finds the wallet that lost. No stake button: the
-# headline and the stake box below it make that ask.
+# Public scan bar (M34, B47 item 8), on the last screen of /real-or-fake since B64 (founder 23 Dec).
+# One box, the tx hash; the backend reads the chain and finds the wallet that lost. No stake button.
 [scan]
-label = "Was it a theft? Paste the transaction to check."
+label = "Paste a transaction from the game, or one of your own."
 placeholder = "Paste a transaction hash"
 button = "Scan"
 button_running = "Scanning..."

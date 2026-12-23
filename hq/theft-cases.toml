@@ -1,10 +1,9 @@
 # The cases on the "Real theft or fake?" page (B64). Checked at build time by vite/theftCases.ts.
 #
-# THE 17 CASES ARE REAL TRANSACTIONS, WAITING FOR ONE THING: the live scan (founder 23 Dec: scan last).
-# `placeholder = true` on a case means "not scanned yet", and the build refuses live = true while one is left.
-# To go live: scan each case on the live scanner. If its answer matches the truth, replace the placeholder line
-# with safu = "real" or "fake"; if not, or if it is held, delete the case. Then set live = true.
-# While live = false the site has no such page and no nav link; `npm run dev` or SAFU_REAL_OR_FAKE_PREVIEW=1 shows it.
+# Every case was scanned on the live site on 23 Dec 2026 (scanner release f9eb72b07038) and its answer matches the
+# truth. Cases the scanner refused or held are left out. After a scanner release, scan them all again: a visitor can
+# paste a case's transaction into the scanner on the same page and would see a different answer.
+# The scanner box lives on this page's last screen, so live = false also takes the scanner off the site.
 #
 # A real case (no `placeholder` line) needs:
 #   id            short and unique
@@ -17,10 +16,10 @@
 #   reason        one line shown with the answer
 #   report_url, report_label   real thefts only: a public report, or a public hacker label
 
-live = false
+live = true
 
 [[cases]]
-placeholder = true
+safu = "real"
 id = "trust-1"
 truth = "real"
 theft_type = "stolen recovery words"
@@ -37,7 +36,7 @@ report_url = "https://trustwallet.com/blog/company/trust-wallet-browser-extensio
 report_label = "Read Trust Wallet's report"
 
 [[cases]]
-placeholder = true
+safu = "real"
 id = "trust-2"
 truth = "real"
 theft_type = "stolen recovery words"
@@ -54,7 +53,24 @@ report_url = "https://trustwallet.com/blog/company/trust-wallet-browser-extensio
 report_label = "Read Trust Wallet's report"
 
 [[cases]]
-placeholder = true
+safu = "real"
+id = "ledger-1"
+truth = "real"
+theft_type = "bad approval"
+title = "My savings went while I was at work"
+quote = "I only connected my wallet to one app."
+staked_usd = 180
+staked_ago = "10 months ago"
+lost_usd = 2333
+lost_asset = "USDC"
+chain = "eth"
+tx = "0x41f8871ad1f0e9f4bf76819411db38e7869fc9704187b364c1d8a2c36f18293c"
+reason = "Thieves slipped bad code into real apps, and one approval gave them the tokens."
+report_url = "https://www.ledger.com/blog/security-incident-report"
+report_label = "Read Ledger's report"
+
+[[cases]]
+safu = "real"
 id = "ledger-2"
 truth = "real"
 theft_type = "bad approval"
@@ -71,7 +87,7 @@ report_url = "https://www.ledger.com/blog/security-incident-report"
 report_label = "Read Ledger's report"
 
 [[cases]]
-placeholder = true
+safu = "real"
 id = "ledger-3"
 truth = "real"
 theft_type = "bad approval"
@@ -88,7 +104,7 @@ report_url = "https://www.ledger.com/blog/security-incident-report"
 report_label = "Read Ledger's report"
 
 [[cases]]
-placeholder = true
+safu = "real"
 id = "angel-1"
 truth = "real"
 theft_type = "fake site"
@@ -105,7 +121,7 @@ report_url = "https://etherscan.io/address/0x0000626d6DC72989e3809920C67D01a7fe0
 report_label = "See the thief's label on Etherscan"
 
 [[cases]]
-placeholder = true
+safu = "real"
 id = "angel-2"
 truth = "real"
 theft_type = "fake site"
@@ -122,7 +138,7 @@ report_url = "https://etherscan.io/address/0x0000626d6DC72989e3809920C67D01a7fe0
 report_label = "See the thief's label on Etherscan"
 
 [[cases]]
-placeholder = true
+safu = "real"
 id = "solphish-1"
 truth = "real"
 theft_type = "fake site on Solana"
@@ -139,58 +155,24 @@ report_url = "https://arxiv.org/abs/2505.04094"
 report_label = "Read the research paper"
 
 [[cases]]
-placeholder = true
-id = "solphish-2"
-truth = "real"
-theft_type = "fake site on Solana"
-title = "I lost all my SOL"
-quote = "I approved it too fast."
-staked_usd = 85
-staked_ago = "4 months ago"
-lost_usd = 732
-lost_asset = "SOL"
-chain = "solana"
-tx = "5j5SspgmNm816qhZd1zDs9Q7AcptGvscGfTURZBKLCRofzCpoqSzskJNbJHKR6tBpGuqyFAfRzCBViHzW2TjFrZP"
-reason = "The thief’s address was made to look like part of Solana itself."
-report_url = "https://arxiv.org/abs/2505.04094"
-report_label = "Read the research paper"
-
-[[cases]]
-placeholder = true
-id = "nonce-1"
-truth = "real"
-theft_type = "wallet control handed over"
-title = "Someone else controls my wallet"
-quote = "I can see it, but I can’t use it."
-staked_usd = 110
-staked_ago = "9 months ago"
-lost_usd = 680
-lost_asset = "SOL"
-chain = "solana"
-tx = "2d88t4RTegmWcRp2QswLFskb7VGY4oY4pDZSHyuxgLjH2hx8tGMwfr2LJNTHisgvywZbEHgCoCaBwKAffb5Tk4w4"
-reason = "One signature made a thief’s program the owner of the wallet."
-report_url = "https://slowmist.medium.com/beware-of-solana-phishing-attacks-wallet-owner-permissions-may-be-altered-708bbb30518e"
-report_label = "Read about this type of theft"
-
-[[cases]]
-placeholder = true
-id = "poison-1"
+safu = "real"
+id = "poison-2"
 truth = "real"
 theft_type = "look-alike address"
 title = "I paid the wrong address"
 quote = "It looked just like the one I always use."
 staked_usd = 250
 staked_ago = "7 months ago"
-lost_usd = 3500
+lost_usd = 2500
 lost_asset = "USDT"
 chain = "eth"
-tx = "0xe965055b3085658c6aaf807cfe3488156436b15306778b90c31524c41f70d8bb"
+tx = "0x5dabe1520b3c4afe7191559e8842c201c5317a639947c27e5ec6af87beec562f"
 reason = "A thief planted a look-alike address, and the owner copied it."
 report_url = "https://doi.org/10.1184/R1/29212703.v1"
 report_label = "See the list of confirmed thefts"
 
 [[cases]]
-placeholder = true
+safu = "fake"
 id = "aave-1"
 truth = "fake"
 theft_type = "deposit"
@@ -205,7 +187,7 @@ tx = "0x20f7f364d6d146b1d87f91dbcf357bc0a301e37d462423af412baaa543af526c"
 reason = "No theft. The owner put the USDC into Aave, a lending app."
 
 [[cases]]
-placeholder = true
+safu = "fake"
 id = "aave-2"
 truth = "fake"
 theft_type = "deposit"
@@ -220,7 +202,7 @@ tx = "0x924f7c771d5642d302114413654d7edcfd027427b4e71c74964a00fdaf50a58f"
 reason = "No theft. The owner put the USDC into Aave, a lending app."
 
 [[cases]]
-placeholder = true
+safu = "fake"
 id = "aave-3"
 truth = "fake"
 theft_type = "deposit"
@@ -235,7 +217,7 @@ tx = "0x40a5d0313b2ab7eba35b2793d0e48755004273dd20cab5dca02eb1a647ef36a3"
 reason = "No theft. The owner put the USDC into Aave, a lending app."
 
 [[cases]]
-placeholder = true
+safu = "fake"
 id = "aave-4"
 truth = "fake"
 theft_type = "deposit"
@@ -250,7 +232,7 @@ tx = "0xff58abc132a9458b6398aa8b2f732c5fa04af7b0fa98bcfcf5fba9a2a1997d2c"
 reason = "No theft. The owner put the USDC into Aave, a lending app."
 
 [[cases]]
-placeholder = true
+safu = "fake"
 id = "lido-1"
 truth = "fake"
 theft_type = "deposit"
@@ -265,7 +247,7 @@ tx = "0xeed5a17cdf22d3c088e4bd6e4ae6dc6b63ebe820de523363251b4b929c8f97da"
 reason = "No theft. The owner staked the ETH with Lido."
 
 [[cases]]
-placeholder = true
+safu = "fake"
 id = "lido-2"
 truth = "fake"
 theft_type = "deposit"
@@ -280,7 +262,7 @@ tx = "0x636596a2f1348ca7bcea308f30d284f70a48f9fe3cc2ba57b323c019174a8781"
 reason = "No theft. The owner staked the ETH with Lido."
 
 [[cases]]
-placeholder = true
+safu = "fake"
 id = "transfer-1"
 truth = "fake"
 theft_type = "plain transfer"
