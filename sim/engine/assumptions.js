@@ -11,6 +11,8 @@ export const ASSUMPTIONS = [
     tip: 'How full the pool is on day 1.' },
   { key: 'inflowPctMonth', group: 'Stakers', label: 'New stake per month', unit: '% of cap', def: 5, min: 0, max: 50, step: 1,
     tip: 'New stakers joining each month, as a share of the pool cap.' },
+  { key: 'newStakePerPayout', group: 'Stakers', label: 'New stake per real payout', unit: '$', def: 0, min: 0, max: 20000, step: 500,
+    tip: 'People may join after seeing a payout. A guess: 0 = off. New stake is also money the pool owes back.' },
   { key: 'churnPctMonth', group: 'Stakers', label: 'Stakers leaving per month', unit: '%', def: 5, min: 0, max: 50, step: 1,
     tip: 'Share of stakers who withdraw each month. DeFi apps see under 5% after month 3 (Formo).' },
   { key: 'tierAPct', group: 'Stakers', label: 'Tier A wallets', unit: '%', def: 33, min: 0, max: 100, step: 1,
