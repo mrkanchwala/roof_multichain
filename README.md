@@ -1,4 +1,6 @@
-# SAFU Staking Multichain
+# ROOF Multichain
+
+ROOF was formerly SAFU. Folder and package names in the code still say `safu`.
 
 **A stake that turns stolen crypto into payouts.** Stake once. Crypto stolen? Code pays up to 15x.
 
