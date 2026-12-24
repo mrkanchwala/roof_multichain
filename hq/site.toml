@@ -8,7 +8,7 @@ name = "ROOF"
 url = "https://roof.money"
 icon = "https://roof.money/icon-192.png"
 # WalletConnect project, allowlisted to the domain above (not a secret: it ships in the page).
-walletconnect_project_id = "3824772bb6c01d55a924dac308a3cb3e"
+walletconnect_project_id = "6e490c449b8bb9174ea5e04bc167f089"
 
 # Locked positioning lines (2026-11-16). tagline also feeds the wallet-connect description.
 [hero]
