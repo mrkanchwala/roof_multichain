@@ -123,7 +123,7 @@ export function ClaimFilePanel() {
         </div>
       ) : crossChain && staker ? (
         <div className="ramp-disclosure" style={{ marginBottom: 12 }}>
-          Filing for your safu-account {staker.slice(0, 6)}...{staker.slice(-4)}. Your wallet signs the request.
+          Filing for your ROOF account {staker.slice(0, 6)}...{staker.slice(-4)}. Your wallet signs the request.
         </div>
       ) : null}
 
@@ -196,7 +196,7 @@ export function ClaimFilePanel() {
             // team explains, it never re-checks a drain by hand to get it paid.
             <div className="ramp-disclosure" style={{ marginTop: 8 }}>
               {reviewSent ? (
-                <>Sent to the SAFU team. A person will look at it and reply on Telegram.</>
+                <>Sent to the ROOF team. A person will look at it and reply on Telegram.</>
               ) : (
                 <>
                   Think we got it wrong? Ask a person to look at it.
@@ -207,7 +207,7 @@ export function ClaimFilePanel() {
                     {running ? "Sending..." : "Request a human review"}
                   </button>
                   <div style={{ marginTop: 8 }}>
-                    Or <a href={LINKS.telegram} target="_blank" rel="noopener noreferrer">ask the SAFU team on Telegram</a>.
+                    Or <a href={LINKS.telegram} target="_blank" rel="noopener noreferrer">ask the ROOF team on Telegram</a>.
                   </div>
                 </>
               )}

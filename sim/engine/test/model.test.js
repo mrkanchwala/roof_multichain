@@ -87,7 +87,7 @@ test('more backer money never makes the pool less safe', () => {
   assert.ok(lots.typicalRatio >= none.typicalRatio);
 });
 
-test('SAFU keeps the yield the share settings hold back', () => {
+test('ROOF keeps the yield the share settings hold back', () => {
   const all = runMany({ ...S, stakerYieldPct: 100, backerYieldPct: 100 }, A);
   const eighty = runMany({ ...S, stakerYieldPct: 80, backerYieldPct: 80 }, A);
   assert.ok(all.safuPerYear < 1);

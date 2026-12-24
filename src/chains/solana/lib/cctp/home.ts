@@ -43,7 +43,7 @@ async function waitHomeMessage(homeTx: string, onWait?: (m: string) => void, wai
     onWait?.(waiting);
     await sleep(HOME_POLL_MS);
   }
-  throw new Error(`Circle's bridge is taking longer than usual. Your money is safe. Send this reference to the SAFU team to finish the transfer: ${homeTx}`);
+  throw new Error(`Circle's bridge is taking longer than usual. Your money is safe. Send this reference to the ROOF team to finish the transfer: ${homeTx}`);
 }
 
 /** Signatures the trip home takes after the money is out of the pool: send home, plus on Ethereum the

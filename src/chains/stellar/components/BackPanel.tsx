@@ -64,7 +64,7 @@ export function BackPanel() {
       const usdc6 = BigInt(Math.round(Number(amount) * 1e6));
       const burn = kind === "evm" ? await evmBurnToAdapter(client, usdc6, "back", setProgress) : await solanaBurnToAdapter(client, usdc6, "back");
       const account = await finishOnStellar("back", kind, burn, setProgress, signal);
-      return `Backing added from your safu-account ${account.slice(0, 6)}...`;
+      return `Backing added from your ROOF account ${account.slice(0, 6)}...`;
     } finally {
       setProgress(null);
     }

@@ -12,7 +12,7 @@ export function PartnersSection() {
     <section className="partners" id="partners">
       <div className="wrap">
         <h2>Backed and built with</h2>
-        <div className="sub">Who funds and supports SAFU, and the networks its pools run on.</div>
+        <div className="sub">Who funds and supports ROOF, and the networks its pools run on.</div>
         <div className="partners-strip">
           {rows.map((row) => (
             <div className="partners-row" key={row.label}>
@@ -29,7 +29,7 @@ export function PartnersSection() {
           ))}
         </div>
         <a className="partners-integrate" href={PAGE_PATH.integrate}>
-          Integrate SAFU in your app →
+          Integrate ROOF in your app →
         </a>
       </div>
     </section>

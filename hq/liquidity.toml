@@ -18,7 +18,7 @@ title = "How the pool pays"
 chart_title = "Money in the pool and money owed on claims, day by day"
 settings_note = "The pool's real settings and limits. Each one changes only with two keys and a 7-day wait."
 audit_note = "Rules match the pool's contract code (frozen for audit on 18 Nov 2026). Theft rates and lending yield are guesses about the future, so they are sliders, and no number here is a promise."
-revenue_note = "SAFU keeps the yield not shared out."
+revenue_note = "ROOF keeps the yield not shared out."
 link_label = "See how the pool pays →"
 
 # Theft-rate presets: people robbed in a year ÷ active crypto users that year (F20 research, 19 Nov).

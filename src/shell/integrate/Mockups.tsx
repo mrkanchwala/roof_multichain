@@ -53,7 +53,7 @@ function ClaimScreen() {
       <div className="mk-small">Paste the transaction that took your crypto.</div>
       <div className="mk-input">5Kx9…f3Pa</div>
       <div className="mk-btn">Check and file claim</div>
-      <div className="mk-small">SAFU checks it against your covered wallets and shows the result here.</div>
+      <div className="mk-small">ROOF checks it against your covered wallets and shows the result here.</div>
     </div>
   );
 }
@@ -93,7 +93,7 @@ function Widget({ screen, onSelect, label }: TabProps & { label: string }) {
   return (
     <div className="mk-widget">
       <div className="mk-widget-head">
-        <span className="mk-safu">SAFU</span>
+        <span className="mk-safu">ROOF</span>
         <span>Theft cover</span>
       </div>
       <div className="mk-tabs" role="tablist" aria-label={label}>
@@ -104,7 +104,7 @@ function Widget({ screen, onSelect, label }: TabProps & { label: string }) {
         ))}
       </div>
       <Screen />
-      <div className="mk-widget-foot">Signed with Acme Wallet · Powered by SAFU</div>
+      <div className="mk-widget-foot">Signed with Acme Wallet · Powered by ROOF</div>
     </div>
   );
 }
@@ -174,7 +174,7 @@ export function Mockups() {
   return (
     <div className="mk">
       <p>
-        An example app with SAFU on its Cover screen: the widget looks the same in every app type, takes your
+        An example app with ROOF on its Cover screen: the widget looks the same in every app type, takes your
         colours and switches when you tap Stake, Cover, Claim or Payout inside it.
       </p>
       <div className="mk-frames">

@@ -1,5 +1,5 @@
 import { LinkedInIcon, TelegramIcon, XIcon } from "./Icons";
-import { LINKS, PAGE_PATH, homeSectionHref } from "../lib/links";
+import { BRAND_PATH, LINKS, PAGE_PATH, homeSectionHref } from "../lib/links";
 
 const EXT = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -10,16 +10,16 @@ export function SiteFooter() {
         <div className="footer-brand">
           <p>
             <img src="/logo.png" alt="" style={{ height: 16, verticalAlign: -3, marginRight: 6 }} />
-            Built by SAFU: fixed rules, automatic payouts, no vote.
+            Built by ROOF: fixed rules, automatic payouts, no vote.
           </p>
           <div className="social">
-            <a href={LINKS.x} aria-label="SAFU on X" title="X" {...EXT}>
+            <a href={LINKS.x} aria-label="ROOF on X" title="X" {...EXT}>
               <XIcon />
             </a>
-            <a href={LINKS.telegram} aria-label="SAFU on Telegram" title="Telegram" {...EXT}>
+            <a href={LINKS.telegram} aria-label="ROOF on Telegram" title="Telegram" {...EXT}>
               <TelegramIcon />
             </a>
-            <a href={LINKS.linkedin} aria-label="SAFU on LinkedIn" title="LinkedIn" {...EXT}>
+            <a href={LINKS.linkedin} aria-label="ROOF on LinkedIn" title="LinkedIn" {...EXT}>
               <LinkedInIcon />
             </a>
           </div>
@@ -32,11 +32,12 @@ export function SiteFooter() {
             <a href={homeSectionHref("about")}>About</a>
           </div>
           <div>
-            <h4>SAFU</h4>
+            <h4>ROOF</h4>
             <a href={PAGE_PATH.protocols}>For protocols</a>
-            <a href={PAGE_PATH.integrate}>Integrate SAFU</a>
+            <a href={PAGE_PATH.integrate}>Integrate ROOF</a>
+            <a href={BRAND_PATH}>Brand</a>
             <a href={LINKS.site} {...EXT}>
-              safustaking.com
+              roof.money
             </a>
             <a href={LINKS.github} {...EXT}>
               GitHub

@@ -51,9 +51,9 @@ export const SETTINGS = [
     tip: 'Same, while 50% or more of the pool is owed.' },
 
   { key: 'stakerYieldPct', group: 'Yield', label: 'Yield share to stakers', unit: '%', def: 100, min: 0, max: 100, step: 1, liquidity: true,
-    tip: 'Share of the yield on stakers’ money paid to stakers. SAFU keeps the rest.' },
+    tip: 'Share of the yield on stakers’ money paid to stakers. ROOF keeps the rest.' },
   { key: 'backerYieldPct', group: 'Yield', label: 'Yield share to backers', unit: '%', def: 100, min: 0, max: 100, step: 1, liquidity: true,
-    tip: 'Share of the yield on backers’ money paid to backers. SAFU keeps the rest.' },
+    tip: 'Share of the yield on backers’ money paid to backers. ROOF keeps the rest.' },
 
   { key: 'backerMaturityDays', group: 'Backers', label: 'Wait before backing counts', unit: 'days', def: 0, min: 0, max: 7, step: 1, liquidity: true,
     tip: 'Days before new backing counts toward the pool.' },

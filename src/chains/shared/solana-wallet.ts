@@ -57,7 +57,7 @@ export async function signSolanaMessage(session: SolanaSession, message: Uint8Ar
   const feature = session.opt.wallet.features["solana:signMessage"] as
     | { signMessage: (...i: { account: WalletAccount; message: Uint8Array }[]) => Promise<{ signature: Uint8Array }[]> }
     | undefined;
-  if (!feature) throw new Error("This wallet can't sign SAFU requests. Use Phantom or Solflare.");
+  if (!feature) throw new Error("This wallet can't sign ROOF requests. Use Phantom or Solflare.");
   const [out] = await feature.signMessage({ account: session.account, message });
   return toHex(out.signature);
 }
