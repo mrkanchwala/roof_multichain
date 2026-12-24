@@ -94,7 +94,7 @@ export function Protocols({ onBack }: { onBack: () => void }) {
       <div className="wp-head">
         <h1>Run this pool under your own name.</h1>
         <div className="sub-line">
-          SAFU gives protocols, consumer dApps and platforms holding user funds a way to cover their users,
+          ROOF gives protocols, consumer dApps and platforms holding user funds a way to cover their users,
           people or autonomous agents alike, from crypto theft (phishing, approval exploits, key compromise). A protocol can also cover its own treasury and hot wallets today, like any staker.
           {PROTOCOL_PAYOUTS_LIVE
             ? " An ecosystem can also deploy the same pool one level up and cover the protocols built on it: when one is exploited, the payout goes to the protocol itself, fast enough to stop a bank run before it starts."

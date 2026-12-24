@@ -13,14 +13,14 @@ import { REQUEST_TIMEOUT } from "./http";
 
 export const TRY_LATER = "Nothing was lost. Try again in a few minutes.";
 export const OUR_SIDE =
-  "Something went wrong on our side. Nothing was lost. Try again, and tell the SAFU team if it keeps happening.";
+  "Something went wrong on our side. Nothing was lost. Try again, and tell the ROOF team if it keeps happening.";
 export const DAILY_LIMIT = "The pool has reached its payout limit for today. Try again tomorrow.";
-const GENERIC = "This didn't go through. Try again in a moment, and tell the SAFU team if it keeps happening.";
+const GENERIC = "This didn't go through. Try again in a moment, and tell the ROOF team if it keeps happening.";
 
 /** Reason codes every pool shares (the site's own API client). */
 const SHARED_HINTS: Record<string, string> = {
   [REQUEST_TIMEOUT]:
-    "SAFU took too long to answer. Check back in a minute before trying again, so nothing happens twice.",
+    "ROOF took too long to answer. Check back in a minute before trying again, so nothing happens twice.",
 };
 
 export type FriendlyError = {

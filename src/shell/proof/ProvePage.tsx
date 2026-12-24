@@ -59,7 +59,7 @@ export function ProvePage({ code, apiBase, net }: Props) {
           <div className="dapp-shell">
             <div className="panel">
               <div>
-                <div className="step-hint prove-context">Prove this wallet is yours to cover it on SAFU.</div>
+                <div className="step-hint prove-context">Prove this wallet is yours to cover it on ROOF.</div>
                 {state === "loading" ? <div className="step-hint">Loading the check…</div> : null}
                 {state === "gone" ? <Gone /> : null}
                 {state === "done" ? <Done /> : null}
@@ -81,7 +81,7 @@ const backHref = () => `${HOME_PATH}${window.location.search.includes("chain=") 
 function Gone() {
   return (
     <div className="step-warn-box">
-      This check has expired or was already used. Add the wallet again on SAFU. <a href={backHref()}>Back to SAFU</a>
+      This check has expired or was already used. Add the wallet again on ROOF. <a href={backHref()}>Back to ROOF</a>
     </div>
   );
 }
@@ -90,7 +90,7 @@ function Done() {
   return (
     <div className="step-pending">
       <div className="k">This wallet is covered.</div>
-      <a className="primary-action proof-wallet" href={backHref()}>Back to SAFU</a>
+      <a className="primary-action proof-wallet" href={backHref()}>Back to ROOF</a>
     </div>
   );
 }

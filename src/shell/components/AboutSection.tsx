@@ -4,7 +4,7 @@ export function AboutSection() {
     <section className="about" id="about">
       <div className="wrap about-layout">
         <div className="about-head">
-          <h2>What is SAFU?</h2>
+          <h2>What is ROOF?</h2>
           <div className="sub">The short version, and why we built it.</div>
         </div>
         <div className="about-body">
@@ -12,14 +12,14 @@ export function AboutSection() {
             <b>Why this exists.</b> Crypto is stolen from wallets every week through phishing, bad approvals and
             stolen keys. The people it happens to usually wait
             weeks for a support team or a committee to decide whether they deserve help, under rules they never got
-            to see, and many get nothing. We built SAFU so that whether you get paid back comes from rules you can
+            to see, and many get nothing. We built ROOF so that whether you get paid back comes from rules you can
             read before anything goes wrong.
           </p>
           <p>
             <b>How it pays.</b> You stake into a shared pool and register the wallets you care about, on any chain
             the pool covers. If crypto is stolen from one of them through phishing, a bad approval or a stolen key, you file a claim and fixed rules work out the
             payout. It's automatic: up to 15 times your stake depending on the wallet's tier, and never more than you
-            actually lost, paid back to the wallet you staked from. Today SAFU pays back crypto stolen from wallets.
+            actually lost, paid back to the wallet you staked from. Today ROOF pays back crypto stolen from wallets.
             Our scanner already detects smart contract exploits, and cover for them comes after the audit.
           </p>
           <p>

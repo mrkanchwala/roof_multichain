@@ -228,7 +228,7 @@ export default function Liquidity() {
               <Tap label={splitWord(st.s)} open={menu === "split"} onToggle={toggle("split")} story={story2}>
                 <SliderMenu keys={["stakerYieldPct"]} values={st.s} onChange={setSetting} />
               </Tap>
-              , SAFU earns <b>{o ? usd(o.safuPerYear) : "…"}</b> a year.
+              , ROOF earns <b>{o ? usd(o.safuPerYear) : "…"}</b> a year.
             </div>
             {o ? (
               <div className="liq-facts">

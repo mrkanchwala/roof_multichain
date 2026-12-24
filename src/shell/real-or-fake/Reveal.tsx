@@ -22,7 +22,7 @@ export function Reveal({ theft, guess, last, onNext }: { theft: TheftCase; guess
           <dd>{WORD[guess]}</dd>
         </div>
         <div>
-          <dt>SAFU said</dt>
+          <dt>ROOF said</dt>
           <dd>{theft.safu ? WORD[theft.safu] : copy.verdict_pending}</dd>
         </div>
       </dl>

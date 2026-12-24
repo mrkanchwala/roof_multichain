@@ -16,5 +16,5 @@ for (const p of PRESETS) {
   console.log(`  thefts per run: ${r.thefts} | paid out: ${money(r.paidOut)} | longest wait in line: ${r.worstWaitInLine} days`);
   console.log(`  theft to fully paid: ${r.daysToPaid} days typical, ${r.daysToPaidSlow} slowest 5%`);
   console.log(`  first cash shortfall: ${Number.isFinite(r.firstShortDay) ? `day ${r.firstShortDay}` : 'never'}`);
-  console.log(`  yield a year: stakers ${money(r.stakerYieldPerYear)}, backers ${money(r.backerYieldPerYear)}, SAFU ${money(r.safuPerYear)}`);
+  console.log(`  yield a year: stakers ${money(r.stakerYieldPerYear)}, backers ${money(r.backerYieldPerYear)}, ROOF ${money(r.safuPerYear)}`);
 }
