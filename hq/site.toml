@@ -176,7 +176,7 @@ x = "https://x.com/safu_staking"
 telegram = "https://t.me/+sza3oozmzzJlNzk0"
 linkedin = "https://www.linkedin.com/company/130804154/"
 github = "https://github.com/mrkanchwala"
-calendly = "https://calendly.com/safu_staking/30min"
+calendly = "https://calendly.com/roofmoney/30min"
 telegram_bd = "https://t.me/mtazk"
 # Partner sandbox (Stellar testnet): the widget in a demo app, the partner API reference, and the
 # testnet SDK + widget as npm tarballs (`npm install <url>`; safu partner_sandbox/deploy/pack_sdk.sh).
