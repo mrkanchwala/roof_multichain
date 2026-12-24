@@ -1,5 +1,5 @@
 import { LinkedInIcon, TelegramIcon, XIcon } from "./Icons";
-import { LINKS, PAGE_PATH, homeSectionHref } from "../lib/links";
+import { BRAND_PATH, LINKS, PAGE_PATH, homeSectionHref } from "../lib/links";
 
 const EXT = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -35,6 +35,7 @@ export function SiteFooter() {
             <h4>SAFU</h4>
             <a href={PAGE_PATH.protocols}>For protocols</a>
             <a href={PAGE_PATH.integrate}>Integrate SAFU</a>
+            <a href={BRAND_PATH}>Brand</a>
             <a href={LINKS.site} {...EXT}>
               safustaking.com
             </a>
