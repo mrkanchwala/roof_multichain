@@ -6,8 +6,7 @@
 // that kit module, not this file.
 //
 // Loaded with dynamic import() on first use, so its ~2 MB never ships to visitors who don't pick
-// WalletConnect. The project id is safustaking.com's (domain-allowlisted, same one /t3 uses; the
-// site moved to that domain on 2026-09-25, which is what made this possible without a paid plan).
+// WalletConnect. The project id is the site's own (hq/site.toml), allowlisted for its domain only.
 //
 // Signing only: the app never asks the wallet for reads (receipts, balances go through our RPCs),
 // which is what WalletConnect wallets reliably support.

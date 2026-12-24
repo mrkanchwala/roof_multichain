@@ -4,8 +4,11 @@ import "./shell/index.css";
 import App from "./App.tsx";
 import { loadAdapter } from "./chains/registry";
 import { codeFromPath } from "./shell/proof/phoneLinks";
+import { reloadWhenStale } from "./shell/lib/stalePage";
 // The proof page carries every chain's send code (wallet kits): its own chunk, loaded only on /prove/<code>.
 const ProvePage = lazy(() => import("./shell/proof/ProvePage").then((m) => ({ default: m.ProvePage })));
+
+reloadWhenStale();
 
 const root = createRoot(document.getElementById("root")!);
 
