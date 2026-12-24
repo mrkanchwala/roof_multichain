@@ -300,7 +300,7 @@ async function waitHomeMessage(stellarTx: string, onWait?: (msg: string) => void
     onWait?.("Waiting for Circle to confirm the transfer home (a few minutes). Then one last signature.");
     await new Promise((res) => setTimeout(res, 10_000));
   }
-  throw new Error(`Circle's bridge is taking longer than usual. Your money is safe. Send this reference to the SAFU team to finish the transfer: ${stellarTx}`);
+  throw new Error(`Circle's bridge is taking longer than usual. Your money is safe. Send this reference to the ROOF team to finish the transfer: ${stellarTx}`);
 }
 
 /** One instruction, signed by the connected Solana wallet, sent and confirmed. */

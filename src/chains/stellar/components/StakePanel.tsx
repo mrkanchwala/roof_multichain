@@ -142,13 +142,13 @@ export function StakePanel() {
       // "a stake exists". New pool: above the max stake, the rest becomes backing (stake.rs A7).
       const out = await depositOutcome(client, account, before);
       if (out.staked <= 0n && out.backed <= 0n) {
-        throw new Error("Your USDC reached your safu-account but wasn't staked. It's safe there. Message the SAFU team and we'll help you finish it.");
+        throw new Error("Your USDC reached your ROOF account but wasn't staked. It's safe there. Message the ROOF team and we'll help you finish it.");
       }
       const parts = [
         out.staked > 0n ? `Staked ${fmtUsdc(out.staked)} USDC` : null,
         out.backed > 0n ? `${fmtUsdc(out.backed)} USDC went to backing` : null,
       ].filter(Boolean);
-      return `${parts.join(", ")} from your safu-account ${account.slice(0, 6)}...`;
+      return `${parts.join(", ")} from your ROOF account ${account.slice(0, 6)}...`;
     } finally {
       setProgress(null);
       setStakeAmount("");
@@ -183,7 +183,7 @@ export function StakePanel() {
 
   const staked = myStake !== null;
   const adapters = coverAdapters(client, staker,
-    crossChain ? "Stake first: your safu-account covers the wallets." : "Connect a wallet first.");
+    crossChain ? "Stake first: your ROOF account covers the wallets." : "Connect a wallet first.");
 
   return (
     <div className="panel">
@@ -204,7 +204,7 @@ export function StakePanel() {
             >
               {crossChain ? (
                 <div className="step-hint">
-                  Your USDC crosses to Stellar on Circle's bridge and your own safu-account stakes it.
+                  Your USDC crosses to Stellar on Circle's bridge and your own ROOF account stakes it.
                   {homeUsdc !== null ? ` USDC in your wallet: ${(Number(homeUsdc) / 1e6).toFixed(2)}.` : ""}
                 </div>
               ) : null}
@@ -218,7 +218,7 @@ export function StakePanel() {
                 { k: "Staked", v: `${fmtUsdc(myStake.amount)} USDC` },
                 { k: "Withdrawable now", v: `${fmtExact(myStake.withdrawable)} USDC (+${yieldStripPct(myStake.withdrawable, myStake.amount)}%)` },
                 ...(staker && crossChain
-                  ? [{ k: "Your safu-account (Stellar)", v: <span className="addr-copy"><span title={staker}>{shortAddr(staker)}</span><CopyButton text={staker} /></span> }]
+                  ? [{ k: "Your ROOF account (Stellar)", v: <span className="addr-copy"><span title={staker}>{shortAddr(staker)}</span><CopyButton text={staker} /></span> }]
                   : []),
               ]}
             >

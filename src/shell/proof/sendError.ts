@@ -6,7 +6,7 @@ import type { WrongAccount } from "./types";
  */
 const CANCELLED = /reject|denied|declin|cancel/i;
 const NO_FUNDS = /insufficient|not enough|lamports|attempt to debit an account but found no record/i;
-const REFUSED = /only SAFU pool transactions/i;
+const REFUSED = /only ROOF pool transactions/i;
 
 export const SEND_FAILED = {
   cancelled: "You cancelled the send in the wallet. Try again when ready.",

@@ -4,9 +4,9 @@
 # a missing key fails the build.
 
 [site]
-name = "SAFU"
-url = "https://safustaking.com"
-icon = "https://safustaking.com/favicon.svg"
+name = "ROOF"
+url = "https://roof.money"
+icon = "https://roof.money/icon-192.png"
 # WalletConnect project, allowlisted to the domain above (not a secret: it ships in the page).
 walletconnect_project_id = "3824772bb6c01d55a924dac308a3cb3e"
 
@@ -16,7 +16,7 @@ headline = "Stake once."
 accent = "Crypto stolen? Code pays up to 15x."
 # The ceiling the copy names (canonical blurb, founder 5 Nov: every pitch says "up to 15x").
 max_multiple = "15x"
-tagline = "A stake that turns stolen crypto into payouts."
+tagline = "Protect and earn."
 
 # Public scan bar (M34, B47 item 8), on the last screen of /real-or-fake since B64 (founder 23 Dec).
 # One box, the tx hash; the backend reads the chain and finds the wallet that lost. No stake button.
@@ -46,12 +46,12 @@ SCAN_UNAVAILABLE = "The scanner is unavailable right now. Try again later."
 [pages]
 # Browser-tab and search-result title of each page with its own address (B53). The home page keeps
 # the <title> in index.html.
-faq = "FAQ | SAFU Staking"
-whitepaper = "Whitepaper | SAFU Staking"
-protocols = "For protocols | SAFU Staking"
-integrate = "Integrate SAFU | SAFU Staking"
-liquidity = "Liquidity | SAFU Staking"
-real_or_fake = "Real theft or fake? | SAFU Staking"
+faq = "FAQ | ROOF"
+whitepaper = "Whitepaper | ROOF"
+protocols = "For protocols | ROOF"
+integrate = "Integrate | ROOF"
+liquidity = "Liquidity | ROOF"
+real_or_fake = "Real theft or fake? | ROOF"
 
 [integrate]
 # "Integrate SAFU" page (/integrate). Rule values SAFU's backend decides. The ones the pool decides
@@ -158,12 +158,12 @@ desktop = "HOT"
 [signin]
 # B52 (founder 15 Dec): the readable sign-in a staker signs for covered wallets. MUST match the claim
 # API's hq/signin_message.toml + hq/stellar_witness.toml (the shared fixture test checks the text).
-domain = "safustaking.com"
-uri = "https://safustaking.com"
-statement = "Add and view your SAFU covered wallets for 30 minutes. This does not move funds or approve any spending."
+domain = "roof.money"
+uri = "https://roof.money"
+statement = "Add and view your ROOF covered wallets for 30 minutes. This does not move funds or approve any spending."
 nonce_seconds = 300
-stellar_memo = "SAFU sign-in, moves no funds"
-stellar_data_name = "safustaking.com sign-in"
+stellar_memo = "ROOF sign-in, moves no funds"
+stellar_data_name = "roof.money sign-in"
 
 [signin.chain_words]
 evm = "Ethereum"
@@ -180,10 +180,10 @@ calendly = "https://calendly.com/safu_staking/30min"
 telegram_bd = "https://t.me/mtazk"
 # Partner sandbox (Stellar testnet): the widget in a demo app, the partner API reference, and the
 # testnet SDK + widget as npm tarballs (`npm install <url>`; safu partner_sandbox/deploy/pack_sdk.sh).
-sandbox_web = "https://sandbox.safustaking.com/web/"
-api_docs = "https://sandbox.safustaking.com/web/docs/"
-sdk_kit = "https://sandbox.safustaking.com/web/sdk/safu-partner-kit-0.1.0.tgz"
-sdk_widget = "https://sandbox.safustaking.com/web/sdk/safu-partner-widget-0.1.0.tgz"
+sandbox_web = "https://sandbox.roof.money/web/"
+api_docs = "https://sandbox.roof.money/web/docs/"
+sdk_kit = "https://sandbox.roof.money/web/sdk/roofmoney-partner-kit-0.1.0.tgz"
+sdk_widget = "https://sandbox.roof.money/web/sdk/roofmoney-partner-widget-0.1.0.tgz"
 bd_intake = "https://docs.google.com/forms/d/e/1FAIpQLSefYrJjgxzJrHJe59U7BFottI7KrQMwgiq_txmShbxBBmWk9w/viewform"
 
 [chains]

@@ -36,7 +36,7 @@ const CONTRACT_ERRORS: Record<number, string> = {
   29: "You can't withdraw while a claim on this stake is open.",
   30: "This stake is locked for now. Try again later.",
   32: "You don't have an active stake.",
-  43: "This stake is on hold. Contact the SAFU team.",
+  43: "This stake is on hold. Contact the ROOF team.",
   44: "You already have a claim open on this stake.",
   47: "This loss happened before you staked, so it isn't covered.",
   48: "It's too late to file a claim for this loss.",
@@ -99,7 +99,7 @@ const ACTION_HINTS: Record<string, string> = {
   WALLET_NOT_COVERED:
     "That wallet isn't one of your covered wallets, or wasn't added before this happened. Covered wallets have to be added before anything happens to them.",
   SCAN_FAILED: "We couldn't check that transaction right now. Try again in a moment.",
-  SCAN_DEGRADED: "We couldn't check this properly. Try again shortly, and tell the SAFU team if it keeps happening.",
+  SCAN_DEGRADED: "We couldn't check this properly. Try again shortly, and tell the ROOF team if it keeps happening.",
   VERDICT_NOT_ELIGIBLE: "This transaction doesn't look like a covered loss.",
   LOSS_UNAVAILABLE: "We couldn't work out how much was lost in that transaction.",
   TXID_MALFORMED: "That transaction ID doesn't look right for this chain. Check it and try again.",
@@ -129,7 +129,7 @@ const ACTION_HINTS: Record<string, string> = {
   "one of your covered wallets": "That address is one of your covered wallets, so choose a different one.",
   NoActiveStake: "Stake first, then add the wallets you want covered.",
   // Relayer (relay.py)
-  WALLET_SIGNATURE_FORMAT: "This wallet can't sign SAFU requests yet. For Solana, use Phantom or Solflare.",
+  WALLET_SIGNATURE_FORMAT: "This wallet can't sign ROOF requests yet. For Solana, use Phantom or Solflare.",
   BAD_SIGNATURE: "Your wallet's signature wasn't accepted. Try again, or use a different wallet.",
   "Error(Auth": "Your wallet's signature wasn't accepted. Try again, or use a different wallet.",
   UNKNOWN_OR_EXPIRED: "This took too long to sign. Try again.",
@@ -170,9 +170,9 @@ const PATTERNS: [RegExp, string][] = [
   [/insufficient funds for (gas|intrinsic)|gas required exceeds/i, "Not enough ETH in the wallet to cover the network fee."],
   [/insufficient lamports|no record of a prior credit/i, "Not enough SOL in the wallet to cover the network fee."],
   [/exceeds balance|insufficient (funds|balance)/i, "You don't have enough USDC in this wallet."],
-  [/failed to fetch|networkerror|load failed|request failed \(5\d\d\)/i, "We couldn't reach SAFU. Check your connection and try again."],
+  [/failed to fetch|networkerror|load failed|request failed \(5\d\d\)/i, "We couldn't reach ROOF. Check your connection and try again."],
   // @solana/kit transport errors, e.g. "HTTP error (403): Forbidden" from a blocked or busy RPC.
-  [/HTTP error \((403|429|5\d\d)\)/i, "We couldn't reach the network. Wait a minute and try again, and tell the SAFU team if it keeps happening."],
+  [/HTTP error \((403|429|5\d\d)\)/i, "We couldn't reach the network. Wait a minute and try again, and tell the ROOF team if it keeps happening."],
 ];
 
 // Messages this app throws itself, already written for a user: shown as-is.

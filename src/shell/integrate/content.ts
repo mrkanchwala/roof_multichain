@@ -21,7 +21,7 @@ export const CONTRACT_LABEL: Record<Status, string> = {
 };
 
 export const STATUS: Record<Status, { label: string; d: string }> = {
-  live: { label: "Live", d: "Works today on safustaking.com." },
+  live: { label: "Live", d: "Works today on roof.money." },
   testnet: { label: "Testnet demo", d: "Try it on Stellar testnet today; on mainnet with the new pool." },
   audit: { label: "After audit", d: "Arrives with the new pool." },
 };
@@ -41,7 +41,7 @@ export const APP_TYPES: AppType[] = [
     steps: [
       { name: "Stake", status: "testnet", d: "The user taps Cover and stakes from a fresh account on your usual confirm screen." },
       { name: "Cover", status: "live", d: "They add the accounts and outside wallets where they keep larger amounts, each with a send to itself." },
-      { name: "Claim", status: "live", d: "They tap “Crypto stolen?” and confirm the theft transaction, which SAFU then checks." },
+      { name: "Claim", status: "live", d: "They tap “Crypto stolen?” and confirm the theft transaction, which ROOF then checks." },
       { name: "Payout", status: "live", d: "They approve and collect into the staking account." },
     ],
   },
@@ -94,7 +94,7 @@ export const flow = (pool: PoolRuleText): FlowStep[] => [
     name: "Stake",
     status: "live",
     signer: "The staking wallet in your app",
-    code: `// Soroban: the SAFU pool
+    code: `// Soroban: the ROOF pool
 pool.stake(
   staker,       // the user's staking wallet
   amount,       // USDC
@@ -121,7 +121,7 @@ POST /covered-wallets/confirm
   {
     name: "Claim",
     status: "live",
-    signer: "The staking wallet signs the request; SAFU files on-chain",
+    signer: "The staking wallet signs the request; ROOF files on-chain",
     code: `POST /claim/check   // ask first, nothing is filed
 { staker, entries: [{ chain, tx_hash }], timestamp, signature }
 
@@ -130,7 +130,7 @@ POST /claim
 // SAFU checks it, then files: pool.submit_claim(...)`,
     notes: [
       `Up to ${RULES.max_claim_txs} theft transactions per claim, filed within ${pool.claim_within}.`,
-      "SAFU matches the transaction to the user's covered wallet itself.",
+      "ROOF matches the transaction to the user's covered wallet itself.",
     ],
   },
   {
@@ -167,7 +167,7 @@ export const OPTIONS: BuildOption[] = [
     t: "Drop-in widget",
     status: "testnet",
     fit: "Fastest: no screens to build",
-    d: "Put the SAFU widget on a Cover screen. It shows the four steps in your colours and hands each transaction to your app to sign.",
+    d: "Put the ROOF widget on a Cover screen. It shows the four steps in your colours and hands each transaction to your app to sign.",
     actions: [
       { label: "Try the widget", href: LINKS.sandboxWeb },
       { label: "Download", href: LINKS.sdkWidget },
@@ -176,8 +176,8 @@ export const OPTIONS: BuildOption[] = [
   {
     t: "Your own screens",
     status: "testnet",
-    fit: "Your design, SAFU's checks",
-    d: "Build the screens with SAFU's open SDK and API, no approval needed. The SDK checks every transaction before your app signs it.",
+    fit: "Your design, ROOF's checks",
+    d: "Build the screens with ROOF's open SDK and API, no approval needed. The SDK checks every transaction before your app signs it.",
     actions: [
       { label: "API reference", href: LINKS.apiDocs },
       { label: "Download the SDK", href: LINKS.sdkKit },
@@ -187,7 +187,7 @@ export const OPTIONS: BuildOption[] = [
     t: "Direct calls",
     status: "live",
     fit: "Full control, nothing to install",
-    d: "Call the contracts and the SAFU API from your own code, the same calls safustaking.com makes today.",
+    d: "Call the contracts and the ROOF API from your own code, the same calls roof.money makes today.",
     actions: [{ label: "See the calls", section: "in-calls" }],
   },
 ];

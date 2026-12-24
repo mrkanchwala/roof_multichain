@@ -8,7 +8,7 @@ describe("sendFailureText", () => {
     expect(sendFailureText(new Error("User rejected the request."))).toBe(SEND_FAILED.cancelled);
     expect(sendFailureText(new Error("Transaction simulation failed: insufficient lamports"))).toBe(SEND_FAILED.noFunds);
     expect(sendFailureText(new Error("Attempt to debit an account but found no record of a prior credit."))).toBe(SEND_FAILED.noFunds);
-    expect(sendFailureText(new Error("x", { cause: "only SAFU pool transactions are relayed" }))).toBe(SEND_FAILED.refused);
+    expect(sendFailureText(new Error("x", { cause: "only ROOF pool transactions are relayed" }))).toBe(SEND_FAILED.refused);
   });
   it("falls back to the general line, never echoing the raw error", () => {
     const out = sendFailureText(new Error("fetch failed https://rpc.example/abc"));

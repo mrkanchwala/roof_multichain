@@ -208,7 +208,7 @@ export function CopyButton({ text }: { text: string }) {
   const copy = () => navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {});
   return (
     <button type="button" className={copied ? "copy-btn copied" : "copy-btn"} onClick={copy}
-      aria-label={copied ? "Copied" : "Copy full safu-account address"} title={copied ? "Copied" : "Copy address"}>
+      aria-label={copied ? "Copied" : "Copy full ROOF account address"} title={copied ? "Copied" : "Copy address"}>
       {copied ? (
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
       ) : (

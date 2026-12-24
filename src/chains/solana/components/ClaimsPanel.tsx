@@ -34,7 +34,7 @@ function statusLabel(status: ClaimStatus, timeGate: number): string {
     case "Expired":
       return "Expired: the time to approve ran out";
     case "Cancelled":
-      return "Cancelled by the SAFU team";
+      return "Cancelled by the ROOF team";
     default:
       return "No claim";
   }

@@ -17,8 +17,8 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
     items: [
       {
         key: "what",
-        q: "What is SAFU?",
-        a: `SAFU is a shared pool that pays you back if crypto is stolen from a wallet you registered. You stake into a pool and choose the wallets you want covered. If crypto is stolen from one of them, the pool pays you automatically, up to ${SITE.hero.max_multiple} your stake, by rules fixed in advance. It covers private wallets, treasury wallets and AI agent wallets. Smart contract exploits come after the audit.`,
+        q: "What is ROOF?",
+        a: `ROOF is a shared pool that pays you back if crypto is stolen from a wallet you registered. You stake into a pool and choose the wallets you want covered. If crypto is stolen from one of them, the pool pays you automatically, up to ${SITE.hero.max_multiple} your stake, by rules fixed in advance. It covers private wallets, treasury wallets and AI agent wallets. Smart contract exploits come after the audit.`,
       },
       {
         key: "losses",
@@ -133,7 +133,7 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
     items: [
       {
         key: "safe",
-        q: "Is SAFU safe to use?",
+        q: "Is ROOF safe to use?",
         a: "Each pool contract has its own test suites and fuzz testing, and the design choices we already know about are written up for the auditors. Audit reports will be linked here. Your keys never leave your wallet, and a pool only pays out against a signed, rule-checked result.",
       },
       {
@@ -144,7 +144,7 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
       {
         key: "keys",
         q: "Who holds the keys?",
-        a: "You hold your own wallets' keys, and SAFU never asks for them. The oracle key that signs claim results sits in a cloud key-management service and never leaves it, and a few admin actions, such as cancelling a claim found to be fraudulent, need two separate keys to sign.",
+        a: "You hold your own wallets' keys, and ROOF never asks for them. The oracle key that signs claim results sits in a cloud key-management service and never leaves it, and a few admin actions, such as cancelling a claim found to be fraudulent, need two separate keys to sign.",
       },
       {
         key: "fake",
@@ -169,10 +169,10 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
       },
       {
         key: "dapp",
-        q: "I run a consumer dApp or platform. Can we use SAFU?",
+        q: "I run a consumer dApp or platform. Can we use ROOF?",
         a: (
           <>
-            Yes, you can run a SAFU pool under your own name for your own users. See{" "}
+            Yes, you can run a ROOF pool under your own name for your own users. See{" "}
             <a href={PAGE_PATH.protocols}>For protocols</a>
             .
           </>

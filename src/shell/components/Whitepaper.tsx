@@ -7,7 +7,7 @@ import { LIQ } from "../liquidity/config";
 const SECTIONS = [
   { id: "wp-summary", label: "Summary" },
   { id: "wp-problem", label: "The problem" },
-  { id: "wp-what", label: "What SAFU is" },
+  { id: "wp-what", label: "What ROOF is" },
   { id: "wp-covered", label: "What's covered" },
   { id: "wp-tiers", label: "Coverage and tiers" },
   { id: "wp-clock", label: "The clock" },
@@ -34,17 +34,17 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
   return (
     <DetailsLayout sections={SECTIONS} cross={{ label: "Read the FAQ →", href: PAGE_PATH.faq }} onBack={onBack}>
       <div className="wp-head">
-        <h1>SAFU whitepaper</h1>
+        <h1>ROOF whitepaper</h1>
         <div className="wp-meta">v1 · November 2026</div>
       </div>
 
       <div className="wp">
         <Slide id="wp-summary" title="Summary">
           <p>
-            SAFU is a shared pool that pays people back when crypto is stolen from their wallets. Stakers put money into a pool and register the wallets they want
+            ROOF is a shared pool that pays people back when crypto is stolen from their wallets. Stakers put money into a pool and register the wallets they want
             covered, on the pool's own chain or on other chains it supports. If crypto is stolen from one of those
             wallets, the pool pays automatically, up to 15 times the stake and capped at the real loss. The rules that
-            decide a payout are written into the contract and the claim checks, and nobody votes on claims. Today SAFU
+            decide a payout are written into the contract and the claim checks, and nobody votes on claims. Today ROOF
             pays back crypto stolen from wallets, and our scanner already detects smart contract exploits, with cover for them after the audit.
           </p>
         </Slide>
@@ -54,12 +54,12 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
             Every week, people have crypto stolen through phishing links, malicious token approvals and stolen keys. When it
             happens, the options are thin. A wallet provider or exchange might look at the case, or a committee might
             vote on it weeks later, and the rules they use are rarely published, so most people only learn whether
-            they'll be paid long after the loss. SAFU exists so that the answer is known
+            they'll be paid long after the loss. ROOF exists so that the answer is known
             before the loss happens, with fixed rules published in advance and applied the same way to everyone.
           </p>
         </Slide>
 
-        <Slide id="wp-what" title="What SAFU is">
+        <Slide id="wp-what" title="What ROOF is">
           <p>
             A pool contract that holds the stakes and pays the claims. One pool can cover wallets on several chains,
             and the payout always comes from that pool, whichever chain the loss happened on. Anyone can stake within
@@ -69,7 +69,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
 
         <Slide id="wp-covered" title="What's covered">
           <p>
-            SAFU covers these kinds of theft, and all of them go through the same claim path and the same ceilings.
+            ROOF covers these kinds of theft, and all of them go through the same claim path and the same ceilings.
             Each pool lists its chains and coins in its app.
           </p>
           <div className="table-scroll">
@@ -158,7 +158,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
         <Slide id="wp-chains" title="Across chains">
           <p>
             You can stake from a wallet on a different chain from the pool. Your stake moves to the pool's chain over a
-            standard stablecoin bridge, and SAFU pays the fees for that step. Payouts and withdrawals go back
+            standard stablecoin bridge, and ROOF pays the fees for that step. Payouts and withdrawals go back
             to the wallet you staked from, on its own chain, where your wallet signs one receive transaction. If you leave
             that last step unfinished, it can still be completed later.
           </p>
@@ -240,7 +240,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
 
         <Slide id="wp-protocols" title="For protocols">
           <p>
-            Consumer dApps, exchanges and platforms that hold user funds can run a SAFU pool under their own name, for their
+            Consumer dApps, exchanges and platforms that hold user funds can run a ROOF pool under their own name, for their
             own users.
           </p>
           <p className="inline-links">
@@ -260,12 +260,12 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
           </ul>
         </Slide>
 
-        <Slide id="wp-legal" title="SAFU is not insurance">
+        <Slide id="wp-legal" title="ROOF is not insurance">
           <ul>
             <li>There's no insurer and no promise from a company. The pool contract pays out by its own published rules.</li>
             <li>You don't pay for cover: you stake your own money and keep earning yield on it.</li>
             <li>No payout is guaranteed, because payouts are capped and paid only while the pool has the money.</li>
-            <li>SAFU never holds your funds. They sit in the pool contract.</li>
+            <li>ROOF never holds your funds. They sit in the pool contract.</li>
           </ul>
         </Slide>
       </div>

@@ -40,7 +40,7 @@ export const PROGRAM_ERRORS: Record<string, string> = {
   StakeBelowMinimum: "What stays in your stake would be below the minimum. Take it all out instead, or take out less.",
   AmountExceedsStake: "That's more than your stake.",
   BeneficiaryIsPoolAccount: OUR_SIDE,
-  StakeSuspended: "Payouts on this stake are on hold. Contact the SAFU team.",
+  StakeSuspended: "Payouts on this stake are on hold. Contact the ROOF team.",
   NoSuchQueuedClaim: "This claim isn't waiting in line anymore. Refresh the page.",
   QueueReleaseNotYetEligible: "The pool doesn't have room for this claim yet. It stays in line; try again later.",
   ClaimNotPending: "This claim has already moved past its waiting period.",
@@ -102,7 +102,7 @@ const PATTERNS: [RegExp, string][] = [
   [/insufficient usdc/i, "Not enough USDC in this wallet."],
   [/insufficient lamports|no record of a prior credit|insufficient funds/i, "Not enough SOL in this wallet to pay the network fee."],
   [/blockhash not found|block height exceeded/i, "This took too long to sign. Try again."],
-  [/failed to fetch|networkerror|load failed/i, "We couldn't reach SAFU. Check your connection and try again."],
+  [/failed to fetch|networkerror|load failed/i, "We couldn't reach ROOF. Check your connection and try again."],
   // The API answered, so the connection is fine: a 5xx is a fault on SAFU's side.
   [/request failed \(5\d\d\)/i, OUR_SIDE],
 ];

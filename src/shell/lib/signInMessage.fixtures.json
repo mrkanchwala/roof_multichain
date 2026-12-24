@@ -8,8 +8,8 @@
    "nonce": "0123456789abcdef0123456789abcdef",
    "issued_at": 1765795620,
    "chain_id": "1",
-   "text": "safustaking.com wants you to sign in with your Ethereum account:\n0x52908400098527886E0F7030069857D2E4169EE7\n\nAdd and view your SAFU covered wallets for 30 minutes. This does not move funds or approve any spending.\n\nURI: https://safustaking.com\nVersion: 1\nChain ID: 1\nNonce: 0123456789abcdef0123456789abcdef\nIssued At: 2025-12-15T10:47:00Z\nExpiration Time: 2025-12-15T10:52:00Z",
-   "sha256": "0f63efb35d6206b5c18f4041a3cdfc0608ae5931b367e79dfb9b3b4c903b446f"
+   "text": "roof.money wants you to sign in with your Ethereum account:\n0x52908400098527886E0F7030069857D2E4169EE7\n\nAdd and view your ROOF covered wallets for 30 minutes. This does not move funds or approve any spending.\n\nURI: https://roof.money\nVersion: 1\nChain ID: 1\nNonce: 0123456789abcdef0123456789abcdef\nIssued At: 2025-12-15T10:47:00Z\nExpiration Time: 2025-12-15T10:52:00Z",
+   "sha256": "d9c7df63b50aa687ccf6ea1400f921f25b06d045a9bcea61d365bb5d7f5144b8"
   },
   {
    "name": "solana",
@@ -18,8 +18,8 @@
    "nonce": "fedcba9876543210fedcba9876543210",
    "issued_at": 1765795620,
    "chain_id": null,
-   "text": "safustaking.com wants you to sign in with your Solana account:\n9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\n\nAdd and view your SAFU covered wallets for 30 minutes. This does not move funds or approve any spending.\n\nURI: https://safustaking.com\nVersion: 1\nNonce: fedcba9876543210fedcba9876543210\nIssued At: 2025-12-15T10:47:00Z\nExpiration Time: 2025-12-15T10:52:00Z",
-   "sha256": "d3eaf6367d344bc56a93f0e97dda29e555d665b044d87700f4c422c0c6b83a5e"
+   "text": "roof.money wants you to sign in with your Solana account:\n9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\n\nAdd and view your ROOF covered wallets for 30 minutes. This does not move funds or approve any spending.\n\nURI: https://roof.money\nVersion: 1\nNonce: fedcba9876543210fedcba9876543210\nIssued At: 2025-12-15T10:47:00Z\nExpiration Time: 2025-12-15T10:52:00Z",
+   "sha256": "557a33e84c602f5818785d56ede989a084caef630f1a1239f300deafa7bf0958"
   },
   {
    "name": "stellar",
@@ -28,8 +28,8 @@
    "nonce": "00112233445566778899aabbccddeeff",
    "issued_at": 1765795620,
    "chain_id": null,
-   "text": "safustaking.com wants you to sign in with your Stellar account:\nGAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7\n\nAdd and view your SAFU covered wallets for 30 minutes. This does not move funds or approve any spending.\n\nURI: https://safustaking.com\nVersion: 1\nNonce: 00112233445566778899aabbccddeeff\nIssued At: 2025-12-15T10:47:00Z\nExpiration Time: 2025-12-15T10:52:00Z",
-   "sha256": "3d65e6e8a4fd0d7c74fbcd6dca1d82419852783e80157428a18f1427e1fd25af"
+   "text": "roof.money wants you to sign in with your Stellar account:\nGAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7\n\nAdd and view your ROOF covered wallets for 30 minutes. This does not move funds or approve any spending.\n\nURI: https://roof.money\nVersion: 1\nNonce: 00112233445566778899aabbccddeeff\nIssued At: 2025-12-15T10:47:00Z\nExpiration Time: 2025-12-15T10:52:00Z",
+   "sha256": "c570e455e94ca94d8d6af2e9319571cf03628b4a83b35b705fc56794ec509f8d"
   }
  ]
 }

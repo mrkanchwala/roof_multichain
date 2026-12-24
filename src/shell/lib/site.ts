@@ -9,7 +9,7 @@ export interface SiteConfig {
   chains: { enabled: string[]; default: string; labels: Record<string, string> };
   scan: ScanCopy;
   /** Title of each page with its own address (hq/site.toml [pages]). */
-  pages: { faq: string; whitepaper: string; protocols: string; integrate: string; liquidity: string; real_or_fake: string };
+  pages: { faq: string; whitepaper: string; protocols: string; integrate: string; liquidity: string; real_or_fake: string; };
   /** "Integrate SAFU" page rule values (hq/site.toml [integrate]). */
   integrate: {
     cover_after: string;

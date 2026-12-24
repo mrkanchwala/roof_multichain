@@ -100,7 +100,7 @@ export async function readAccount<T>(name: string, a: string): Promise<T | null>
 
 function decodeOwned<T>(name: string, a: string, acc: RawAccount | null): T | null {
   if (!acc) return null;
-  if (acc.owner !== PROGRAM_ID) throw new Error(`${a} is not owned by the SAFU program`);
+  if (acc.owner !== PROGRAM_ID) throw new Error(`${a} is not owned by the ROOF program`);
   return decodeAccount<T>(name, acc.data);
 }
 

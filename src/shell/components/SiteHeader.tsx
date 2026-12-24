@@ -45,9 +45,9 @@ export function SiteHeader({ wallet, view }: { wallet: ReactNode; view: View }) 
   return (
     <header>
       <div className="wrap">
-        <a className="logo" href={HOME_PATH} aria-label="SAFU Staking home">
-          <img src="/logo.png" alt="SAFU" />
-          <span className="name">SAFU Staking</span>
+        <a className="logo" href={HOME_PATH} aria-label="ROOF home">
+          <img src="/logo.png" alt="ROOF" />
+          <span className="name">ROOF</span>
           <span className="fam">Multichain</span>
         </a>
         <div className="header-right">
@@ -59,13 +59,13 @@ export function SiteHeader({ wallet, view }: { wallet: ReactNode; view: View }) 
             {menuOpen ? <div className="wallet-dropdown nav-dropdown">{links}</div> : null}
           </div>
           <div className="social">
-            <a href={LINKS.x} aria-label="SAFU on X" title="X" {...EXT}>
+            <a href={LINKS.x} aria-label="ROOF on X" title="X" {...EXT}>
               <XIcon />
             </a>
-            <a href={LINKS.telegram} aria-label="SAFU on Telegram" title="Telegram" {...EXT}>
+            <a href={LINKS.telegram} aria-label="ROOF on Telegram" title="Telegram" {...EXT}>
               <TelegramIcon />
             </a>
-            <a href={LINKS.linkedin} aria-label="SAFU on LinkedIn" title="LinkedIn" {...EXT}>
+            <a href={LINKS.linkedin} aria-label="ROOF on LinkedIn" title="LinkedIn" {...EXT}>
               <LinkedInIcon />
             </a>
           </div>

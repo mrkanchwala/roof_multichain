@@ -37,6 +37,8 @@ declare const __REAL_OR_FAKE_ON__: boolean;
 export const PAGES_OFF: PageView[] = __REAL_OR_FAKE_ON__ ? [] : ["real_or_fake"];
 
 export const HOME_PATH = "/";
+// The brand page is a static page of its own (public/brand/), so its link loads the page.
+export const BRAND_PATH = "/brand/";
 
 // The Liquidity tab (F20): "/liquidity", or "/liquidity#<settings>" for a shared setup.
 export const LIQUIDITY_STATE_PREFIX = "#";

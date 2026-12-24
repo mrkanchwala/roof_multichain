@@ -110,18 +110,18 @@ function Hero() {
 function WhatYouAdd() {
   return (
     <div className="slide" id="in-add">
-      <h2>What you add, and what SAFU runs</h2>
+      <h2>What you add, and what ROOF runs</h2>
       <div className="in-split">
         <div className="in-box">
           <h3>You add</h3>
           <ol>
             <li>A Cover button</li>
-            <li>Your wallet's usual signing for the transactions SAFU prepares</li>
+            <li>Your wallet's usual signing for the transactions ROOF prepares</li>
             <li>A status line on each covered wallet</li>
           </ol>
         </div>
         <div className="in-box">
-          <h3>SAFU builds and runs</h3>
+          <h3>ROOF builds and runs</h3>
           <ul>
             <li>The Cover screens</li>
             <li>The pools and the ownership checks</li>
@@ -130,7 +130,7 @@ function WhatYouAdd() {
           </ul>
         </div>
       </div>
-      <p>Your users never connect a wallet to SAFU: your app signs, as it does for any other transaction.</p>
+      <p>Your users never connect a wallet to ROOF: your app signs, as it does for any other transaction.</p>
     </div>
   );
 }
