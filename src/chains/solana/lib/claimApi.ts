@@ -1,10 +1,13 @@
 // Talks to backend/colosseum_app.py (the claim API). Message formats MUST stay byte-identical with it:
 //   SAFU_SOLANA_COVERED_WALLET:v3:{cluster}:{staker}:{chain}:{wallet}:{ts}
 //   SAFU_SOLANA_CLAIM:v2:{cluster}:{staker}:{tx1,tx2,...}:{ts}
+//   SAFU_SOLANA_CLAIM_CHECK:v1 and SAFU_SOLANA_CLAIM_REVIEW:v1 :{cluster}:{staker}:{chain:tx,...}:{ts}
 // The cluster is named so a devnet signature never works on another cluster.
 // The staking wallet signs each one (Solana signMessage). Nothing about the payout is typed in: the
 // backend reads the loss, the hack time and the tier from the chain, and the oracle submits the claim.
 import { SCAN_MS, postJson } from "../../../shell/lib/http";
+import { postCheck, postReview } from "../../../shell/lib/claimCheck";
+import type { CheckClaimResult, ClaimCaller, ClaimEntry } from "../../../shell/lib/claimCheck";
 import type { AppClient } from "./client";
 import { POOL } from "./pool";
 import { hasLivePass, passExpiry, storePass, withStakerPass } from "../../../shell/lib/stakerSession";
@@ -142,3 +145,18 @@ export async function fileClaim(client: AppClient, staker: string, txHashes: str
   const signature = await client.signMessage(`SAFU_SOLANA_CLAIM:v2:${POOL.cluster}:${staker}:${tx_hashes.join(",")}:${timestamp}`);
   return postJson(`${POOL.apiBase}/claim`, { staker, tx_hashes, timestamp, signature, ...ownerField(client) }, SCAN_MS);
 }
+
+/** The chain a transaction is on, read from its format (backend/solana_api/formats.py `tx_chain` decides). */
+export const txChain = (tx: string): CoverChain =>
+  /^0x/i.test(tx) ? "sepolia" : /^[0-9a-f]{64}$/i.test(tx) ? "stellar" : "solana";
+const entriesOf = (txHashes: string[]): ClaimEntry[] => txHashes.map((t) => ({ chain: txChain(t.trim()), txHash: t }));
+
+// Check first, or ask a person (shell/lib/claimCheck.ts, B63). Each has its own message prefix.
+const caller = (client: AppClient, staker: string, prefix: string): ClaimCaller => ({
+  base: POOL.apiBase, prefix: `${prefix}:${POOL.cluster}`, staker,
+  sign: async (message) => ({ signature: await client.signMessage(message), ...ownerField(client) }),
+});
+export const checkClaim = (client: AppClient, staker: string, txHashes: string[]): Promise<CheckClaimResult> =>
+  postCheck(caller(client, staker, "SAFU_SOLANA_CLAIM_CHECK:v1"), entriesOf(txHashes));
+export const requestReview = (client: AppClient, staker: string, txHashes: string[], contact: string): Promise<void> =>
+  postReview(caller(client, staker, "SAFU_SOLANA_CLAIM_REVIEW:v1"), entriesOf(txHashes), contact);

@@ -35,7 +35,9 @@
 // 64-byte limit; the full message does not). This must stay in lockstep
 // with backend/app.py's `_verify_signed_request`.
 
-import { CHECK_MS, SCAN_MS, postJson } from "../../../shell/lib/http";
+import { SCAN_MS, postJson } from "../../../shell/lib/http";
+import { postCheck, postReview } from "../../../shell/lib/claimCheck";
+import type { CheckClaimResult, ClaimCaller, ClaimEntry } from "../../../shell/lib/claimCheck";
 import { codeLive, poolAdapters } from "../../../shell/cover/adapters";
 import type { CoverAdapters } from "../../../shell/cover/CoverFlow";
 import type { BatchRowResult } from "../../../shell/cover/rows";
@@ -45,7 +47,6 @@ import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
 import { EVM_CHAIN_ID, NETWORK_PASSPHRASE } from "./network";
 import { SITE } from "../../../shell/lib/site";
 import { buildSignIn, fetchNonce, passFromConnect, postSignIn } from "../../../shell/lib/signInMessage";
-import type { ChainId } from "./network";
 
 async function sha256(message: string): Promise<Uint8Array> {
   const bytes = new TextEncoder().encode(message);
@@ -84,7 +85,6 @@ async function signFor(client: AppClient, staker: string, message: string): Prom
   throw new Error("Connect a wallet first.");
 }
 
-export type ClaimEntry = { chain: ChainId; txHash: string };
 
 export type FileClaimResult = {
   claimIdHex: string;
@@ -132,39 +132,13 @@ export async function fileClaim(client: AppClient, staker: string, entries: Clai
   };
 }
 
-// B6 (2026-10-30): "ask first". Checks each drain on its own and files nothing. The user then
-// files only the accepted ones with fileClaim, which the backend re-checks from scratch. Its own
-// message prefix, so this signature can never file a claim. Byte-identical with backend/app.py.
-export type CheckStatus = "accepted" | "not_accepted" | "fix_input" | "held" | "try_later";
-export type CheckOutcome = "ready" | "none_accepted" | "fix_input" | "held" | "try_later" | "incoherent" | "refused";
-export type CheckRow = { chain: ChainId; txHash: string; status: CheckStatus; code: string | null };
-export type CheckClaimResult = { outcome: CheckOutcome; results: CheckRow[] };
-
-export async function checkClaim(client: AppClient, staker: string, entries: ClaimEntry[]): Promise<CheckClaimResult> {
-  const clean = entries.map((e) => ({ chain: e.chain, tx_hash: e.txHash.trim() }));
-  const timestamp = Math.floor(Date.now() / 1000);
-  const canon = clean.map((e) => `${e.chain}:${e.tx_hash}`).join(",");
-  const message = `SAFU_CLAIM_CHECK:v1:${staker}:${canon}:${timestamp}`;
-  const body = await postJson<{ outcome: CheckOutcome; results: { chain: ChainId; tx_hash: string; status: CheckStatus; code: string | null }[] }>("/claim/check", { staker, entries: clean, timestamp, ...(await signFor(client, staker, message)) }, CHECK_MS);
-  return {
-    outcome: body.outcome,
-    results: body.results.map((r) => ({
-      chain: r.chain, txHash: r.tx_hash, status: r.status, code: r.code,
-    })),
-  };
-}
-
-// Founder 30 Nov: a refused drain can go to a person. Files nothing and changes no verdict: the
-// team gets the drains and the internal reasons, and replies on Telegram. Its own message prefix,
-// so this signature can never file a claim. Byte-identical with backend/app.py.
-export async function requestReview(client: AppClient, staker: string, entries: ClaimEntry[], contact: string): Promise<void> {
-  const clean = entries.map((e) => ({ chain: e.chain, tx_hash: e.txHash.trim() }));
-  const timestamp = Math.floor(Date.now() / 1000);
-  const canon = clean.map((e) => `${e.chain}:${e.tx_hash}`).join(",");
-  const message = `SAFU_CLAIM_REVIEW:v1:${staker}:${canon}:${timestamp}`;
-  await postJson<{ queued: boolean }>("/claim/review-request",
-    { staker, entries: clean, contact: contact.trim(), timestamp, ...(await signFor(client, staker, message)) }, CHECK_MS);
-}
+// B6 + founder 30 Nov: check first, or ask a person (shell/lib/claimCheck.ts). Each has its own message prefix.
+const caller = (client: AppClient, staker: string, prefix: string): ClaimCaller =>
+  ({ base: "", prefix, staker, sign: (message) => signFor(client, staker, message) });
+export const checkClaim = (client: AppClient, staker: string, entries: ClaimEntry[]): Promise<CheckClaimResult> =>
+  postCheck(caller(client, staker, "SAFU_CLAIM_CHECK:v1"), entries);
+export const requestReview = (client: AppClient, staker: string, entries: ClaimEntry[], contact: string): Promise<void> =>
+  postReview(caller(client, staker, "SAFU_CLAIM_REVIEW:v1"), entries, contact);
 
 // Covered wallets (ownership proof, 2026-09-23): step 1 registers straight away only on a same-chain
 // link; otherwise it returns a tiny amount the covered wallet must send TO ITSELF, then step 2
