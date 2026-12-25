@@ -4,8 +4,9 @@ import { relayAction, relayHomeAction } from "../lib/crosschain";
 import { useStaker } from "../lib/useStaker";
 import { useTick } from "../../../shell/lib/useTick";
 import type { AppClient } from "../lib/client";
-import { approveClaim, pullClaimPayout } from "../lib/actions";
-import { ClaimStatus, fmtUsdc, readActiveClaim } from "../lib/reads";
+import { approveClaim, moveClaimOn, pullClaimPayout } from "../lib/actions";
+import { ClaimStatus, fmtUsdc, readActiveClaim, readMoveOn } from "../lib/reads";
+import { LINKS } from "../../../shell/lib/links";
 import { TxStatus } from "./TxStatus";
 
 // FIXED 2026-09-19 (A9): labels now match the REAL 8-state ClaimStatus
@@ -45,18 +46,23 @@ export function ClaimsPanel() {
   // the payout goes home over CCTP (`claim_home`) to the wallet's own chain (2026-09-24).
   const { address: staker, crossChain } = useStaker(client, "stake");
   const [claim, setClaim] = useState<Awaited<ReturnType<typeof readActiveClaim>>>(null);
+  const [moveOn, setMoveOn] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const tick = useTick();
 
   useEffect(() => {
     if (!staker) {
       setClaim(null);
+      setMoveOn(null);
       return;
     }
     let cancelled = false;
     (async () => {
       const c = await readActiveClaim(client, staker);
-      if (!cancelled) setClaim(c);
+      const next = c ? await readMoveOn(c.claimIdHex, c.data.status) : null;
+      if (cancelled) return;
+      setClaim(c);
+      setMoveOn(next);
     })();
     return () => {
       cancelled = true;
@@ -79,6 +85,13 @@ export function ClaimsPanel() {
     const sig = crossChain
       ? await relayAction(client, staker, "approve_claim", { claim_id: claim.claimIdHex })
       : await approveClaim(client, null, claim.claimIdHex);
+    setRefreshKey((k) => k + 1);
+    return sig;
+  });
+
+  const moveOnAction = useAction(async () => {
+    if (!claim || !moveOn) throw new Error("You don't have a claim to start.");
+    const sig = await moveClaimOn(client, moveOn, claim.claimIdHex);
     setRefreshKey((k) => k + 1);
     return sig;
   });
@@ -109,6 +122,22 @@ export function ClaimsPanel() {
                 </div>
               )}
             </div>
+            {moveOn ? (
+              <>
+                <div className="ramp-disclosure" style={{ marginTop: 8 }}>
+                  Your claim can move forward now. {crossChain ? (
+                    <><a href={LINKS.telegram} target="_blank" rel="noopener noreferrer">Message the ROOF team</a> and we'll start it.</>
+                  ) : null}
+                </div>
+                {crossChain ? null : (
+                  <button className="primary-action" disabled={moveOnAction.isRunning} onClick={() => moveOnAction.dispatch()}>
+                    {moveOnAction.isRunning ? "Starting..." : "Start the claim"}
+                  </button>
+                )}
+              </>
+            ) : null}
+            {/* Outside the block above: a started claim hides it, and the result must stay visible. */}
+            <TxStatus action={moveOnAction} />
             {canApprove ? (
               <>
                 <div className="ramp-disclosure" style={{ marginTop: 8 }}>
