@@ -103,13 +103,11 @@ const ACTION_HINTS: Record<string, string> = {
   NEEDS_HUMAN_REVIEW: "A person needs to check this one. Trying again won't change it. Message the SAFU team.",
   VERDICT_NOT_ELIGIBLE: "This transaction doesn't look like a covered loss.",
   LOSS_UNAVAILABLE: "We couldn't work out how much was lost in that transaction.",
-  TXID_MALFORMED: "That transaction ID doesn't look right for this chain. Check it and try again.",
   PRICE_UNAVAILABLE: "We couldn't get a reliable price right now. Try again shortly.",
   ASSET_NOT_COVERED: "The collateral taken isn't a covered asset.",
   HACK_TIME_UNAVAILABLE: "We couldn't read when this transaction happened. Check the transaction ID and try again.",
   TIER_UNASSESSABLE: "We couldn't check this wallet's history right now. Try again shortly.",
   WALLET_INELIGIBLE: "This wallet can't be covered.",
-  CHECK_LIMIT: "You've checked claims too many times today. Try again tomorrow.",
   CHAIN_UNSUPPORTED: "That chain isn't supported yet.",
   // WalletConnect 5100: the phone wallet refused the network (usually a test network it has off).
   // Must stay above "Unsupported chain", which is a substring of it.

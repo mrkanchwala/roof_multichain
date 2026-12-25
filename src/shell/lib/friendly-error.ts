@@ -17,10 +17,13 @@ export const OUR_SIDE =
 export const DAILY_LIMIT = "The pool has reached its payout limit for today. Try again tomorrow.";
 const GENERIC = "This didn't go through. Try again in a moment, and tell the SAFU team if it keeps happening.";
 
-/** Reason codes every pool shares (the site's own API client). */
+/** Reason codes every pool shares (the site's own API client, and the claim check: backend/app_check.py). */
 const SHARED_HINTS: Record<string, string> = {
   [REQUEST_TIMEOUT]:
     "SAFU took too long to answer. Check back in a minute before trying again, so nothing happens twice.",
+  TXID_MALFORMED: "That transaction ID doesn't look right for this chain. Check it and try again.",
+  CHECK_LIMIT: "You've checked claims too many times today. Try again tomorrow.",
+  REVIEW_LIMIT: "You've asked for a review too many times today. Try again tomorrow.",
 };
 
 export type FriendlyError = {

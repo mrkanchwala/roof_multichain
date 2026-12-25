@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAction, useClient } from "../lib/client";
-import { relayAction, relayHomeAction } from "../lib/crosschain";
+import { relayAction, relayHomeAction, relayMoveClaimOn } from "../lib/crosschain";
 import { useStaker } from "../lib/useStaker";
 import { useTick } from "../../../shell/lib/useTick";
 import type { AppClient } from "../lib/client";
@@ -8,7 +8,6 @@ import { approveClaim, moveClaimOn, pullClaimPayout } from "../lib/actions";
 import { ClaimStatus, fmtUsdc, readActiveClaim, readCollectable, readMoveOn } from "../lib/reads";
 import type { Collectable } from "../lib/reads";
 import { MIN_BRIDGEABLE_RAW } from "../lib/network";
-import { LINKS } from "../../../shell/lib/links";
 import { TxStatus } from "./TxStatus";
 
 // One line per claim state (types.rs ClaimStatus). B63, 25 Dec: same words as the Solana pool, dates read from the
@@ -96,8 +95,10 @@ export function ClaimsPanel() {
   });
 
   const moveOnAction = useAction(async () => {
-    if (!claim || !moveOn) throw new Error("You don't have a claim to start.");
-    const sig = await moveClaimOn(client, moveOn, claim.claimIdHex);
+    if (!staker || !claim || !moveOn) throw new Error("You don't have a claim to start.");
+    const sig = crossChain
+      ? await relayMoveClaimOn(staker, moveOn, claim.claimIdHex)
+      : await moveClaimOn(client, moveOn, claim.claimIdHex);
     setRefreshKey((k) => k + 1);
     return sig;
   });
@@ -136,16 +137,10 @@ export function ClaimsPanel() {
             </div>
             {moveOn ? (
               <>
-                <div className="ramp-disclosure" style={{ marginTop: 8 }}>
-                  Your claim can move forward now. {crossChain ? (
-                    <><a href={LINKS.telegram} target="_blank" rel="noopener noreferrer">Message the SAFU team</a> and we'll start it.</>
-                  ) : null}
-                </div>
-                {crossChain ? null : (
-                  <button className="primary-action" disabled={moveOnAction.isRunning} onClick={() => moveOnAction.dispatch()}>
-                    {moveOnAction.isRunning ? "Starting..." : "Start the claim"}
-                  </button>
-                )}
+                <div className="ramp-disclosure" style={{ marginTop: 8 }}>Your claim can move forward now.</div>
+                <button className="primary-action" disabled={moveOnAction.isRunning} onClick={() => moveOnAction.dispatch()}>
+                  {moveOnAction.isRunning ? "Starting..." : "Start the claim"}
+                </button>
               </>
             ) : null}
             {/* Outside the block above: a started claim hides it, and the result must stay visible. */}

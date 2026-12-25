@@ -275,6 +275,12 @@ export async function relayMature(account: string): Promise<string> {
   return (await postJson<{ tx_hash: string }>("/relay/mature", { account })).tx_hash;
 }
 
+/** Start a claim whose wait is over, or bring a queued one forward (`readMoveOn` names the step). The pool asks for
+ *  no signature; the relayer pays the fee, only for this account's own claim. */
+export async function relayMoveClaimOn(account: string, action: string, claimIdHex: string): Promise<string> {
+  return (await postJson<{ tx_hash: string }>("/relay/crank", { account, action, claim_id: claimIdHex })).tx_hash;
+}
+
 // --- money going home: the user's own wallet finishes it (docs/CCTP.md "Option A") -----------------
 //
 // Every "home" action (claim_home, withdraw_home, exit_home, send_home, complete_back_withdrawal_home)
