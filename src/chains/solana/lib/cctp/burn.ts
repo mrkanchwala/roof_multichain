@@ -9,7 +9,7 @@ import type { EvmNet, EvmSender } from "../../../shared/evm-cctp";
 import { FINALITY_FAST, FINALITY_STANDARD, maxFeeFor } from "../../../shared/cctp-amount";
 import { addr, bytes, i128, soroban, u32 } from "../../../shared/soroban";
 import type { SorobanSign } from "../../../shared/soroban";
-import { toHexString } from "../../../shared/poll";
+import { fromHex, toHexString } from "../../../shared/poll";
 import { authorityAddress, DOMAIN, inboxAddress } from "./addresses";
 import type { Mode } from "./addresses";
 
@@ -71,6 +71,12 @@ export async function burnFromStellar(sender: StellarSender, amount6: bigint, mo
     addr(sender.address), i128(amount), u32(DOMAIN.solana), bytes(recipient), addr(sac), bytes(caller), i128(maxFee), u32(FINALITY_STANDARD),
   ], sender.address, sender.sign);
 }
+
+/** The last step of a transfer home to Stellar: Circle's forwarder mints the USDC and passes it to the G-address
+ *  named in the burn. Anyone may send it, but nobody does it for us (B63: 15 USDC waited a week). */
+export const receiveOnStellar = (sender: StellarSender, message: string, attestation: string): Promise<string> =>
+  STELLAR_NET.invokeContract(POOL.stellarForwarder, "mint_and_forward", [bytes(fromHex(message)), bytes(fromHex(attestation))],
+    sender.address, sender.sign);
 
 /** Circle's minimum fee on a Stellar burn, in 6-decimal USDC (rounded up). */
 async function stellarFee6(burn6: bigint, from: string): Promise<bigint> {

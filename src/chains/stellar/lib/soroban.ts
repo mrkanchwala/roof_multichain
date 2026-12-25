@@ -29,6 +29,7 @@ export const poolId = () => POOL_CONTRACT_ID;
 
 /** Reads a contract without signing or submitting anything (a simulation against real ledger state). */
 export const readContract = net.readContract;
+export const latestLedger = net.latestLedger;
 
 const kitSign = async (txXdr: string, address: string): Promise<string> =>
   (await StellarWalletsKit.signTransaction(txXdr, { networkPassphrase: NETWORK_PASSPHRASE, address })).signedTxXdr;

@@ -26,15 +26,17 @@ export function coverRows(known: CoverRow[], count: number | null): { rows: Cove
 
 /** Step 2's right-hand status. Green needs an active stake AND a count the pool itself reports. */
 export function coverStatus(staked: boolean, count: number | null, max: number): { text: string; cls: string } {
-  if (!staked) return { text: `${count ?? 0}/${max}`, cls: "" };
+  if (!staked) return { text: count ? "Not covered: no active stake" : `0/${max}`, cls: "" };
   if (count === null) return { text: "Checking…", cls: "" };
   if (count === 0) return { text: `0/${max} covered`, cls: "warn" };
   return { text: `${count}/${max} covered`, cls: "ok" };
 }
 
-export function StakeOpenStep({ range, amount, setAmount, unit, canStake, running, label, onStake, status, children }: {
+export function StakeOpenStep({ range, amount, setAmount, unit, canStake, running, label, onStake, status, gate, children }: {
   range: string; amount: string; setAmount: (v: string) => void; unit: string; canStake: boolean; running: boolean;
   label: string; onStake: () => void; status: ReactNode; children?: ReactNode;
+  /** How old a stake must be before a claim on it pays, in words; undefined while it loads. */
+  gate?: string;
 }) {
   return (
     <div className="step active">
@@ -54,17 +56,21 @@ export function StakeOpenStep({ range, amount, setAmount, unit, canStake, runnin
         Use a fresh wallet you keep safe. It gets your payouts but isn't covered itself.{" "}
         <a href={faqAnswerHref(FAQ_ANSWER.whichWallet)}>Which wallet?</a>
       </div>
+      <div className="step-hint">
+        You can file a claim right away. Payouts can start once your stake is {gate ? `${gate} old` : "old enough"}. If a claim is paid, your stake is
+        used up.
+      </div>
       {children}
     </div>
   );
 }
 
-export function StakeDoneStep({ title, onManage }: { title: string; onManage: () => void }) {
+export function StakeDoneStep({ title, onManage }: { title: string; onManage?: () => void }) {
   return (
     <div className="step done">
       <div className="step-h">
         <span className="step-n">✓</span>{title}
-        <button className="step-link" onClick={onManage}>Manage stake</button>
+        {onManage ? <button className="step-link" onClick={onManage}>Manage stake</button> : null}
       </div>
     </div>
   );
@@ -87,6 +93,13 @@ export function StakeManageStep({ rows, onClose, children }: {
       {children}
     </div>
   );
+}
+
+/** Why a withdrawal would be refused right now, said before the click. Null = nothing in the way. */
+export function withdrawBlock(claimOpen: boolean, lockedUntil: Date | null): string | null {
+  if (claimOpen) return "You can't withdraw while a claim is open.";
+  if (lockedUntil) return `This stake is locked until ${lockedUntil.toLocaleDateString()} because its claim was cancelled.`;
+  return null;
 }
 
 /** Step 2 while step 1 is open for managing: one line. */

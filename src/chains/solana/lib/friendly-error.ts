@@ -28,7 +28,7 @@ export const PROGRAM_ERRORS: Record<string, string> = {
   StakeForfeited: "This stake was used to pay a claim, so there's nothing left to withdraw.",
   ClaimActive: "You can't withdraw while a claim on this stake is open.",
   ClaimQueuedForStake: "You can't withdraw while a claim on this stake is waiting in line.",
-  PenaltyLockActive: "This stake is locked for a short time after a cancelled claim. Try again later.",
+  PenaltyLockActive: "This stake is locked because its claim was cancelled. Manage stake shows until when.",
   InsufficientLiquidity: NO_LIQUIDITY,
   AmountNotPositive: "Enter an amount above zero.",
   NoPendingBacking: "You have no new backing waiting to mature.",
@@ -75,6 +75,7 @@ const ACTION_HINTS: Record<string, string> = {
   WALLET_NOT_COVERED:
     "That wallet isn't one of your covered wallets, or wasn't added before this happened. Covered wallets have to be added before anything happens to them.",
   SCAN_FAILED: "We couldn't check that transaction right now. Try again in a moment.",
+  NEEDS_HUMAN_REVIEW: "A person needs to check this one. Trying again won't change it. Message the ROOF team.",
   VERDICT_NOT_ELIGIBLE: "This transaction doesn't look like a covered loss.",
   LOSS_UNAVAILABLE: "We couldn't work out how much was lost in that transaction.",
   PRICE_UNAVAILABLE: "We couldn't get a reliable price right now. Try again shortly.",

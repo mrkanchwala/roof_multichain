@@ -28,7 +28,7 @@ vi.mock("./relay", () => ({
 }));
 vi.mock("./home", () => ({
   sendHome: (_o: unknown, _e: unknown, mode: string) => log("home")(mode),
-  homeSignatures: (kind: string) => (kind === "evm" ? 2 : 1),
+  HOME_SIGNATURES: 2,
   signatureOf: (n: number, total: number) => `Signature ${n} of ${total}`,
 }));
 
@@ -74,12 +74,12 @@ describe("act dispatch", () => {
     expect(calls).toEqual(['relay:["withdraw","stake",{"amount":"3"}]', 'home:["stake"]']);
   });
 
-  it("says how many signatures a withdrawal takes: Stellar 2, Ethereum 3 (founder 18 Dec)", async () => {
+  it("says how many signatures a withdrawal takes: 3 from Stellar and from Ethereum (B63)", async () => {
     const steps: string[] = [];
     await act.withdraw({ client, owner: xlm, pool: POOL, onStep: (m) => steps.push(m) }, 3n);
     await act.withdraw({ client, owner: evm, pool: POOL, onStep: (m) => steps.push(m) }, 3n);
     expect(steps.map((m) => m.split(":")[0])).toEqual(
-      ["Signature 1 of 2", "Signature 2 of 2", "Signature 1 of 3", "Signature 2 of 3"]);
+      ["Signature 1 of 3", "Signature 2 of 3", "Signature 1 of 3", "Signature 2 of 3"]);
   });
 
   it("no money out: the relayed call alone", async () => {
