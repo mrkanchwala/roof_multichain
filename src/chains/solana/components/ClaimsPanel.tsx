@@ -22,9 +22,9 @@ const TIER_NAME: Record<number, string> = {
 function statusLabel(status: ClaimStatus, timeGate: number): string {
   switch (status) {
     case "Reserved":
-      return "In line: accepted, waiting for room in the pool's daily limit";
+      return "Accepted and in line. The pool pays a set amount per day";
     case "PendingTime":
-      return `Waiting: your stake has to be ${fmtDuration(timeGate)} old before a claim can start`;
+      return `Accepted. It can start once your stake is ${fmtDuration(timeGate)} old`;
     case "AwaitingApproval":
       return "Ready to approve";
     case "Active":
@@ -32,9 +32,9 @@ function statusLabel(status: ClaimStatus, timeGate: number): string {
     case "Completed":
       return "Paid in full";
     case "Expired":
-      return "Expired: the time to approve ran out";
+      return "Expired. It wasn't approved or collected in time";
     case "Cancelled":
-      return "Cancelled by the SAFU team";
+      return "Cancelled by the SAFU team. Ask us why on Telegram";
     default:
       return "No claim";
   }
@@ -55,22 +55,29 @@ export function ClaimsPanel() {
   const VESTING = pool ? Number(setting(pool, "VESTING_SECS")) : 0;
   const [stake, setStake] = useState<MyStake | null>(null);
   const [claim, setClaim] = useState<MyClaim | null>(null);
+  // loading until the first answer; failed = we don't know, which must never read as "no claim".
+  const [read, setRead] = useState<"loading" | "ok" | "failed">("loading");
+
+  // Another wallet: forget the last one's claim.
+  useEffect(() => {
+    setStake(null);
+    setClaim(null);
+    setRead("loading");
+  }, [staker]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!pool || !staker) {
-        setStake(null);
-        setClaim(null);
-        return;
-      }
+      if (!pool || !staker) return;
+      const failed = () => !cancelled && setRead((r) => (r === "ok" ? r : "failed")); // keep what is shown
       const s = await settle(readMyStake(pool, staker));
-      if (!s.ok) return; // couldn't read: keep what is shown
+      if (!s.ok) return failed();
       const c = await settle(readMyClaim(s.value));
-      if (!cancelled) {
-        setStake(s.value);
-        if (c.ok) setClaim(c.value);
-      }
+      if (!c.ok) return failed();
+      if (cancelled) return;
+      setStake(s.value);
+      setClaim(c.value);
+      setRead("ok");
     })();
     return () => {
       cancelled = true;
@@ -95,6 +102,9 @@ export function ClaimsPanel() {
   const cooldownLeft = claim ? Number(claim.data.cooldown_ends) - now : 0;
   const collectable = claim && status === "Active" ? vested(claim.data, now) - claim.data.streamed : 0n;
 
+  const none = !staker ? "Connect the wallet you staked with" : read === "loading" ? "Checking…"
+    : read === "failed" ? "We couldn't load your claim. Refresh in a minute." : "No open claim";
+
   return (
     <div className="panel">
       <div>
@@ -106,7 +116,7 @@ export function ClaimsPanel() {
           <div className="side-stat">
             <div className="k">Status</div>
             <div className="v" style={{ fontFamily: "var(--font-body)", fontSize: 14 }}>
-              {claim ? statusLabel(claim.data.status, timeGate) : staker ? "No open claim" : "Connect the wallet you staked with"}
+              {claim ? statusLabel(claim.data.status, timeGate) : none}
             </div>
           </div>
         </div>
@@ -134,9 +144,9 @@ export function ClaimsPanel() {
         {status === "AwaitingApproval" ? (
           <>
             <div className="ramp-disclosure" style={{ marginTop: 8 }}>
-              Approving gives up your staked USDC and starts the payout: a {fmtDuration(COOLDOWN)} wait, then
-              it pays out over {fmtDuration(VESTING)}. Only you can do this, it can't be undone, and it has to
-              happen by {new Date(Number(claim!.data.approve_deadline) * 1000).toLocaleString()}.
+              Approving uses up your {fmtUsdc(claim!.data.stake)} USDC stake and can't be undone. The payout starts
+              after {fmtDuration(COOLDOWN)} and builds up over {fmtDuration(VESTING)}. Approve
+              by {new Date(Number(claim!.data.approve_deadline) * 1000).toLocaleString()} or the claim expires.
             </div>
             <button className="primary-action" disabled={approveAction.isRunning} onClick={() => approveAction.dispatch()}>
               {approveAction.isRunning ? running("Approving...") : "Approve claim"}
@@ -151,7 +161,9 @@ export function ClaimsPanel() {
             <span>&nbsp;</span>
           </div>
           {status === "Active" && cooldownLeft > 0 ? (
-            <div className="ramp-disclosure" style={{ marginBottom: 8 }}>Payout starts in {fmtDuration(cooldownLeft)}.</div>
+            <div className="ramp-disclosure" style={{ marginBottom: 8 }}>Approved. Your payout starts in {fmtDuration(cooldownLeft)}.</div>
+          ) : status === "Active" && collectable <= 0n ? (
+            <div className="ramp-disclosure" style={{ marginBottom: 8 }}>Nothing new to collect yet. It builds up over time.</div>
           ) : null}
           <button
             className="primary-action"

@@ -60,7 +60,7 @@ export function BackPanel() {
     if (!crossChain) return backPool(client, amount);
     const kind = client.kind as "evm" | "solana";
     try {
-      setProgress(`Burning ${amount} USDC on ${kind === "evm" ? POOL.evm.label : POOL.solana.label}...`);
+      setProgress(`Sending ${amount} USDC on ${kind === "evm" ? POOL.evm.label : POOL.solana.label}...`);
       const usdc6 = BigInt(Math.round(Number(amount) * 1e6));
       const burn = kind === "evm" ? await evmBurnToAdapter(client, usdc6, "back", setProgress) : await solanaBurnToAdapter(client, usdc6, "back");
       const account = await finishOnStellar("back", kind, burn, setProgress, signal);

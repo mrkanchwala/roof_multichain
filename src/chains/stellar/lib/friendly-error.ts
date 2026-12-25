@@ -22,7 +22,7 @@ const NOT_CONFIRMED =
   "The network hasn't confirmed this yet. Wait a minute and check your balance before trying again, so it doesn't happen twice.";
 const NETWORK_REFUSED = "The network turned this transaction down. Nothing was taken. Try again.";
 const PAYOUT_NOT_STARTED = "Your payout hasn't started yet. There's a waiting period after you approve a claim. Try again later.";
-const IN_WAITING_PERIOD = "Your claim is still in its 90-day waiting period. Nothing is lost, it pays once that ends.";
+const IN_WAITING_PERIOD = "Your claim is waiting until your stake is old enough. Nothing is lost, it can start after that.";
 
 /** Protection-pool contract errors (error.rs) a user can actually hit. Admin/governance/oracle
  *  errors are left out on purpose: a user can't cause them, so they get OUR_SIDE. Codes 1-9 are
@@ -34,7 +34,7 @@ const CONTRACT_ERRORS: Record<number, string> = {
   23: "The pool is full right now, so it can't take a new stake.",
   28: "This stake was used to pay a claim, so there's nothing left to withdraw.",
   29: "You can't withdraw while a claim on this stake is open.",
-  30: "This stake is locked for now. Try again later.",
+  30: "This stake is locked because its claim was cancelled. Manage stake shows until when.",
   32: "You don't have an active stake.",
   43: "This stake is on hold. Contact the SAFU team.",
   44: "You already have a claim open on this stake.",
@@ -69,7 +69,7 @@ const CONTRACT_ERRORS: Record<number, string> = {
   111: "That backing is holding up claims right now and can't be withdrawn yet.",
   112: "That's more than you have backed.",
   113: "You can't withdraw while a claim on this stake is waiting in line.",
-  114: "This wallet has an approved claim, so it can't stake again right now.",
+  114: "This wallet has an approved claim, so it can't stake again. Use a new wallet.",
 };
 
 /** Backend reason codes and fixed phrases, matched as substrings. */
@@ -100,6 +100,7 @@ const ACTION_HINTS: Record<string, string> = {
     "That wallet isn't one of your covered wallets, or wasn't added before this happened. Covered wallets have to be added before anything happens to them.",
   SCAN_FAILED: "We couldn't check that transaction right now. Try again in a moment.",
   SCAN_DEGRADED: "We couldn't check this properly. Try again shortly, and tell the SAFU team if it keeps happening.",
+  NEEDS_HUMAN_REVIEW: "A person needs to check this one. Trying again won't change it. Message the SAFU team.",
   VERDICT_NOT_ELIGIBLE: "This transaction doesn't look like a covered loss.",
   LOSS_UNAVAILABLE: "We couldn't work out how much was lost in that transaction.",
   TXID_MALFORMED: "That transaction ID doesn't look right for this chain. Check it and try again.",
@@ -120,7 +121,7 @@ const ACTION_HINTS: Record<string, string> = {
   "owner_chain": OUR_SIDE,
   // Covered wallets (registry)
   CHALLENGE_EXPIRED: "This check expired. Add the wallet again to get a new amount.",
-  TooManyWallets: "You've already added the most wallets you can cover. Remove one before adding another.",
+  TooManyWallets: "You've already added the most wallets you can cover.",
   WalletTaken: "This wallet is already covered by someone else.",
   STAKER_WALLET:
     "A covered wallet can't be your staking wallet. Stake from a separate wallet and cover the ones that hold your money.",

@@ -5,34 +5,32 @@ import { useStaker } from "../lib/useStaker";
 import { useTick } from "../../../shell/lib/useTick";
 import type { AppClient } from "../lib/client";
 import { approveClaim, moveClaimOn, pullClaimPayout } from "../lib/actions";
-import { ClaimStatus, fmtUsdc, readActiveClaim, readMoveOn } from "../lib/reads";
+import { ClaimStatus, fmtUsdc, readActiveClaim, readCollectable, readMoveOn } from "../lib/reads";
+import type { Collectable } from "../lib/reads";
+import { MIN_BRIDGEABLE_RAW } from "../lib/network";
 import { LINKS } from "../../../shell/lib/links";
 import { TxStatus } from "./TxStatus";
 
-// FIXED 2026-09-19 (A9): labels now match the REAL 8-state ClaimStatus
-// (types.rs:246-266) and its actual mechanics -- a 90-day time gate
-// (TIME_GATE_LEDGERS), not the old mock's invented "60-day gate", and a
-// separate 100-day approval window (APPROVE_WINDOW_LEDGERS) the STAKER
-// themselves must act within, which the old mock's status set had no
-// equivalent for at all.
+// One line per claim state (types.rs ClaimStatus). B63, 25 Dec: same words as the Solana pool, dates read from the
+// claim itself, never a typed-in number of days.
 function statusLabel(status: ClaimStatus): string {
   switch (status) {
     case ClaimStatus.Unused:
-      return "No claim filed against this stake";
+      return "No open claim";
     case ClaimStatus.PendingTime:
-      return "Queued: held until the 90-day gate clears, nothing forfeited yet";
+      return "Accepted. It can start once your stake is old enough";
     case ClaimStatus.AwaitingApproval:
-      return "Ready to approve: do it within 100 days to forfeit your principal and start the payout";
+      return "Ready to approve";
     case ClaimStatus.Reserved:
-      return "Reserved: admitted but waiting on daily capacity";
+      return "Accepted and in line. The pool pays a set amount per day";
     case ClaimStatus.Active:
-      return "Active: streaming, pull below";
+      return "Approved";
     case ClaimStatus.Completed:
-      return "Completed: fully paid";
+      return "Paid in full";
     case ClaimStatus.Expired:
-      return "Expired: the 100-day approval window lapsed with no action";
+      return "Expired. It wasn't approved or collected in time";
     case ClaimStatus.Cancelled:
-      return "Cancelled by admin override";
+      return "Cancelled by the SAFU team. Ask us why on Telegram";
     default:
       return "Unknown";
   }
@@ -46,24 +44,32 @@ export function ClaimsPanel() {
   // the payout goes home over CCTP (`claim_home`) to the wallet's own chain (2026-09-24).
   const { address: staker, crossChain } = useStaker(client, "stake");
   const [claim, setClaim] = useState<Awaited<ReturnType<typeof readActiveClaim>>>(null);
+  // loading until the first answer; failed = we don't know, which must never read as "no claim".
+  const [read, setRead] = useState<"loading" | "ok" | "failed">("loading");
+  const [pay, setPay] = useState<Collectable | null>(null);
   const [moveOn, setMoveOn] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const tick = useTick();
 
   useEffect(() => {
-    if (!staker) {
-      setClaim(null);
-      setMoveOn(null);
-      return;
-    }
+    setClaim(null);
+    setMoveOn(null);
+    setPay(null);
+    setRead("loading");
+  }, [staker]);
+  useEffect(() => {
+    if (!staker) return;
     let cancelled = false;
     (async () => {
       const c = await readActiveClaim(client, staker);
       const next = c ? await readMoveOn(c.claimIdHex, c.data.status) : null;
+      const collectable = c?.data.status === ClaimStatus.Active ? await readCollectable(c.claimIdHex, staker) : null;
       if (cancelled) return;
       setClaim(c);
       setMoveOn(next);
-    })();
+      setPay(collectable);
+      setRead("ok");
+    })().catch(() => !cancelled && setRead((r) => (r === "ok" ? r : "failed"))); // keep what is shown
     return () => {
       cancelled = true;
     };
@@ -97,7 +103,13 @@ export function ClaimsPanel() {
   });
 
   const canApprove = claim && claim.data.status === ClaimStatus.AwaitingApproval;
-  const canPull = claim && claim.data.status === ClaimStatus.Active;
+  const startsAt = claim?.data.startsAt ?? null;
+  // Below the bridge's smallest amount nothing can go home yet. Unknown (null) keeps the button: the pool decides.
+  const ready = pay?.amount ?? null;
+  const enough = ready === null || ready >= (crossChain ? MIN_BRIDGEABLE_RAW : 1n);
+  const canPull = claim?.data.status === ClaimStatus.Active && !startsAt && enough;
+  const none = !staker ? "Connect the wallet you staked with" : read === "loading" ? "Checking…"
+    : read === "failed" ? "We couldn't load your claim. Refresh in a minute." : "No open claim";
 
   return (
     <div className="panel">
@@ -111,7 +123,7 @@ export function ClaimsPanel() {
               {!claim ? (
                 <div className="side-stat">
                   <div className="k">Status</div>
-                  <div className="v">No active claim</div>
+                  <div className="v" style={{ fontFamily: "var(--font-body)", fontSize: 14 }}>{none}</div>
                 </div>
               ) : (
                 <div className="side-stat">
@@ -126,7 +138,7 @@ export function ClaimsPanel() {
               <>
                 <div className="ramp-disclosure" style={{ marginTop: 8 }}>
                   Your claim can move forward now. {crossChain ? (
-                    <><a href={LINKS.telegram} target="_blank" rel="noopener noreferrer">Message the ROOF team</a> and we'll start it.</>
+                    <><a href={LINKS.telegram} target="_blank" rel="noopener noreferrer">Message the SAFU team</a> and we'll start it.</>
                   ) : null}
                 </div>
                 {crossChain ? null : (
@@ -141,8 +153,9 @@ export function ClaimsPanel() {
             {canApprove ? (
               <>
                 <div className="ramp-disclosure" style={{ marginTop: 8 }}>
-                  Approving forfeits your staked principal and starts the 7-day cooldown before
-                  streaming begins. Only you can take this step, and it can't be undone.
+                  Approving uses up your {fmtUsdc(claim.data.stake)} USDC stake and can't be undone. The payout starts
+                  after a waiting period, then builds up over time.
+                  {claim.data.approveBy ? ` Approve by ${claim.data.approveBy.toLocaleDateString()} or the claim expires.` : ""}
                 </div>
                 <button
                   className="primary-action"
@@ -161,12 +174,23 @@ export function ClaimsPanel() {
                 <span>Payout</span>
                 <span>&nbsp;</span>
               </div>
+              {startsAt ? (
+                <div className="ramp-disclosure" style={{ marginBottom: 8 }}>
+                  Approved. Your payout starts around {startsAt.toLocaleDateString()}.
+                </div>
+              ) : pay?.dailyLimit ? (
+                <div className="ramp-disclosure" style={{ marginBottom: 8 }}>
+                  The pool has paid its limit for today. Collect the rest tomorrow.
+                </div>
+              ) : claim?.data.status === ClaimStatus.Active && !enough ? (
+                <div className="ramp-disclosure" style={{ marginBottom: 8 }}>Nothing new to collect yet. It builds up over time.</div>
+              ) : null}
               <button
                 className="primary-action"
                 disabled={!staker || !canPull || pullAction.isRunning}
                 onClick={() => pullAction.dispatch()}
               >
-                {pullAction.isRunning ? "Sending..." : crossChain ? "Collect payout to my wallet" : "Collect payout"}
+                {pullAction.isRunning ? "Sending..." : ready ? `Collect ${fmtUsdc(ready)} USDC` : "Collect payout"}
               </button>
             </div>
             <TxStatus action={pullAction} />
@@ -176,11 +200,11 @@ export function ClaimsPanel() {
         {claim ? (
           <>
             <div className="side-stat">
-              <div className="k">Entitlement (on-chain)</div>
+              <div className="k">Payout total</div>
               <div className="v">{fmtUsdc(claim.data.entitlement)} USDC</div>
             </div>
             <div className="side-stat">
-              <div className="k">Streamed so far</div>
+              <div className="k">Paid so far</div>
               <div className="v">{fmtUsdc(claim.data.streamed)} USDC</div>
             </div>
           </>
@@ -188,8 +212,8 @@ export function ClaimsPanel() {
           <div className="side-stat">
             <div className="k">How this works</div>
             <div className="v good">
-              Anyone can trigger a pull. The payout streams continuously, and each pull sends you
-              whatever has vested so far, in USDC.
+              After you approve, the payout builds up over time. Each time you press Collect, whatever has built
+              up so far is sent to your staking wallet, in USDC.
             </div>
           </div>
         )}

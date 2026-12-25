@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 import { FAQ_ANSWER, faqAnswerHref } from "../lib/links";
 import { useTick } from "../lib/useTick";
-import { shortAddr } from "../components/StakeSteps";
+import { coverStatus, shortAddr } from "../components/StakeSteps";
 import { ProofBox } from "../proof/ProofBox";
 import type { ProofNet } from "../proof/types";
 import { CHAIN_NAME, type CoverChain, type EvmKey, splitPasted } from "./detectChain";
@@ -30,6 +30,8 @@ type Props = {
   pool: string;
   staker: string | null;
   staked: boolean;
+  /** False until the stake was read once: nothing is said about cover before that. */
+  stakeRead: boolean;
   /** Step 1's body: each pool's own stake / manage screens. */
   stakeStep: ReactNode;
   /** The staking wallet's name, for "Approve in Freighter". */
@@ -85,6 +87,7 @@ export function CoverFlow(p: Props) {
   }, [rows, p.pool, p.staker]);
 
   const counted = p.coveredCount ?? rows.filter((r) => r.status === "covered").length;
+  const status = p.staker && !p.stakeRead ? { text: "Checking…", cls: "" } : coverStatus(p.staked, p.coveredCount, p.max);
   const free = Math.max(0, p.max - Math.max(counted, rows.filter(holdsSlot).length));
   const pending = toSend(rows);
   const proving = nextToProve(rows);
@@ -156,10 +159,11 @@ export function CoverFlow(p: Props) {
         aria-label="Step 2: Add covered wallets">
         <div className="step-h">
           <span className="step-n">{p.staked && counted > 0 && step !== 2 ? "✓" : "2"}</span>Add covered wallets
-          <span className={`step-r ${counted > 0 ? "ok" : p.staked ? "warn" : ""}`}>{counted}/{p.max} covered</span>
+          <span className={`step-r ${status.cls}`}>{status.text}</span>
         </div>
         {!p.staked ? (
-          <div className="step-hint">{p.lockedHint ?? "Stake first, then add the wallets you want covered."}</div>
+          <div className="step-hint">{p.lockedHint ?? (p.stakeRead && p.coveredCount
+            ? "Cover ended when you withdrew. Stake again to bring it back." : "Stake first, then add the wallets you want covered.")}</div>
         ) : (
           <>
             {passLive ? <div className="cover-pass">Approved for adding wallets until {hhmm(p.passUntil!)}</div> : null}
@@ -170,7 +174,8 @@ export function CoverFlow(p: Props) {
                   onBlur={() => text.trim() && addToList()} aria-label="Wallets to cover"
                   placeholder={`Paste up to ${free} wallet address${free === 1 ? "" : "es"}: Ethereum, Solana or Stellar`} />
                 <div className="step-hint">
-                  The chain is read from the address. <a href={faqAnswerHref(FAQ_ANSWER.addCovered)}>What's a covered wallet?</a>
+                  Only thefts that happen after you add a wallet are covered. The chain is read from the address.{" "}
+                  <a href={faqAnswerHref(FAQ_ANSWER.addCovered)}>What's a covered wallet?</a>
                 </div>
               </>
             ) : null}
@@ -196,7 +201,7 @@ export function CoverFlow(p: Props) {
             onSent={(tx) => setRows((cur) => sendSeen(cur, proving.wallet, tx))} />
         ) : (
           <div className="step-hint">
-            {allDone ? "Your wallets are covered." : "Each new wallet may need one small send to itself. Only the network fee leaves it."}
+            {allDone ? `${counted} of ${p.max} wallets covered.` : "Each new wallet may need one small send to itself. Only the network fee leaves it."}
           </div>
         )}
       </section>
