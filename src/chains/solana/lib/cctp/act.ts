@@ -8,9 +8,9 @@ import { stakeBounds } from "../reads";
 import type { MyClaim } from "../reads";
 import { toHexString } from "../../../shared/poll";
 import { burnForStake } from "../../../shared/cctp-amount";
-import type { EvmSender } from "../../../shared/evm-cctp";
 import { STELLAR_PER_CCTP_UNIT, burnFromEthereum, burnFromStellar, ethereumUsdc, stellarBurnFor, stellarUsdc } from "./burn";
-import { homeSignatures, sendHome, signatureOf } from "./home";
+import { HOME_SIGNATURES, sendHome, signatureOf } from "./home";
+import type { HomeSender } from "./home";
 import { relayAction, relayCrank, waitDeposit } from "./relay";
 import type { HomeSigner, RelayAction } from "./relay";
 import type { Mode } from "./addresses";
@@ -23,11 +23,13 @@ export type Act = { client: AppClient; owner: Owner; pool: PoolRecord | null; on
 
 export const isHome = (o: Owner | null): boolean => !!o && o.kind !== "solana";
 
-function home(a: Act): { signer: HomeSigner; evm: EvmSender | null } {
+function home(a: Act): { signer: HomeSigner; sender: HomeSender } {
   if (a.owner.kind === "solana") throw new Error("Not a home wallet.");
   const signer: HomeSigner = { kind: a.owner.kind, address: a.owner.address, signMessage: a.client.signMessage };
-  const evm = a.owner.kind === "evm" ? { address: a.owner.address, request: a.client.evmRequest } : null;
-  return { signer, evm };
+  const { address } = a.owner;
+  const sender: HomeSender = a.owner.kind === "evm"
+    ? { evm: { address, request: a.client.evmRequest } } : { stellar: { address, sign: a.client.stellarSign } };
+  return { signer, sender };
 }
 
 /** Stops before any wallet prompt when the home wallet holds less USDC than the burn (6 decimals).
@@ -59,14 +61,14 @@ async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
 
 /** A relayed call; when it pays out (into the held account), send it home right after. */
 async function relayed(a: Act, action: RelayAction, mode: Mode, paysOut: boolean, extra: { amount?: bigint; claim_id?: string } = {}) {
-  const { signer, evm } = home(a);
+  const { signer, sender } = home(a);
   // Say up front how many signatures this takes (founder 18 Dec: stopped after 2, unsure if more were due).
-  const total = paysOut ? homeSignatures(a.owner.kind) + 1 : 1;
+  const total = paysOut ? HOME_SIGNATURES + 1 : 1;
   a.onStep?.(total > 1 ? `${signatureOf(1, total)}: sign the request in your wallet.` : "Sign the request in your wallet.");
   const r = await relayAction(signer, action, mode, extra);
   if (!paysOut) return r.tx_signature;
   a.onStep?.(`${signatureOf(2, total)}: sign once more to send the USDC home.`);
-  return sendHome(signer, evm, mode, a.onStep, 2);
+  return sendHome(signer, sender, mode, a.onStep, 2);
 }
 
 export const stake = (a: Act, amount: bigint, memo?: string) =>
@@ -110,6 +112,6 @@ export const unlockPendingClaim = (a: Act, c: MyClaim) =>
 
 /** Resume: USDC left in the held account (the user stopped after the first signature) goes home. */
 export const sendHeldHome = (a: Act, mode: Mode) => {
-  const { signer, evm } = home(a);
-  return sendHome(signer, evm, mode, a.onStep, 1);
+  const { signer, sender } = home(a);
+  return sendHome(signer, sender, mode, a.onStep, 1);
 };

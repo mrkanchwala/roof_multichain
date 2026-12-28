@@ -40,6 +40,9 @@ export const MIN_BRIDGEABLE_RAW = 10n ** BigInt(USDC_DECIMALS - CCTP_CANONICAL_D
 // them against the source). Stake bounds, pool cap and periods are live settings: settings.ts.
 export const BPS_DENOMINATOR = 10_000;
 export const LEDGERS_PER_DAY = 17_280;
+/** Days a stake must be old before its claim can pay. Compiled into the live r3 pool (types.rs TIME_GATE_LEDGERS), which
+ *  has no way to read it; the audited pool does (settings.ts TimeGateLedgers). */
+export const TIME_GATE_DAYS = 90;
 
 export type StakeBounds = { cap: number; min: number; max: number };
 

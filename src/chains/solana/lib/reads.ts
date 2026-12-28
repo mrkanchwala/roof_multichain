@@ -38,7 +38,7 @@ export function forgetReads(): void {
 
 export type StakeRecord = {
   staker: string; beneficiary: string; amount: bigint; staked_at: bigint;
-  forfeited: boolean; suspended: boolean; yield_owed: bigint;
+  forfeited: boolean; suspended: boolean; yield_owed: bigint; penalty_locked_until: bigint;
   active_claim: string | null; reserved_claim: string | null;
   /** Fixed when the stake was made (see `tierRatios`, `timeGateSecs`). */
   tier_a_ratio: bigint; tier_b_ratio: bigint; tier_c_ratio: bigint; time_gate_secs: bigint;
@@ -55,7 +55,7 @@ export type ClaimStatus =
   | "Unused" | "Reserved" | "PendingTime" | "AwaitingApproval" | "Active" | "Completed" | "Cancelled" | "Expired";
 
 export type ClaimRecord = {
-  staker: string; entitlement: bigint; streamed: bigint;
+  staker: string; stake: bigint; entitlement: bigint; streamed: bigint;
   cooldown_ends: bigint; vesting_ends: bigint; tier: number; status: ClaimStatus; approve_deadline: bigint;
   queue_seq: bigint;
   /** The claim's transaction hash ([u8; 32]): a relayed approve/collect names the claim by it (B52 step 3). */
