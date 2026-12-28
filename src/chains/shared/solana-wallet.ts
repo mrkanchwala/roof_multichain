@@ -36,6 +36,16 @@ export async function connectSolanaWallet(opt: SolanaWalletOption, silent = fals
   return acct;
 }
 
+const LET_GO_MS = 2000;
+
+/** Ends the wallet's session with this page, so the next connect gives the account selected NOW, not the one it
+ *  connected with before. Best effort: a wallet without it, or one that doesn't answer, is just asked again. */
+export async function letGoSolana(opt: SolanaWalletOption): Promise<void> {
+  const f = opt.wallet.features["standard:disconnect"] as { disconnect?: () => Promise<void> } | undefined;
+  if (!f?.disconnect) return;
+  await Promise.race([f.disconnect().catch(() => undefined), new Promise((r) => setTimeout(r, LET_GO_MS))]);
+}
+
 type EventsFeature = {
   on: (event: "change", listener: (p: { accounts?: readonly WalletAccount[] }) => void) => () => void;
 };

@@ -1,21 +1,22 @@
 // The money steps against a fake chain: nothing is paid twice, whatever step was cut off.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Payer, QuickPool } from "./pool";
-import type { Kept } from "./vault";
+import type { Kept } from "./keys";
 
-const db = vi.hoisted(() => ({ row: null as Kept | null, words: null as string | null }));
+const db = vi.hoisted(() => ({ row: null as Kept | null, words: false }));
 const sentTo = vi.hoisted(() => [] as string[]);
 const chain = vi.hoisted(() => ({ usdc: 0n, sends: 0, land: true, payerUsdc: 1_000_000_000n }));
 
-vi.mock("./vault", () => { // the same refusals as the real one (vault.test.ts)
+vi.mock("./keys", () => { // the same refusals as the real one (src/keys/vault.test.ts)
   const mine = (address: string) => {
     if (db.row?.address !== address) throw new Error("STAKING_WALLET_CHANGED");
     return db.row;
   };
+  let n = 0;
   return {
-    keep: async (k: Kept, words: string) => ((db.row = { ...k, stage: "made", backedUp: false, updatedAt: 0 }), (db.words = words), db.row),
+    make: async (k: Kept) => ((db.row = { ...k, address: `NEW${++n}`, stage: "made", backedUp: false, updatedAt: 0 }), (db.words = true), db.row),
     current: async (_: string, a: string) => mine(a),
-    readWords: async (_: string, a: string) => (mine(a), db.words),
+    holds: async (_: string, a: string) => (mine(a), db.words),
     update: async (_: string, a: string, c: Partial<Kept>) => (db.row = { ...mine(a), ...c }),
   };
 });
@@ -41,7 +42,7 @@ const payer = { address: "PAYER", solanaSignTransaction: async (t: Uint8Array) =
 const made = () => makeWallet(pool, "solana", "PAYER", 100_000_000n);
 
 beforeEach(() => {
-  Object.assign(db, { row: null, words: null });
+  Object.assign(db, { row: null, words: false });
   sentTo.length = 0;
   Object.assign(chain, { usdc: 0n, sends: 0, land: true, payerUsdc: 1_000_000_000n });
   Q.cover.poll_secs = Q.funding.poll_secs = Q.lag.poll_secs = 0;

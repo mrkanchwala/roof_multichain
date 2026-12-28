@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { WalletConnectIcon } from "../components/Icons";
 import { WALLETCONNECT_ID } from "../../chains/shared/walletconnect-id";
 import { onOpenWalletList } from "./openList";
+import type { Ask } from "./openList";
 
 // The Connect dropdown, ONE copy for every pool (B52 step 3; moved from the Stellar page's WalletButton,
 // redesigned 2026-09-25): step 1 picks the chain, step 2 lists that chain's wallets. A chain whose wallet
@@ -29,8 +30,8 @@ type Props<K extends string> = {
   chains: PickerChain<K>[];
   wallets: (kind: K) => PickerWallet[];
   connecting: boolean;
-  /** Resolves to the address the wallet gave. */
-  connect: (kind: K, walletId?: string) => Promise<string>;
+  /** Resolves to the address the wallet gave; with `only`, any other address is not connected. */
+  connect: (kind: K, walletId?: string, only?: string) => Promise<string>;
   /** The connected wallet; null = none. */
   connected: { kind: K; address: string } | null;
   disconnect: () => void;
@@ -68,12 +69,27 @@ export function WalletPicker<K extends string>({ chains, wallets, connecting, co
   const [menu, setMenu] = useState(false);
   /** "Change wallet" was pressed: the same address again means the switch didn't happen. */
   const [change, setChange] = useState(false);
+  /** A box on the page opened the list for one address and hears the answer; the menu itself then says nothing. */
+  const [ask, setAsk] = useState<Ask | null>(null);
   const [chain, setChain] = useState<K | null>(null);
   const [error, setError] = useState<string | null>(null);
   const menuRef = useCloseOnOutside(open, () => setOpen(false));
   const current = chains.find((c) => c.kind === chain);
 
+  async function goFor(a: Ask, c: PickerChain<K>, id?: string) {
+    setError(null);
+    setOpen(false);
+    a.heard({ type: "asked" });
+    try {
+      a.heard({ type: "got", address: await connect(c.kind, id, a.only) });
+    } catch (e) {
+      const f = friendly(e);
+      a.heard(f.cancelled ? { type: "refused" } : { type: "failed", message: f.message });
+    }
+  }
+
   async function go(c: PickerChain<K>, id?: string) {
+    if (ask) return goFor(ask, c, id);
     setError(null);
     setOpen(false);
     try {
@@ -98,24 +114,25 @@ export function WalletPicker<K extends string>({ chains, wallets, connecting, co
     setError(null);
     setMenu(!!connected);
     setChange(false);
+    setAsk(null);
     first();
     setOpen((v) => !v);
   };
-  // "I added it, connect it" asks for the wallet that now holds the address already shown: the same address is right.
-  const openFor = (kind: string) => {
-    const c = chains.find((x) => x.kind === kind);
+  const openFor = (a: Ask) => {
+    const c = chains.find((x) => x.kind === a.kind);
     if (!c) return;
     menuRef.current?.scrollIntoView({ block: "center" });
     setError(null);
     setMenu(false);
     setChange(false);
-    if (c.ownWindow) return void go(c);
+    setAsk(a);
+    if (c.ownWindow) return void goFor(a, c);
     setChain(c.kind);
     setOpen(true);
   };
   const latest = useRef(openFor);
   latest.current = openFor;
-  useEffect(() => onOpenWalletList((kind) => latest.current(kind)), []);
+  useEffect(() => onOpenWalletList((a) => latest.current(a)), []);
   const pick = (c: PickerChain<K>) => {
     setError(null);
     if (c.ownWindow) void go(c);
@@ -125,7 +142,7 @@ export function WalletPicker<K extends string>({ chains, wallets, connecting, co
 
   return (
     <div className="wallet-menu" ref={menuRef}>
-      <button className="connect-btn" disabled={connecting} onClick={toggle} aria-expanded={open}>
+      <button className="connect-btn" onClick={toggle} aria-expanded={open}>
         {connecting ? "Connecting..." : connected ? (
           <><span className="connect-kind">{chains.find((c) => c.kind === connected.kind)?.name} · </span>{short(connected.address)} <span aria-hidden="true">▾</span></>
         ) : "Connect Wallet"}

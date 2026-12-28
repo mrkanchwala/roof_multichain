@@ -12,22 +12,31 @@ await vi.hoisted(async () => { // Node's own AbortController, before @solana/kit
   Object.assign(globalThis, { AbortController: native.constructor, AbortSignal: native.signal.constructor });
 });
 vi.mock("./screens/PhoneWallets", () => ({ PhoneWallets: () => null }));
+vi.mock("./keys", () => import("../../keys/testkit"));
 vi.mock("../../chains/otherStake", () => ({ otherPoolWithStake: async () => null }));
 
 const purse = vi.hoisted(() => vi.fn());
 vi.mock("./flow", async (real) => ({ ...(await real<object>()), purse }));
 
-import type { EvmNet } from "../../chains/shared/evm-cctp";
 import { LOCAL_NAME } from "../../chains/shared/local-wallet";
 import type { LocalWallet } from "../../chains/shared/local-wallet";
 import { Q, T } from "./hq";
 import type { StakeSeen } from "./open";
 import type { Payer, QuickPool } from "./pool";
-import { walletFromWords } from "./signer";
 import { QuickStake } from "./QuickStake";
-import * as vault from "./vault";
-import { newWords } from "./words";
+import { addressOf } from "../../keys/sign";
+import * as vault from "../../keys/vault";
+import { ed25519Secret, newWords } from "../../keys/words";
+import { onOpenWalletList } from "../wallet/openList";
+import type { Ask } from "../wallet/openList";
 
+/** A wallet app holding these words. */
+const walletFromWords = async (_: "solana", words: string) => {
+  const { Keypair } = await import("@stellar/stellar-sdk");
+  const pair = Keypair.fromRawEd25519Seed(Buffer.from(ed25519Secret("solana", words)));
+  return { kind: "solana", address: await addressOf("solana", words),
+    signMessage: async (m: Uint8Array) => Buffer.from(pair.sign(Buffer.from(m))).toString("hex") } as LocalWallet;
+};
 const as = (w: LocalWallet, address = w.address) => ({ kind: "solana", address, name: "Phantom", adopt: () => {},
   signMessage: (m: string) => w.signMessage(new TextEncoder().encode(m)) }) as unknown as Payer;
 const pool = (payer: Payer, more: Partial<QuickPool> = {}) => ({ id: "solana", net: { stellar: { passphrase: "x" } },
@@ -54,28 +63,76 @@ afterEach(() => act(async () => root.unmount()));
 describe("the saved words", () => {
   const words = newWords();
   const staked = async () => {
-    const own = await walletFromWords("solana", words, {} as EvmNet);
+    const own = await walletFromWords("solana", words);
     await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1" }, words);
     await vault.update("solana", own.address, { stage: "added" });
     return own;
   };
-  it("stay when an app only shows the address, and say why", async () => {
+  /** The page with the wallet made here open, then what the user's app does once Connect is pressed. */
+  const connected = async (own: LocalWallet) => {
+    const asks: Ask[] = [];
+    const off = onOpenWalletList((a) => asks.push(a));
+    await show(pool({ ...as(own), name: LOCAL_NAME }));
+    await until(() => page().includes(T.guide.save));
+    await press(T.save.button);
+    off();
+    expect(asks).toMatchObject([{ kind: "solana", only: own.address }]);
+    return asks[0];
+  };
+  const kept = (own: LocalWallet) => vault.readWords("solana", own.address);
+
+  it("the right wallet: one press, one signature, and the words go", async () => {
     const own = await staked();
-    const watcher = await walletFromWords("solana", newWords(), {} as EvmNet);
-    await show(pool(as(watcher, own.address)));
-    await until(() => page().includes(T.prove.title));
-    expect(await vault.readWords("solana", own.address)).toBe(words); // connecting alone deletes nothing
-    await press(T.prove.button);
-    await until(() => page().includes(T.errors.KEY_NOT_HELD));
-    expect(await vault.readWords("solana", own.address)).toBe(words);
-  });
-  it("go once the user's own app has signed", async () => {
-    const own = await staked();
+    const ask = await connected(own);
+    await act(async () => ask.heard({ type: "asked" }));
+    expect(page()).toContain(T.save.waiting);
+    await act(async () => ask.heard({ type: "got", address: own.address }));
+    expect(await kept(own)).toBe(words); // connecting alone deletes nothing
     await show(pool(as(own)));
-    await until(() => page().includes(T.prove.title));
-    await press(T.prove.button);
-    await until(() => !page().includes(T.prove.title));
-    expect(await vault.readWords("solana", own.address)).toBeNull();
+    await until(() => page().includes(T.save.done));
+    expect(await kept(own)).toBeNull();
+  });
+  it("another wallet: stays on the step, says so, and the next try works", async () => {
+    const own = await staked();
+    const ask = await connected(own);
+    await act(async () => ask.heard({ type: "got", address: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU" }));
+    expect(page()).toContain(T.save.wrong);
+    expect(page()).toContain("2 approvals left");
+    expect(await kept(own)).toBe(words);
+    const again: Ask[] = [];
+    const off = onOpenWalletList((a) => again.push(a));
+    await press(T.save.again);
+    off();
+    await act(async () => ask.heard({ type: "refused" })); // the first ask, answering late
+    expect(page()).not.toContain(T.save.refused);
+    expect(again).toHaveLength(1);
+  });
+  it("refused, or no answer: says so, offers the button again, and a late yes still counts", async () => {
+    const own = await staked();
+    Q.save.answer_secs = 0.02;
+    const ask = await connected(own);
+    await act(async () => ask.heard({ type: "refused" }));
+    expect(page()).toContain(T.save.refused);
+    await act(async () => ask.heard({ type: "asked" }));
+    await until(() => page().includes(T.save.silent));
+    expect(page()).toContain(T.save.again);
+    await act(async () => ask.heard({ type: "got", address: own.address }));
+    await show(pool(as(own)));
+    await until(() => page().includes(T.save.done));
+    Q.save.answer_secs = 30;
+  });
+  it("stay when an app only shows the address or refuses to sign, and say why", async () => {
+    const own = await staked();
+    const watcher = await walletFromWords("solana", newWords());
+    await show(pool(as(watcher, own.address)));
+    await until(() => page().includes("1 approval left"));
+    await press(T.save.sign_button);
+    await until(() => page().includes(T.errors.KEY_NOT_HELD));
+    const refuses = { ...as(own), signMessage: async () => { throw new Error("no"); } } as unknown as Payer;
+    await show(pool(refuses, { friendly: () => ({ message: "", cancelled: true }) }));
+    await press(T.save.again);
+    await until(() => page().includes(T.save.refused));
+    expect(await kept(own)).toBe(words);
   });
 });
 
@@ -95,7 +152,7 @@ it("a pool that can't be read says so and is asked again by itself", async () =>
 });
 
 it("a pressed Stake goes on by itself, once, with the amount just typed", async () => {
-  const own = await walletFromWords("solana", newWords(), {} as EvmNet);
+  const own = await walletFromWords("solana", newWords());
   await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1000000" }, newWords());
   const canAdd = vi.fn(async () => true);
   purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
@@ -107,7 +164,7 @@ it("a pressed Stake goes on by itself, once, with the amount just typed", async 
 
 it("right after staking, a network that still says 'no stake' never brings the empty form back", async () => {
   const words = newWords();
-  const own = await walletFromWords("solana", words, {} as EvmNet);
+  const own = await walletFromWords("solana", words);
   await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1" }, words);
   await vault.update("solana", own.address, { stage: "funded" });
   const p = pool({ ...as(own), name: LOCAL_NAME }, { native: "solana", isStaked: async () => true, addCovered: async () => true });

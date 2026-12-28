@@ -1,37 +1,16 @@
-// The unfinished or not-yet-backed-up staking wallet, kept in this browser (B66, security review S7).
+// The unfinished or not-yet-backed-up staking wallet, kept in this browser (B66, security review S7) under the key page's
+// OWN address, so no code on roof.money can open this storage (F8).
 // The words are AES-256-GCM encrypted with a key the browser will not export; address, pool and progress are
 // plain (public facts). `forgetWords` runs once the user's own wallet app has signed with that address.
 // Nothing here is ever sent anywhere, logged, or put in an error.
-import type { LocalKind } from "../../chains/shared/local-wallet";
+import { STAGES } from "./protocol";
+import type { Kept, Progress } from "./protocol";
 
 /** Algorithm id of the stored words; an unknown one is refused (code standard rule 12). */
 const ALG = "aes-256-gcm/v1";
 const DB = "roof-quickstake";
 const STORE = "wallets";
 const IV_BYTES = 12;
-
-/** How far the money is. `funding`: a send was started; `funded`: it arrived; `staked`; `added`: 1/3 covered. */
-export type Stage = "made" | "funding" | "funded" | "staked" | "added";
-
-export type Kept = {
-  /** One unfinished wallet per pool. */
-  pool: string;
-  kind: LocalKind;
-  address: string;
-  /** The wallet that funds it and becomes the first covered wallet. */
-  covered: string;
-  /** What the user typed, 6-decimal USDC (string: bigint does not survive every store). */
-  amount6: string;
-  stage: Stage;
-  backedUp: boolean;
-  /** Solana: when the signed send went out. It can still land for a while, so it is not sent again before that. */
-  sentAt?: number;
-  /** Ethereum: the ETH send that already landed. */
-  feeTx?: string;
-  /** A bridged stake whose burn went out: the bridge is followed from here, never burned twice. */
-  burnTx?: string;
-  updatedAt: number;
-};
 
 type Sealed = { alg: string; iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer; key: CryptoKey };
 type Row = Kept & { sealed?: Sealed };
@@ -134,8 +113,33 @@ export async function readWords(pool: string, address: string): Promise<string |
   return new TextDecoder().decode(out);
 }
 
-export const update = (pool: string, address: string, to: Partial<Omit<Kept, "pool" | "address" | "kind">>): Promise<Kept> =>
-  change(pool, (r) => ({ ...mine(r, address), ...to, updatedAt: Date.now() }));
+const rank = (s: Kept["stage"]): number => STAGES.indexOf(s);
+
+/** Writes progress, field by field: the main page can't mark a wallet as saved, and can't move it back to a stage where
+ *  a new one may replace it. */
+export function update(pool: string, address: string, to: Progress): Promise<Kept> {
+  if (to.stage && rank(to.stage) < 0) throw new Error("KEYS_REFUSED");
+  return change(pool, (r) => {
+    const now = mine(r, address);
+    const next: Row = { ...now, updatedAt: Date.now() };
+    if (to.stage && rank(to.stage) > rank(now.stage)) next.stage = to.stage;
+    if (to.sentAt !== undefined) next.sentAt = to.sentAt;
+    if (to.feeTx !== undefined) next.feeTx = to.feeTx;
+    if (to.burnTx !== undefined) next.burnTx = to.burnTx;
+    return next;
+  });
+}
+
+/** A wallet kept by an earlier version of the site. Only into an empty place: it never replaces words kept here. The same
+ *  wallet again (the first move was cut off before the old copy went) changes nothing. */
+export async function moveIn(k: Kept, words: string): Promise<Kept> {
+  const sealed = await seal(words, k.address);
+  return change(k.pool, (old) => {
+    if (old?.address === k.address) return old;
+    if (old && !old.backedUp) throw new Error("STAKING_WALLET_EXISTS");
+    return { ...k, backedUp: false, sealed };
+  });
+}
 
 /** The user's own wallet app signed as `address` (prove.ts): it holds the key, so the copy here is deleted. */
 export const forgetWords = (pool: string, address: string): Promise<Kept> =>

@@ -14,6 +14,8 @@ export type QuickSettings = {
   funding: { poll_secs: number; tries: number; resend_after_secs: number };
   lag: { poll_secs: number; tries: number };
   start: { poll_secs: number };
+  keys: { answer_secs: number };
+  save: { answer_secs: number };
   phone: { link_minutes: number; return_wait_secs: number };
 };
 type Lines<K extends string> = Record<K, string>;
@@ -23,9 +25,10 @@ export type QuickText = {
   fund: Lines<"title" | "trust" | "stake" | "bridge" | "send" | "send_eth" | "send_usdc" | "busy" | "reconnect" | "no_fee">;
   work: Lines<"title" | "staking" | "moving" | "adding" | "retry" | "finish_title" | "finish">;
   done: Lines<"wallet" | "not_backed" | "backup" | "starts" | "yours">;
-  backup: Lines<"title" | "not_yet" | "trust" | "copy" | "copied" | "import" | "connect" | "later">;
+  backup: Lines<"title" | "not_yet" | "trust" | "copy" | "copied" | "failed" | "later">;
   back: Lines<"button">;
-  prove: Lines<"title" | "body" | "button" | "message">;
+  save: Lines<"left" | "switch" | "button" | "wrong" | "got" | "sign" | "sign_button" | "waiting" | "silent" | "refused" | "again" | "after" | "done">;
+  prove: Lines<"message">;
   cover: Lines<"address" | "add" | "approve" | "auto" | "added" | "another">;
   withdraw: Lines<"button" | "all" | "yield_only" | "max" | "over" | "done" | "ends">;
   guide: Lines<"connect" | "stake" | "approve" | "save" | "first" | "another" | "prove">;

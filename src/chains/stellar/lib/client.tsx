@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { canSignIn, connectSolanaWallet, signInSolanaWallet, signSolanaMessage, signSolanaTransaction, solanaWallets } from "../../shared/solana-wallet";
+import { canSignIn, connectSolanaWallet, letGoSolana, signInSolanaWallet, signSolanaMessage, signSolanaTransaction, solanaWallets } from "../../shared/solana-wallet";
 import type { SolanaWalletOption } from "../../shared/solana-wallet";
 import { clearConnectSignIn, holdConnectSignIn, usableUntil } from "../../../shell/lib/connectSignIn";
 import { fetchNonce, signInFields } from "../../../shell/lib/signInMessage";
@@ -61,6 +61,7 @@ export type WalletKind = "stellar" | "evm" | "solana";
 
 import { connectEvm, evmPersonalSign, evmWallets, forgetEvmSite } from "../../shared/evm-wallet";
 import { notCovered } from "../../../shell/lib/coveredHere";
+import { sameWallet } from "../../../shell/quickstake/same";
 import type { EvmWalletOption } from "../../shared/evm-wallet";
 export { evmWallets };
 export type { EvmWalletOption };
@@ -80,6 +81,11 @@ async function codeOrNull(): Promise<ReturnType<typeof signInFields> | null> {
   } catch {
     return null;
   }
+}
+
+/** Ends a phone session the page doesn't use. */
+function dropWc(wc: WcSession | undefined): void {
+  if (wc) void import("./walletconnect").then((m) => m.disconnect(wc));
 }
 
 async function connectEvmWalletConnect(): Promise<WcSession> {
@@ -108,8 +114,10 @@ export type AppClient = {
   address: string | null;
   walletName: string | null;
   connecting: boolean;
-  /** Resolves to the address the wallet gave. A refused or failed connect leaves the wallet that was connected. */
-  connect: (kind: WalletKind, walletId?: string) => Promise<string>;
+  /** Resolves to the address the wallet gave. A refused or failed connect leaves the wallet that was connected.
+   *  `only`: wait for this address; any other one is returned but NOT connected. A newer connect wins over one
+   *  that is still open. */
+  connect: (kind: WalletKind, walletId?: string, only?: string) => Promise<string>;
   disconnect: () => void;
   /** B66: use the staking wallet the /stake page opened; it signs without a prompt. */
   adopt: (w: LocalWallet) => void;
@@ -138,13 +146,24 @@ export function ClientProvider({ children }: { children: ReactNode }) {
 
   /** Set once the user chose a wallet by hand: a silent reconnect still under way must not replace it. */
   const chosen = useRef(false);
+  /** The latest connect. A wallet that answers an older one is ignored. */
+  const turn = useRef(0);
 
-  const connect = useCallback(async (k: WalletKind, walletId?: string): Promise<string> => {
+  const connect = useCallback(async (k: WalletKind, walletId?: string, only?: string): Promise<string> => {
+    const mine = ++turn.current;
+    const late = () => mine !== turn.current;
     chosen.current = true;
     setConnecting(true);
     clearConnectSignIn();
     const kitBefore = stellarWalletId();
+    const allowed = (addr: string, wallet: string) => (only ? addr : notCovered(addr, wallet));
+    const kitBack = () => { if (kitBefore && !late()) useStellarWallet(STELLAR_KIT, kitBefore); };
     const use = (to: { evm?: EvmWalletOption; sol?: SolanaSession; wc?: WcSession }, addr: string, name: string, remember: string | null) => {
+      if (late() || (only && !sameWallet(addr, only))) {
+        dropWc(to.wc);
+        kitBack();
+        return addr;
+      }
       evmRef.current = to.evm ?? null;
       solRef.current = to.sol ?? null;
       wcRef.current = to.wc ?? null;
@@ -158,28 +177,28 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     };
     try {
       if (k !== "stellar" && walletId === WALLETCONNECT_ID) {
-        const session = k === "evm" ? await connectEvmWalletConnect() : await (await import("./walletconnect")).connect(k);
-        return use({ wc: session }, notCovered(session.address, "your phone wallet"), "WalletConnect", null);
+        const session = k === "evm" && !only ? await connectEvmWalletConnect() : await (await import("./walletconnect")).connect(k);
+        return use({ wc: session }, allowed(session.address, "your phone wallet"), "WalletConnect", null);
       }
       if (k === "stellar") {
-        const addr = notCovered(await connectStellar(STELLAR_KIT), "your Stellar wallet");
+        const addr = allowed(await connectStellar(STELLAR_KIT), "your Stellar wallet");
         return use({}, addr, STELLAR_NAME, stellarIdToRemember());
       }
       if (k === "evm") {
         const opt = evmWallets().find((w) => w.id === walletId) ?? evmWallets()[0];
         if (!opt) throw new Error("No EVM wallet found. Install MetaMask, Rabby or another browser wallet.");
-        return use({ evm: opt }, notCovered(await connectEvm(opt, EVM_CHOICE), opt.name), opt.name, opt.name);
+        return use({ evm: opt }, allowed(await connectEvm(opt, EVM_CHOICE, only), opt.name), opt.name, opt.name);
       }
       const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
       if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
-      const account = await connectSolana(opt);
-      return use({ sol: { opt, account } }, notCovered(account.address, opt.name), opt.name, opt.name);
+      const account = only ? (await letGoSolana(opt), await connectSolanaWallet(opt)) : await connectSolana(opt);
+      return use({ sol: { opt, account } }, allowed(account.address, opt.name), opt.name, opt.name);
     } catch (e) {
       // Still on the wallet from before: the kit may already point at the one just looked at.
-      if (kitBefore) useStellarWallet(STELLAR_KIT, kitBefore);
+      kitBack();
       throw e;
     } finally {
-      setConnecting(false);
+      if (!late()) setConnecting(false);
     }
   }, []);
 
@@ -193,6 +212,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
 
   const adopt = useCallback((w: LocalWallet) => {
     chosen.current = true;
+    turn.current++;
+    setConnecting(false);
     clearConnectSignIn();
     rememberWallet(PAGE, null);
     wcRef.current = null;
@@ -215,8 +236,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     const sol = solRef.current;
     const dis = sol?.opt.wallet.features["standard:disconnect"] as { disconnect?: () => Promise<void> } | undefined;
     if (dis?.disconnect) void dis.disconnect();
-    const wc = wcRef.current;
-    if (wc) void import("./walletconnect").then((m) => m.disconnect(wc));
+    dropWc(wcRef.current ?? undefined);
     clearConnectSignIn();
     wcRef.current = null;
     evmRef.current = null;

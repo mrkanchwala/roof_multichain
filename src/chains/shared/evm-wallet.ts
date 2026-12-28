@@ -4,6 +4,8 @@
 // pool passes its own (the Stellar pool follows its pool file; the Solana devnet pool passes Sepolia),
 // so no pool can ever pick up another pool's network (A1).
 
+import { sameWallet } from "../../shell/quickstake/same";
+
 export type Eip1193 = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
 export type EvmWalletOption = { id: string; name: string; icon?: string; provider: Eip1193 };
 
@@ -62,10 +64,13 @@ export function forgetEvmSite(p: Eip1193): void {
   void p.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] }).catch(() => undefined);
 }
 
-/** Connects and moves the wallet to `net` (asks the wallet to switch when it is elsewhere). */
-export async function connectEvm(opt: EvmWalletOption, net: EvmChoice): Promise<string> {
+/** Connects and moves the wallet to `net` (asks the wallet to switch when it is elsewhere). `only`: the address the
+ *  page waits for; picked out of the accounts the wallet gave, and a wallet without it is not asked to switch. */
+export async function connectEvm(opt: EvmWalletOption, net: EvmChoice, only?: string): Promise<string> {
   const accounts = await pickAccounts(opt.provider);
   if (!accounts?.length) throw new Error("The wallet returned no account.");
+  const account = accounts.find((a) => sameWallet(a, only)) ?? accounts[0];
+  if (only && !sameWallet(account, only)) return account;
   const chain = (await opt.provider.request({ method: "eth_chainId" })) as string;
   if (parseInt(chain, 16) !== net.chainId) {
     try {
@@ -74,7 +79,7 @@ export async function connectEvm(opt: EvmWalletOption, net: EvmChoice): Promise<
       throw new Error(`Wrong network. Switch your wallet to ${net.label}, then connect again.`);
     }
   }
-  return accounts[0];
+  return account;
 }
 
 /** EIP-191 personal_sign through an extension; returns the signature as hex, no 0x. */

@@ -142,6 +142,7 @@ function solanaPoolFile(read: (rel: string) => any, cluster: string, apiBase: st
 export default defineConfig(({ mode }) => {
   const site = siteConfig()
   const game = realOrFake(mode)
+  const quick = quickStake()
   return {
   // Served from the safustaking.com domain root (since 2026-09-25;
   // the older T3 site lives at /t3). Asset URLs are
@@ -158,7 +159,8 @@ export default defineConfig(({ mode }) => {
     __POOL__: JSON.stringify(poolConfig(mode)),
     __SITE__: JSON.stringify(site),
     __LIQ__: JSON.stringify(liquidityConfig()),
-    __QUICK__: JSON.stringify(quickStake()),
+    __QUICK__: JSON.stringify(quick.quick),
+    __KEYS__: JSON.stringify(quick.keys),
     __REAL_OR_FAKE__: JSON.stringify(game.page),
     __REAL_OR_FAKE_ON__: JSON.stringify(game.on),
     ...solanaDefines(site.chains as { enabled: string[]; solana?: { cluster?: string } }),

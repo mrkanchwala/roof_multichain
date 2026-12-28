@@ -46,10 +46,12 @@ it("Change wallet says when the wallet app gave the same address again", async (
   expect(page()).toContain("Still the same address");
 });
 
-it("the list opened for a saved wallet expects the same address", async () => {
+it("a list opened for one address tells the box that asked, and says nothing itself", async () => {
   await show({ kind: "solana", address: OLD });
-  await act(async () => openWalletList("solana"));
+  const heard = vi.fn();
+  await act(async () => openWalletList({ kind: "solana", only: "NEW", heard }));
   await press("Phantom");
-  expect(connect).toHaveBeenCalledWith("solana", "p");
+  expect(connect).toHaveBeenCalledWith("solana", "p", "NEW");
+  expect(heard.mock.calls.map(([h]) => h)).toEqual([{ type: "asked" }, { type: "got", address: OLD }]);
   expect(page()).not.toContain("Still the same address");
 });

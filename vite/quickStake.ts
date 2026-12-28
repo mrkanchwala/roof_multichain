@@ -5,8 +5,8 @@ import { parse } from 'smol-toml'
 
 const DIR = new URL('../src/shell/quickstake/hq/', import.meta.url)
 const SECTIONS = {
-  settings: ['page', 'fees', 'cover', 'funding', 'lag', 'start', 'phone'],
-  text: ['close', 'approval', 'approvals', 'start', 'fund', 'work', 'done', 'backup', 'back', 'prove', 'cover', 'withdraw', 'guide', 'claim', 'backing', 'errors'],
+  settings: ['page', 'fees', 'cover', 'funding', 'lag', 'start', 'keys', 'save', 'phone'],
+  text: ['close', 'approval', 'approvals', 'start', 'fund', 'work', 'done', 'backup', 'back', 'save', 'prove', 'cover', 'withdraw', 'guide', 'claim', 'backing', 'errors'],
 } as const
 
 export function quickStake() {
@@ -16,5 +16,13 @@ export function quickStake() {
     if (missing.length) throw new Error(`quickstake/hq/${name}.toml is missing: ${missing.join(', ')}`)
     return cfg
   }
-  return { settings: read('settings'), text: read('text') }
+  const settings = read('settings')
+  const { url, parent, ...rest } = settings.keys as Record<string, string>
+  const keys = { url: process.env.ROOF_KEYS_URL ?? url, parent: process.env.ROOF_KEYS_PARENT ?? parent }
+  for (const [k, v] of Object.entries(keys)) {
+    if (!v || new URL(v).origin !== v) throw new Error(`quickstake/hq/settings.toml: keys.${k} must be a bare address, got ${JSON.stringify(v)}`)
+  }
+  // The same address would put the words back within the main page's reach.
+  if (keys.url === keys.parent) throw new Error('quickstake/hq/settings.toml: the key page needs its own address')
+  return { quick: { settings: { ...settings, keys: rest }, text: read('text') }, keys }
 }

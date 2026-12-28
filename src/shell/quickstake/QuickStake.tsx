@@ -1,8 +1,8 @@
 // Quick stake (B66) inside step 1 of the Stake tab: amount → approve → staked, then the pool's own step 1 with the new
 // wallet already open. It holds a new wallet's key, so the main page loads it only when a stake starts (load.ts).
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { fill, T } from "./hq";
+import { T } from "./hq";
 import { linked, withLink } from "./phoneLink";
 import type { Return } from "./phoneLink";
 import "./quick.css";
@@ -11,12 +11,12 @@ import type { QuickPool } from "./pool";
 import { sameWallet } from "./same";
 import { FundCard } from "./screens/FundCard";
 import { PhoneWallets } from "./screens/PhoneWallets";
-import { useHoldGuide } from "../components/Guide";
-import { openWalletList } from "../wallet/openList";
+import { useSaveWallet } from "./useSaveWallet";
 import { StakeDoneStep } from "../components/StakeSteps";
+import { CopyWords } from "./screens/CopyWords";
+import { SaveCard } from "./screens/SaveCard";
 import { StartCard } from "./screens/StartCard";
 import { StepOne } from "./screens/StepOne";
-import { WalletCard } from "./screens/WalletCard";
 import { WorkCard } from "./screens/WorkCard";
 import { useQuickStake } from "./useQuickStake";
 
@@ -39,6 +39,9 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
   const [amount, setAmount] = useState(first);
   const [fresh, setFresh] = useState(pressed);
   const { kept, justStaked, stakeSeen } = q;
+  const save = useSaveWallet(pool, kept, q.unproven, q.prove);
+  const [copied, setCopied] = useState(false);
+  const onCopied = useCallback(() => setCopied(true), []);
   // A network a few seconds behind still says "no stake": never the empty form right after staking.
   const waiting = stake === "reading" || (stake === "none" && justStaked);
   useEffect(() => { if (stake === "there") stakeSeen(); }, [stake, stakeSeen]);
@@ -47,7 +50,6 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
   const mine = !!kept && sameWallet(payer.address, kept.address);
   // Another wallet was connected, and it has its own stake here (or that can't be read): its own step, not a new stake.
   const another = !!payer.address && !mine && (stake === "there" || stake === "failed");
-  useHoldGuide(q.unproven);
 
   const body = () => {
     if (!q.ready) return null;
@@ -67,15 +69,11 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
       return (
         <>
           {waiting ? <StakeDoneStep title={T.start.reading} /> : own}
-          {!kept.backedUp && q.local ? <WalletCard kept={kept} readWords={q.readWords} onConnect={() => openWalletList(kept.kind)} /> : null}
-          {q.unproven ? (
-            <div className="step active">
-              <div className="step-h">{T.prove.title}</div>
-              <div className="step-hint">{fill(T.prove.body, { wallet: payer.name })}</div>
-              <button className="primary-action" disabled={q.busy} onClick={() => void q.prove()}>{T.prove.button}</button>
-              {q.problem ? <div className="step-warn-box">{q.problem}</div> : null}
-            </div>
+          {!kept.backedUp && (q.local || q.unproven) ? (
+            <SaveCard kept={kept} unproven={q.unproven} copied={copied} state={save.state} words={<CopyWords kept={kept} onCopied={onCopied} />}
+              onConnect={save.connect} onSign={() => void save.prove()} />
           ) : null}
+          {kept.backedUp && q.saved ? <div className="step-hint" role="status">{T.save.done}</div> : null}
         </>
       );
     }

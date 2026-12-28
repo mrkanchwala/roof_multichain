@@ -49,6 +49,18 @@ tries = 6
 # The balance, the pool's limits and the bridge fee are read again this often while the page needs them.
 poll_secs = 10
 
+# The page that holds the 12 words and signs, at its own address (src/keys). `parent`: the only page that may use it.
+# A test build sets ROOF_KEYS_URL and ROOF_KEYS_PARENT instead.
+[keys]
+url = "https://keys.roof.money"
+parent = "https://roof.money"
+# A signature needs nobody's approval there, so silence means the page didn't load.
+answer_secs = 20
+
+[save]
+# A wallet app that hasn't answered after this long: say so and offer the button again. A late answer still counts.
+answer_secs = 30
+
 [phone]
 # A Phantom/Solflare round trip that takes longer than this starts again.
 # Back on the page without an answer from the wallet: wait this long, then offer the button again.

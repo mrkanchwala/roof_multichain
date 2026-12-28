@@ -9,10 +9,10 @@ import { noteUnsaved } from "./link";
 import { clearLink } from "./phoneLink";
 import type { Return } from "./phoneLink";
 import type { Payer, QuickPool } from "./pool";
-import { holdsKey } from "./prove";
+import { proveHeld } from "./prove";
 import { sameWallet } from "./same";
-import * as vault from "./vault";
-import type { Kept } from "./vault";
+import * as keys from "./keys";
+import type { Kept } from "./keys";
 
 /** The partner page or widget that opened this window (SDK openQuickStake): public facts only, never a word. */
 function tellOpener(pool: string, address: string, covered: boolean): void {
@@ -32,7 +32,7 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   const { address, kind, name, adopt } = payer;
 
   useEffect(() => {
-    vault.kept(pool.id).then(setKept).catch((e) => setProblem(sayError(pool, e))).finally(() => setReady(true));
+    keys.kept(pool.id).then(setKept).catch((e) => setProblem(sayError(pool, e))).finally(() => setReady(true));
   }, [pool]);
 
   // The home page's reminder: from the first send until the user's own app holds the wallet.
@@ -50,7 +50,7 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
       await job();
     } catch (e) {
       setProblem(sayError(pool, e));
-      setKept(await vault.kept(pool.id).catch(() => null));
+      setKept(await keys.kept(pool.id).catch(() => null));
     } finally {
       running.current = false;
       setBusy(false);
@@ -120,13 +120,13 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
 
   // The user's own app connected as the new wallet: once it has signed, it holds the key and our copy goes for good.
   const unproven = !!kept && !kept.backedUp && !local && sameWallet(address, kept.address);
-  const prove = () => kept && run(async () => {
-    if (!(await holdsKey(payer, kept.address, pool.net.stellar.passphrase))) throw new Error("KEY_NOT_HELD");
-    setKept(await vault.forgetWords(pool.id, kept.address));
-  });
+  const [saved, setSaved] = useState(false);
+  const prove = async () => {
+    if (!kept) return;
+    setKept(await proveHeld(payer, kept, pool.net.stellar.passphrase));
+    setSaved(true);
+  };
 
   const again = () => run(async () => setKept(null));
-  const own = kept?.address;
-  const readWords = useCallback(async () => (own ? vault.readWords(pool.id, own) : null), [pool, own]);
-  return { kept, justStaked, stakeSeen, ready, busy, step, problem, local, unproven, start, send, finish, reopen, prove, again, readWords };
+  return { kept, justStaked, stakeSeen, ready, busy, step, problem, local, unproven, saved, start, send, finish, reopen, prove, again };
 }

@@ -55,17 +55,29 @@ not_yet = "Not saved"
 trust = "New wallet, made in your browser. ROOF never sees these 12 words and can't recover them."
 copy = "Copy 12 words"
 copied = "Copied"
-import = "Then add it to {wallet}: add account, import."
-connect = "I added it, connect it"
+failed = "Copying is blocked in this browser"
 later = "Later"
 
 [back]
 button = "Open payout wallet"
 
+# The user's own wallet app takes over the payout wallet. Never names an app: only the address counts.
+[save]
+left = "{approvals} left"
+switch = "Switch to your payout wallet in your wallet app, then press Connect."
+button = "Connect"
+wrong = "This is the wrong wallet. Switch and try again."
+got = "Your app gave"
+sign = "Sign once. Done."
+sign_button = "Sign"
+waiting = "Approve in your wallet."
+silent = "Your wallet hasn't answered. Open your wallet app, or try again."
+refused = "Not approved in your wallet. Try again."
+again = "Try again"
+after = "Then the 12 words are deleted from this browser."
+done = "Saved. Your wallet app holds your payout wallet."
+
 [prove]
-title = "Finish saving it"
-body = "Sign once in {wallet} to show it holds this wallet. Then the copy in this browser is deleted."
-button = "Sign to confirm"
 message = "ROOF: this wallet app holds my payout wallet {address}. Code {code}"
 
 [cover]
@@ -90,7 +102,7 @@ ends = "Withdrawing everything ends your cover. If you stake again, a claim can 
 connect = "Connect your wallet at the top right."
 stake = "Enter an amount and press Stake."
 approve = "Approve in your wallet."
-save = "Save these 12 words. Your payout lands in this wallet."
+save = "Copy the 12 words and add them to your wallet app. Your payout lands in this wallet."
 first = "Paste the address of a wallet to cover."
 another = "Want to cover another wallet? Paste its address."
 prove = "Send this tiny amount from that wallet to itself."
@@ -132,6 +144,9 @@ STAKING_WALLET_MISSING = "The words for this wallet are no longer in this browse
 STAKING_WALLET_UNREADABLE = "This browser can't read your saved wallet. Don't clear your browser. Message the ROOF team."
 STAKING_WALLET_CHANGED = "You started another stake in a different tab. Continue there, or reload this page."
 OTHER_TAB = "This stake is already running in another tab. Continue there."
+KEYS_DOWN = "Your new wallet didn't open. Check your connection and try again."
+KEYS_FAILED = "Your new wallet couldn't do that. Try again."
+KEYS_REFUSED = "Your new wallet refused that request."
 KEY_NOT_HELD = "That wallet app doesn't hold this wallet's key. Add it with the 12 words first."
 NOT_ENOUGH = "There isn't enough USDC or fee money in this wallet. Nothing was sent."
 WRONG_PAYER = "Connect the wallet you started with. Nothing was sent."

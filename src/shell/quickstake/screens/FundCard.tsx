@@ -7,7 +7,7 @@ import { fill, T } from "../hq";
 import type { Payer, QuickPool } from "../pool";
 import { sameWallet } from "../same";
 import { useUntilRead } from "../useUntilRead";
-import type { Kept } from "../vault";
+import type { Kept } from "../keys";
 import { StepOne } from "./StepOne";
 
 /** Screen 2: what leaves the covered wallet, and the one button that asks it to approve. */

@@ -31,6 +31,14 @@ describe("vault", () => {
       expect(await vault.readWords("solana", now.address)).toBe(`words of ${now.address}`);
     }
   });
+  it("never lets progress go back, so a paid wallet can't be replaced, and never takes 'saved' from outside", async () => {
+    await vault.keep(wallet("A"), "words of A");
+    await vault.update("solana", "A", { stage: "staked" });
+    expect((await vault.update("solana", "A", { stage: "made", backedUp: true } as never)).stage).toBe("staked");
+    expect((await vault.kept("solana"))?.backedUp).toBe(false);
+    await expect(vault.keep(wallet("B"), "words of B")).rejects.toThrow("STAKING_WALLET_EXISTS");
+    expect(await vault.readWords("solana", "A")).toBe("words of A");
+  });
   it("deletes the words for good, and keeps the public facts", async () => {
     await vault.keep(wallet("A"), "words of A");
     expect((await vault.forgetWords("solana", "A")).backedUp).toBe(true);
