@@ -1,7 +1,7 @@
-import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
 import type { xdr } from "@stellar/stellar-sdk";
 
 import { soroban } from "../../shared/soroban";
+import { signStellar } from "../../shared/stellar-sign";
 import { NETWORK_PASSPHRASE, POOL_CONTRACT_ID, SOROBAN_RPC_URLS } from "./network";
 
 // Stage 6 wiring.
@@ -31,8 +31,7 @@ export const poolId = () => POOL_CONTRACT_ID;
 export const readContract = net.readContract;
 export const latestLedger = net.latestLedger;
 
-const kitSign = async (txXdr: string, address: string): Promise<string> =>
-  (await StellarWalletsKit.signTransaction(txXdr, { networkPassphrase: NETWORK_PASSPHRASE, address })).signedTxXdr;
+const kitSign = (txXdr: string, address: string): Promise<string> => signStellar(txXdr, NETWORK_PASSPHRASE, address);
 
 /** Builds, simulates, signs (connected Stellar wallet) and submits a state-changing call, then waits for it. */
 export function invokeContract(contractId: string, method: string, args: xdr.ScVal[], signerAddress: string): Promise<string> {

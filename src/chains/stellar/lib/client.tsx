@@ -7,6 +7,9 @@ import { fetchNonce, signInFields } from "../../../shell/lib/signInMessage";
 import type { SolanaSession } from "../../shared/solana-wallet";
 import { EVM_CHAIN_ID } from "./network";
 import { IS_MAINNET, POOL } from "./pool";
+import { openLocalWallet } from "../../shared/local-wallet";
+import { LOCAL_NAME } from "../../shared/local-wallet";
+import type { LocalWallet } from "../../shared/local-wallet";
 import { connectStellar, disconnectStellar, useKit } from "../../shared/stellar-wallet";
 import type { StellarKitSetup } from "../../shared/stellar-wallet";
 
@@ -106,6 +109,8 @@ export type AppClient = {
   connecting: boolean;
   connect: (kind: WalletKind, walletId?: string) => Promise<void>;
   disconnect: () => void;
+  /** B66: use the staking wallet the /stake page opened; it signs without a prompt. */
+  adopt: (w: LocalWallet) => void;
   /** Sign a UTF-8 message (EVM personal_sign / Solana signMessage). Returns hex, no 0x. */
   signMessage: (message: string | Uint8Array) => Promise<string>;
   /** EVM only: a raw EIP-1193 request through the connected wallet. */
@@ -124,10 +129,13 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const evmRef = useRef<EvmWalletOption | null>(null);
   const solRef = useRef<SolanaSession | null>(null);
   const wcRef = useRef<WcSession | null>(null);
+  const localRef = useRef<LocalWallet | null>(null);
 
   const connect = useCallback(async (k: WalletKind, walletId?: string) => {
     setConnecting(true);
     clearConnectSignIn();
+    localRef.current = null;
+    openLocalWallet(null);
     try {
       if (k !== "stellar" && walletId === WALLETCONNECT_ID) {
         const session = k === "evm" ? await connectEvmWalletConnect() : await (await import("./walletconnect")).connect(k);
@@ -160,8 +168,22 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const adopt = useCallback((w: LocalWallet) => {
+    clearConnectSignIn();
+    wcRef.current = null;
+    evmRef.current = null;
+    solRef.current = null;
+    localRef.current = w;
+    openLocalWallet(w);
+    setKind(w.kind);
+    setAddress(w.address);
+    setWalletName(LOCAL_NAME);
+  }, []);
+
   const disconnect = useCallback(() => {
-    if (kind === "stellar") disconnectStellar();
+    if (kind === "stellar" && !localRef.current) disconnectStellar();
+    localRef.current = null;
+    openLocalWallet(null);
     if (evmRef.current) forgetEvmSite(evmRef.current.provider);
     const sol = solRef.current;
     const dis = sol?.opt.wallet.features["standard:disconnect"] as { disconnect?: () => Promise<void> } | undefined;
@@ -180,6 +202,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const signMessage = useCallback(
     async (message: string | Uint8Array): Promise<string> => {
       const bytes = typeof message === "string" ? new TextEncoder().encode(message) : message;
+      if (localRef.current) return localRef.current.signMessage(bytes);
       if (wcRef.current) return (await import("./walletconnect")).signMessage(wcRef.current, bytes);
       if (kind === "evm" && evmRef.current && address) {
         return evmPersonalSign(evmRef.current.provider, address, bytes);
@@ -193,12 +216,14 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   );
 
   const evmRequest = useCallback(async (method: string, params?: unknown[]) => {
+    if (localRef.current) return localRef.current.evmRequest(method, params);
     if (wcRef.current?.kind === "evm") return (await import("./walletconnect")).evmRequest(wcRef.current, method, params);
     if (!evmRef.current) throw new Error("Connect an Ethereum wallet first.");
     return evmRef.current.provider.request({ method, params });
   }, []);
 
   const solanaSignTransaction = useCallback(async (tx: Uint8Array): Promise<Uint8Array> => {
+    if (localRef.current) return localRef.current.solanaSignTransaction(tx);
     if (wcRef.current?.kind === "solana") return (await import("./walletconnect")).solanaSignTransaction(wcRef.current, tx);
     const sol = solRef.current;
     if (!sol) throw new Error("Connect a Solana wallet first.");
@@ -206,8 +231,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ kind, address, walletName, connecting, connect, disconnect, signMessage, evmRequest, solanaSignTransaction }),
-    [kind, address, walletName, connecting, connect, disconnect, signMessage, evmRequest, solanaSignTransaction],
+    () => ({ kind, address, walletName, connecting, connect, disconnect, adopt, signMessage, evmRequest, solanaSignTransaction }),
+    [kind, address, walletName, connecting, connect, disconnect, adopt, signMessage, evmRequest, solanaSignTransaction],
   );
 
   return <ClientContext.Provider value={value}>{children}</ClientContext.Provider>;

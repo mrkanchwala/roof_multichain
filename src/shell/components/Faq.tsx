@@ -65,24 +65,24 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
       {
         key: "howStake",
         q: "How do I stake?",
-        a: "Connect a wallet with the button at the top, open the Stake tab and enter an amount. The Stake tab shows the pool's current limits.",
+        a: "Open the Stake tab, enter an amount and connect the wallet you want covered. It pays for the stake and becomes your first covered wallet. The Stake tab shows the pool's current limits.",
       },
       {
         id: FAQ_ANSWER.whichWallet,
         key: "whichWallet",
         q: "Which wallet should I stake from?",
-        a: "A fresh wallet that you keep safe, because payouts and withdrawals go back to the wallet you staked from. The wallets you want covered are added separately. Each proves it's yours with one small send to itself, or with no send if it has sent funds to your staking wallet before.",
+        a: "The wallet you want covered. Your stake goes into a new staking wallet, made in your browser, and payouts and withdrawals land there. A thief who gets into your covered wallet can't touch it. Save its 12 words right after staking and add them to your wallet app: ROOF never sees them, so if you lose them, nobody can recover the stake or a payout.",
       },
       {
         id: FAQ_ANSWER.addCovered,
         key: "addCovered",
         q: "How do I add the wallets I want covered?",
-        a: "After staking, paste up to 3 wallet addresses and approve once in your staking wallet; the chain is read from each address. To show a wallet is yours, it sends a tiny amount to itself and we look for that transaction, or it needs no send if it has sent funds to your staking wallet before. You never sign a message with the covered wallet. Your staking wallet can't be one of its own covered wallets.",
+        a: "The wallet you paid from is added for you. To add more, paste their addresses after staking and approve once with your staking wallet, up to 3 wallets in all; the chain is read from each address. To show a wallet is yours, it sends a tiny amount to itself and we look for that transaction, or it needs no send if it has sent funds to your staking wallet before. You never sign a message with the covered wallet. Your staking wallet can't be one of its own covered wallets.",
       },
       {
         key: "withdraw",
         q: "Can I withdraw my stake?",
-        a: "Yes, whenever there's no claim open or waiting on it. It goes back to the wallet you staked from, and your wallets stop being covered until you stake again.",
+        a: "Yes, whenever there's no claim open or waiting on it. Connect your staking wallet, not the covered one, and the money lands there. Withdrawing everything ends your cover. If you stake again, the waiting time before a claim can pay out starts over.",
       },
       {
         key: "yield",
@@ -118,7 +118,7 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
       {
         key: "payoutWhere",
         q: "Where does the payout go?",
-        a: "To the wallet you staked from. If that wallet is on a different chain from the pool, the last step is a receive transaction you approve in your own wallet.",
+        a: "To your staking wallet, the one that holds your stake. Connect it to file the claim and to collect. If that wallet is on a different chain from the pool, the last step is a receive transaction you approve in your own wallet.",
       },
       {
         key: "afterPaid",

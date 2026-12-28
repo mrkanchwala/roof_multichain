@@ -5,6 +5,7 @@ import { defineConfig } from 'vite'
 import { configDefaults } from 'vitest/config'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import { theftPage } from './vite/theftCases.ts'
+import { quickStake } from './vite/quickStake.ts'
 
 // The pool's ONE network switch (C1, 2026-09-29): SAFU_POOL_NETWORK=testnet|mainnet picks
 // config/pool.<network>.json, the same file the backend reads (backend/pool_net.py). No default for a
@@ -123,13 +124,13 @@ function solanaDefines(chains: { enabled: string[]; solana?: { cluster?: string;
 // the SAME kind of network. A test cluster that would get a mainnet Ethereum or Stellar network fails the build.
 function solanaPoolFile(read: (rel: string) => any, cluster: string, apiBase: string, explorer: string) {
   const twin = read(`./config/pool.${cluster === 'mainnet' ? 'mainnet' : 'testnet'}.json`)
-  const { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx } = twin.stellar
+  const { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, usdc_issuer, explorer_tx } = twin.stellar
   if (cluster !== 'mainnet' && (twin.evm.chain_id === 1 || twin.network === 'mainnet')) {
     throw new Error(`solana.${cluster}.json would get a mainnet Ethereum/Stellar network`)
   }
   return {
     ...read(`./config/solana.${cluster}.json`), apiBase, explorer,
-    stellar: { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx },
+    stellar: { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, usdc_issuer, explorer_tx },
     evm: twin.evm,
     cctpDomains: twin.cctp.domains,
   }
@@ -144,6 +145,8 @@ export default defineConfig(({ mode }) => {
   // the older T3 site lives at /t3). Asset URLs are
   // root-absolute (/assets/...), matching nginx's root for this dist.
   base: '/',
+  // Two pages: the site, and /stake (B66), the only one that loads key code.
+  build: { rollupOptions: { input: ['index.html', 'stake.html'] } },
   // sim/engine has its own node:test suite (npm run test:engine), so vitest skips it.
   test: { exclude: [...configDefaults.exclude, 'sim/**'] },
   // HOT Wallet's SDK expects Node's global/Buffer -- see src/lib/client.tsx.
@@ -153,6 +156,7 @@ export default defineConfig(({ mode }) => {
     __POOL__: JSON.stringify(poolConfig(mode)),
     __SITE__: JSON.stringify(site),
     __LIQ__: JSON.stringify(liquidityConfig()),
+    __QUICK__: JSON.stringify(quickStake()),
     __REAL_OR_FAKE__: JSON.stringify(game.page),
     __REAL_OR_FAKE_ON__: JSON.stringify(game.on),
     ...solanaDefines(site.chains as { enabled: string[]; solana?: { cluster?: string } }),

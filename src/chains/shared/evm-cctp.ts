@@ -60,8 +60,9 @@ async function waitReceipt(net: EvmNet, hash: Hex) {
   throw new Error("Your Ethereum transaction is taking too long. Check your wallet, then try again.");
 }
 
-export async function evmSend(net: EvmNet, sender: EvmSender, to: string, data: Hex): Promise<Hex> {
-  const hash = (await sender.request("eth_sendTransaction", [{ from: sender.address, to, data }])) as Hex;
+export async function evmSend(net: EvmNet, sender: EvmSender, to: string, data: Hex, value?: bigint): Promise<Hex> {
+  const tx = { from: sender.address, to, data, ...(value === undefined ? {} : { value: `0x${value.toString(16)}` }) };
+  const hash = (await sender.request("eth_sendTransaction", [tx])) as Hex;
   const receipt = await waitReceipt(net, hash);
   if (receipt.status !== "success") throw new Error("Your Ethereum transaction failed. Check you have enough ETH for the fee, then try again.");
   return hash;

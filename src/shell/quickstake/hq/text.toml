@@ -1,0 +1,95 @@
+# Quick stake (B66): every word on its screens. {name} is filled in by the page.
+steps = ["Approve", "Stake"]
+close = "Back"
+
+approval = "1 approval"
+approvals = "{n} approvals"
+
+[start]
+title = "Stake"
+connect = "Connect wallet"
+stake = "Stake"
+under = "{approvals}. A paid claim uses up your stake."
+phone = "Open {wallet}"
+already = "Already staked?"
+low = "You need {usdc} USDC and {fee} {coin} in this wallet."
+taken = "This wallet is already covered. Connect your staking wallet to see your stake."
+another = "Connect another wallet"
+of = "of {balance} USDC"
+overflow = "{max} is staked. The rest backs the pool, without cover."
+
+[fund]
+title = "Approve your stake"
+trust = "Goes to a new wallet, made in your browser. ROOF never sees its 12 words."
+stake = "Stake"
+bridge = "Circle bridge fee"
+fees = "Network fees"
+send = "Send from {wallet}"
+send_eth = "Send ETH from {wallet} (1 of 2)"
+send_usdc = "Send USDC from {wallet} (2 of 2)"
+sent = "Sent ✓"
+under = "1 approval. Unused fees stay yours."
+busy = "Approve in {wallet}"
+reconnect = "Connect {address} to send."
+
+[work]
+title = "Staking"
+funded = "Funded"
+staking = "Staking"
+moving = "Moving to the {chain} pool"
+adding = "Adding your wallet"
+retry = "Try again"
+ready = "Ready to stake"
+finish_title = "Finish your stake"
+finish = "Your USDC is in your new wallet, not staked yet."
+
+[done]
+staked = "Staked {amount} USDC"
+wallet = "Payout wallet"
+not_backed = "not saved"
+backed = "Saved ✓"
+backup = "Save it"
+cover_title = "Covered wallets"
+count = "{n}/{max} added"
+starts = "Cover starts {date}"
+add = "Add another wallet"
+optional = "Optional, up to {n} more"
+one_left = "One step left"
+yours = "Your stake"
+
+[backup]
+title = "Your payout wallet"
+not_yet = "Not saved"
+why = "If you file a claim, your payout lands here."
+trust = "New wallet, made in your browser. ROOF never sees these 12 words and can't recover them."
+copy = "Copy 12 words"
+copied = "Copied"
+import = "Then add it to {wallet}: add account, import."
+connect = "I added it, connect it"
+later = "Later"
+done = "It's in {wallet} now. Use it to collect a payout or withdraw."
+
+[back]
+title = "Connect your payout wallet"
+body = "The one you made here. ROOF never asks for your 12 words."
+button = "Connect payout wallet"
+
+[withdraw]
+landed = "{amount} USDC is in your payout wallet."
+ends = "Withdrawing everything ends your cover. If you stake again, a claim can pay out only after a new {gate}."
+
+# Plain sentences for the codes this flow raises (localClient, vault, fund/*).
+[errors]
+STORAGE_BLOCKED = "This browser can't save your new wallet, so nothing was sent. Turn off private browsing or use another browser."
+STAKING_WALLET_EXISTS = "Finish your last stake first. Its USDC is still in the wallet you made here."
+STAKING_WALLET_MISSING = "The words for this wallet are no longer in this browser. Connect it from your wallet app."
+STAKING_WALLET_UNREADABLE = "This browser can't read your saved wallet. Don't clear your browser. Message the ROOF team."
+NOT_ENOUGH = "There isn't enough USDC or fee money in this wallet. Nothing was sent."
+WRONG_PAYER = "Connect the wallet you started with. Nothing was sent."
+FUNDING_CHANGED = "Your wallet changed the transaction, so it wasn't sent. Try again."
+FUNDING_FAILED = "The send didn't go through. Try again."
+FUNDING_SLOW = "The network is slow. Wait a minute, then press the button again. It won't pay twice."
+LINK_REFUSED = "Your wallet didn't approve it. Nothing was sent. Try again."
+LINK_LOST = "Your wallet opened another browser. Go back to the one you started in. Nothing was sent."
+LINK_NO_ANSWER = "Not approved yet. Press the button again."
+CAN_ADD_LIMIT = "You've checked too many wallets today. Try again tomorrow."

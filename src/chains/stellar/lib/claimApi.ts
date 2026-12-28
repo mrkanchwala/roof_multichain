@@ -42,7 +42,7 @@ import { codeLive, poolAdapters } from "../../../shell/cover/adapters";
 import type { CoverAdapters } from "../../../shell/cover/CoverFlow";
 import type { BatchRowResult } from "../../../shell/cover/rows";
 import { Account, Memo, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
+import { signStellar } from "../../shared/stellar-sign";
 
 import { EVM_CHAIN_ID, NETWORK_PASSPHRASE } from "./network";
 import { SITE } from "../../../shell/lib/site";
@@ -61,11 +61,7 @@ async function signAuthProof(staker: string, message: string): Promise<string> {
     .addOperation(Operation.manageData({ name: "safu_auth", value: digest }))
     .setTimeout(300)
     .build();
-  const { signedTxXdr } = await StellarWalletsKit.signTransaction(tx.toXDR(), {
-    networkPassphrase: NETWORK_PASSPHRASE,
-    address: staker,
-  });
-  return signedTxXdr;
+  return signStellar(tx.toXDR(), NETWORK_PASSPHRASE, staker);
 }
 
 // --- who signs (2026-09-24) -----------------------------------------------------------------------
@@ -170,8 +166,7 @@ async function stellarSignIn(staker: string, text: string): Promise<string> {
     .addOperation(Operation.manageData({ name: SITE.signin.stellar_data_name, value: digest }))
     .setTimeout(300)
     .build();
-  const { signedTxXdr } = await StellarWalletsKit.signTransaction(tx.toXDR(), { networkPassphrase: NETWORK_PASSPHRASE, address: staker });
-  return signedTxXdr;
+  return signStellar(tx.toXDR(), NETWORK_PASSPHRASE, staker);
 }
 
 /** One readable sign-in for a 30-minute pass (backend staker_routes.py). A `G…` staker signs the

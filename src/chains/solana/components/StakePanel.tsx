@@ -12,7 +12,9 @@ import { fmtDuration, fmtUsdc, parseUsdc, readCoveredCount, readMyStake, refresh
 import type { MyStake } from "../lib/reads";
 import { usePool } from "../lib/usePool";
 import { toFriendlyError } from "../lib/friendly-error";
+import { makesNewWallet, quickHref } from "../../../shell/quickstake/link";
 import { TxStatus } from "./TxStatus";
+import { fill, T } from "../../../shell/quickstake/hq";
 import { CoverFlow } from "../../../shell/cover/CoverFlow";
 import { StakeDoneStep, StakeManageStep, StakeOpenStep, StepStats, withdrawBlock } from "../../../shell/components/StakeSteps";
 
@@ -78,6 +80,10 @@ export function StakePanel() {
   const amountValid = !!bounds && units !== null && units >= bounds.min;
   const overflow = bounds && units !== null && units > bounds.max ? units - bounds.max : 0n;
   const live = !!myStake && !myStake.forfeited;
+  // B66: a first stake goes through /stake, which makes the staking wallet. Wait for the count: a returning
+  // staking wallet must never be sent to make another one.
+  const quick = makesNewWallet(client.walletName, coveredCount);
+  const known = !client.address || coveredCount !== null;
   const lockedTo = Number(myStake?.penalty_locked_until ?? 0n);
   const blocked = myStake
     ? withdrawBlock(!!(myStake.active_claim ?? myStake.reserved_claim), lockedTo > now ? new Date(lockedTo * 1000) : null) : null;
@@ -124,8 +130,8 @@ export function StakePanel() {
             <StakeOpenStep
               range={bounds ? `${fmtUsdc(bounds.min)}–${fmtUsdc(bounds.max)} USDC` : " "}
               amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
-              canStake={!!staker && amountValid} running={stakeAction.isRunning}
-              gate={pool ? fmtDuration(timeGateSecs(pool, null)) : undefined} label="Stake" onStake={() => stakeAction.dispatch()} status={<TxStatus action={stakeAction} />}
+              canStake={amountValid && known} running={stakeAction.isRunning}
+              gate={pool ? fmtDuration(timeGateSecs(pool, null)) : undefined} label="Stake" onStake={() => (quick ? window.location.assign(quickHref("solana", stakeAmount)) : stakeAction.dispatch())} status={<TxStatus action={stakeAction} />}
             >
               {stakeAction.isRunning && step ? <div className="step-hint">{step}</div> : null}
               {home ? (
@@ -180,7 +186,7 @@ export function StakePanel() {
                   </button>
                   <TxStatus action={withdrawAction} />
                   <div className="step-warn">
-                    {blocked ? `${blocked} ` : ""}Withdrawing all of it ends cover for your wallets; a part shrinks your cover with it. Money open claims still
+                    {blocked ? `${blocked} ` : ""}{fill(T.withdraw.ends, { gate: pool ? fmtDuration(timeGateSecs(pool, null)) : "" })} A part shrinks your cover with it. Money open claims still
                     need stays in the pool until they're paid, so a withdrawal can wait. It's never lost.
                   </div>
                 </>

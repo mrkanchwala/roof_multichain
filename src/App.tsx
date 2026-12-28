@@ -11,6 +11,7 @@ import { HOME_PATH, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, set
 import type { View } from "./shell/lib/links";
 import type { ChainAdapter, PoolTab } from "./chains/types";
 import { CHAIN_LOGO } from "./shell/components/Icons";
+import { UnsavedLine } from "./shell/quickstake/UnsavedLine";
 
 // The Liquidity tab runs the pool model in web workers: its own chunk, loaded only when opened.
 const Liquidity = lazy(() => import("./shell/liquidity/Liquidity"));
@@ -155,6 +156,7 @@ function Dapp({ adapter, tab, setTab }: { adapter: ChainAdapter; tab: PoolTab; s
               </button>
             ))}
           </div>
+          <UnsavedLine pool={adapter.id} />
           <Panel />
         </div>
       </div>

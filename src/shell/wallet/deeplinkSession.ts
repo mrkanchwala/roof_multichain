@@ -7,17 +7,13 @@
 // The page reloads between steps, so the dapp key and the session wait in sessionStorage (eng review 16 Dec:
 // this tab only, removed on return or after 10 minutes). The wallet's reply is decrypted and checked against
 // the covered address before any use. The covered wallet's key never leaves the wallet.
-import nacl from "tweetnacl";
-import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
-
-import { SITE } from "../lib/site";
 import type { Wallet } from "../lib/site";
 import { proveUrl } from "../proof/phoneLinks";
 import { buildSolanaSelfSend, sameSelfSend, submitSolanaSigned } from "../proof/solanaSend";
 import type { ProofNet, ProofTarget } from "../proof/types";
 import { WrongAccount } from "../proof/types";
+import { b58, connectUrl, newSecret, readConnect, readSigned, signUrl } from "./deeplinkWire";
 
-const b58 = { enc: (b: Uint8Array) => getBase58Decoder().decode(b), dec: (s: string) => new Uint8Array(getBase58Encoder().encode(s)) };
 const KEY = "safu-deeplink";
 
 /** How long a started deeplink send is kept (eng review: 10 minutes). */
@@ -40,11 +36,6 @@ const load = (): Saved | null => {
 const save = (s: Saved) => sessionStorage.setItem(KEY, JSON.stringify(s));
 export const clearDeeplink = () => sessionStorage.removeItem(KEY);
 
-/** The wallet's cluster word ("devnet", "mainnet-beta") from the pool's wallet-standard chain. */
-function cluster(net: ProofNet): string {
-  return net.solana.walletChain === "solana:mainnet" ? "mainnet-beta" : net.solana.walletChain.replace("solana:", "");
-}
-
 function back(code: string, pool: string | null, step: "connect" | "sign"): string {
   const url = new URL(proveUrl(code, pool));
   url.searchParams.set("dl", step);
@@ -54,21 +45,9 @@ function back(code: string, pool: string | null, step: "connect" | "sign"): stri
 /** Step 1: opens the wallet's connect screen. Needs the check's code (the page it comes back to). */
 export function startDeeplink(w: Wallet, target: ProofTarget, net: ProofNet, pool: string | null, open: (href: string) => void) {
   if (!target.code) throw new Error("This check has no code yet. Add the wallet again.");
-  const kp = nacl.box.keyPair();
-  save({ wallet: w.id, code: target.code, pool, secret: b58.enc(kp.secretKey), at: Date.now() });
-  const q = new URLSearchParams({
-    app_url: SITE.site.url,
-    dapp_encryption_public_key: b58.enc(kp.publicKey),
-    redirect_link: back(target.code, pool, "connect"),
-    cluster: cluster(net),
-  });
-  open(`${w.link}/connect?${q.toString()}`);
-}
-
-function decrypt(data: string, nonce: string, shared: Uint8Array): Record<string, string> {
-  const out = nacl.box.open.after(b58.dec(data), b58.dec(nonce), shared);
-  if (!out) throw new Error("The wallet's answer couldn't be read. Try again.");
-  return JSON.parse(new TextDecoder().decode(out)) as Record<string, string>;
+  const secret = newSecret();
+  save({ wallet: w.id, code: target.code, pool, secret, at: Date.now() });
+  open(connectUrl(w, secret, back(target.code, pool, "connect"), net.solana.walletChain));
 }
 
 export type DeeplinkResult = { tx: string } | { error: string } | null;
@@ -93,30 +72,16 @@ export async function resumeDeeplink(
   }
   try {
     if (step === "connect") {
-      const walletKey = p.get(`${w.id}_encryption_public_key`);
-      if (!walletKey) throw new Error(`${w.name} didn't send its key back. Try again.`);
-      const shared = nacl.box.before(b58.dec(walletKey), b58.dec(s.secret));
-      const { public_key, session } = decrypt(p.get("data") ?? "", p.get("nonce") ?? "", shared);
-      if (public_key !== target.wallet) throw new WrongAccount(target.wallet);
+      const { address, session, shared } = readConnect(w, s.secret, p);
+      if (address !== target.wallet) throw new WrongAccount(target.wallet);
       const unsigned = b58.enc(await buildSolanaSelfSend(target, net));
       // The built self-send waits too, so the signed one can be checked against it (review F5).
-      save({ ...s, shared: b58.enc(shared), session, unsigned });
-      const nonce = nacl.randomBytes(24);
-      const payload = { transaction: unsigned, session };
-      const box = nacl.box.after(new TextEncoder().encode(JSON.stringify(payload)), nonce, shared);
-      const secretKey = b58.dec(s.secret);
-      const q = new URLSearchParams({
-        dapp_encryption_public_key: b58.enc(nacl.box.keyPair.fromSecretKey(secretKey).publicKey),
-        nonce: b58.enc(nonce),
-        redirect_link: back(code, s.pool, "sign"),
-        payload: b58.enc(box),
-      });
-      open(`${w.link}/signTransaction?${q.toString()}`);
+      save({ ...s, shared, session, unsigned });
+      open(signUrl(w, { secret: s.secret, shared, session, unsigned, redirect: back(code, s.pool, "sign") }));
       return null;
     }
     if (step === "sign" && s.shared) {
-      const { transaction } = decrypt(p.get("data") ?? "", p.get("nonce") ?? "", b58.dec(s.shared));
-      const tx = await submitSolanaSigned(sameSelfSend(b58.dec(s.unsigned ?? ""), b58.dec(transaction)), net);
+      const tx = await submitSolanaSigned(sameSelfSend(b58.dec(s.unsigned ?? ""), readSigned(s.shared, p)), net);
       clearDeeplink();
       return { tx };
     }

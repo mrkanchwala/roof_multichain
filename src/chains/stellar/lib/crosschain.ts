@@ -89,7 +89,7 @@ export { burnForStake, CCTP_FAST_FEE_BPS };
 // --- EVM burn (Ethereum -> Stellar) -----------------------------------------------------------------
 
 // This pool's Ethereum side, from its own pool file (A1: the shared code never picks a network itself).
-const EVM_NET: EvmNet = { chainId: EVM_CHAIN_ID, rpcs: EVM_RPC_URLS, usdc: EVM_USDC,
+export const EVM_NET: EvmNet = { chainId: EVM_CHAIN_ID, rpcs: EVM_RPC_URLS, usdc: EVM_USDC,
   tokenMessenger: EVM_TOKEN_MESSENGER_V2, messageTransmitter: EVM_MESSAGE_TRANSMITTER_V2 };
 const evmSender = (client: AppClient) => ({ address: client.address ?? "", request: client.evmRequest });
 

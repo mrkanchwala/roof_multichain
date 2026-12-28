@@ -59,8 +59,8 @@ export const APP_TYPES: AppType[] = [
     id: "defi",
     label: "Swap, lending or bridge app",
     steps: [
-      { name: "Stake", status: "testnet", d: "After a swap or a deposit, the user adds cover, signed by the wallet connected to your app." },
-      { name: "Cover", status: "live", d: `Up to ${RULES.max_covered} wallets where they keep larger amounts, each with a send to itself.` },
+      { name: "Stake", status: "testnet", d: "After a swap or a deposit, the user taps Cover. A ROOF window opens, their wallet pays, and the stake goes into a new wallet made there." },
+      { name: "Cover", status: "live", d: `The wallet that paid is added for them. They can add more, up to ${RULES.max_covered}, each with a send to itself.` },
       { name: "Claim", status: "live", d: "They tap “Crypto stolen?” in your app and confirm the theft transaction." },
       { name: "Payout", status: "live", d: "They approve and collect with the staking wallet." },
     ],

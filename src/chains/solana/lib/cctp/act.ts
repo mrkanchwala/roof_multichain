@@ -19,7 +19,9 @@ import type { Owner } from "./owner";
 /** The most a u64 holds: "no upper bound" for a backing burn. */
 const U64_MAX = (1n << 64n) - 1n;
 
-export type Act = { client: AppClient; owner: Owner; pool: PoolRecord | null; onStep?: (m: string) => void };
+export type Act = { client: AppClient; owner: Owner; pool: PoolRecord | null; onStep?: (m: string) => void;
+  /** B66: a burn that already went out is followed, never repeated; `sent` records a new one. */
+  burn?: { tx?: string; sent: (tx: string) => Promise<unknown> } };
 
 export const isHome = (o: Owner | null): boolean => !!o && o.kind !== "solana";
 
@@ -43,6 +45,10 @@ async function enoughUsdc(burn6: bigint, balance6: Promise<bigint>): Promise<voi
 /** Burn at home for `want6` to land in the pool (Circle's fee on top), then wait until it is staked/backed. */
 async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
   if (!a.pool) throw new Error("The pool isn't available right now. Try again in a minute.");
+  if (a.burn?.tx) {
+    await waitDeposit(a.owner.kind as "evm" | "stellar", a.burn.tx, a.onStep);
+    return a.burn.tx;
+  }
   const { min, max } = stakeBounds(a.pool);
   const address = a.owner.address;
   let tx: string;
@@ -55,6 +61,7 @@ async function deposit(a: Act, want6: bigint, mode: Mode): Promise<string> {
     await enoughUsdc(burn, stellarUsdc(address).then((b) => b / STELLAR_PER_CCTP_UNIT));
     tx = await burnFromStellar({ address, sign: a.client.stellarSign }, burn, mode, a.onStep);
   }
+  await a.burn?.sent(tx);
   await waitDeposit(a.owner.kind as "evm" | "stellar", tx, a.onStep);
   return tx;
 }

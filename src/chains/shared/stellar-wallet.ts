@@ -15,7 +15,9 @@ import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
 import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
 import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
 import { SITE, WALLET_METADATA } from "../../shell/lib/site";
-import { decodeSignature } from "./poll";
+import { decodeSignature, fromHex } from "./poll";
+import { localWalletFor } from "./local-wallet";
+import { signStellar } from "./stellar-sign";
 
 /** Which kit setup a pool needs. `signMessageOnly`: list only wallets that implement SEP-43 signMessage
  *  (Albedo and Rabet refuse it; HOT is mainnet-only). A pool whose every later action is a signed
@@ -97,13 +99,14 @@ export function disconnectStellar(): void {
 /** The wallet signs a transaction envelope (XDR, base64) for `s`'s network. */
 export async function stellarSignTransaction(s: StellarKitSetup, xdr: string, address: string): Promise<string> {
   useKit(s);
-  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, { networkPassphrase: PASSPHRASE[s.network], address });
-  return signedTxXdr;
+  return signStellar(xdr, PASSPHRASE[s.network], address);
 }
 
 /** SEP-43 signMessage. Returns the 64-byte Ed25519 signature. Wallets answer in base64 (the standard)
  *  or hex; anything that is not 64 bytes is refused here rather than sent on. */
 export async function stellarSignMessage(s: StellarKitSetup, message: string, address: string): Promise<Uint8Array> {
+  const local = localWalletFor(address);
+  if (local) return fromHex(await local.signMessage(new TextEncoder().encode(message)));
   useKit(s);
   const { signedMessage } = await StellarWalletsKit.signMessage(message, { networkPassphrase: PASSPHRASE[s.network], address });
   const sig = decodeSignature(signedMessage);

@@ -1,0 +1,38 @@
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { shortAddr } from "../../components/StakeSteps";
+import { fromUnits, USDC_DECIMALS } from "../amounts";
+import { fill, T } from "../hq";
+import type { Payer, QuickPool } from "../pool";
+import { sameWallet } from "../same";
+import type { Kept } from "../vault";
+
+/** Screen 2: what leaves the covered wallet, and the one button that asks it to approve. */
+export function FundCard({ pool, payer, wallet, kept, onSend, onBack, busy, problem }: {
+  pool: QuickPool; payer: Payer; wallet: ReactNode; kept: Kept; onSend: () => void; onBack: () => void; busy: boolean; problem: string | null;
+}) {
+  const [send6, setSend6] = useState<bigint | null>(null);
+  const amount6 = BigInt(kept.amount6);
+  useEffect(() => {
+    void pool.toSend({ kind: kept.kind, address: kept.covered }, BigInt(kept.amount6)).then(setSend6).catch(() => setSend6(null));
+  }, [pool, kept]);
+  const right = sameWallet(payer.address, kept.covered);
+  const bridge = send6 === null ? 0n : send6 - amount6;
+  const label = kept.kind !== "evm" ? T.fund.send : kept.feeTx ? T.fund.send_usdc : T.fund.send_eth;
+  return (
+    <div className="step active">
+      <div className="step-h">{T.fund.title}{kept.stage === "made" ? <button className="step-link" onClick={onBack} disabled={busy}>{T.close}</button> : null}</div>
+      <div className="step-rows">
+        <div className="step-row"><span className="k">{T.fund.stake}</span><span className="v">{fromUnits(amount6, USDC_DECIMALS)} USDC</span></div>
+        {bridge > 0n ? <div className="step-row"><span className="k">{T.fund.bridge}</span><span className="v">{fromUnits(bridge, USDC_DECIMALS)} USDC</span></div> : null}
+      </div>
+      <div className="step-hint">{T.fund.trust}</div>
+      {right ? (
+        <button className="primary-action" disabled={busy || send6 === null} onClick={onSend}>
+          {fill(busy ? T.fund.busy : label, { wallet: payer.name })}
+        </button>
+      ) : <><div className="step-hint">{fill(T.fund.reconnect, { address: shortAddr(kept.covered) })}</div>{wallet}</>}
+      {problem ? <div className="step-warn-box">{problem}</div> : null}
+    </div>
+  );
+}
