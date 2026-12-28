@@ -13,6 +13,9 @@ import {
 import { fmtUsdc, fmtYield, readMyBacking, readPoolStats } from "../lib/reads";
 import type { MyBacking } from "../lib/reads";
 import { TxStatus } from "./TxStatus";
+import { BackForm, BackingStatus, BackSide } from "../../../shell/components/BackParts";
+import type { BackingRead } from "../../../shell/components/BackParts";
+import { T } from "../../../shell/quickstake/hq";
 import { MIN_BRIDGEABLE_RAW } from "../lib/network";
 import { evmBurnToAdapter, finishOnStellar, relayAction, relayHomeAction, relayMature, solanaBurnToAdapter } from "../lib/crosschain";
 import { useStaker } from "../lib/useStaker";
@@ -31,25 +34,32 @@ function when(ts: number): string {
 
 export function BackPanel() {
   const client = useClient<AppClient>();
-  const { address: backer, crossChain } = useStaker(client, "back");
+  // Also re-renders, so the buttons below appear when a "ready" time passes.
+  const tick = useTick();
+  const { address: backer, crossChain, failed: noAccount } = useStaker(client, "back", tick);
   const [progress, setProgress] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [backing, setBacking] = useState<MyBacking | null>(null);
+  // failed = we don't know, which must never read as "no backing".
+  const [read, setRead] = useState<BackingRead>("loading");
   const [pool, setPool] = useState({ totalStaked: 0n, totalStakers: 0 });
   const [refreshKey, setRefreshKey] = useState(0);
-  // Also re-renders, so the buttons below appear when a "ready" time passes.
-  const tick = useTick();
 
+  // Another wallet: forget the last one's backing.
+  useEffect(() => {
+    setBacking(null);
+    setRead("loading");
+  }, [backer]);
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const stats = await readPoolStats(client);
-      const b = backer ? await readMyBacking(backer) : null;
-      if (!cancelled) {
-        setPool(stats);
+    void readPoolStats(client).then((stats) => !cancelled && setPool(stats)).catch(() => undefined);
+    if (backer) {
+      void readMyBacking(backer).then((b) => {
+        if (cancelled) return;
         setBacking(b);
-      }
-    })();
+        setRead("ok");
+      }).catch(() => !cancelled && setRead((r) => (r === "ok" ? r : "failed"))); // keep what is shown
+    }
     return () => {
       cancelled = true;
     };
@@ -95,56 +105,24 @@ export function BackPanel() {
   return (
     <div className="panel">
       <div>
-        <div className="field-group">
-          <div className="field-label">
-            <span>Back the pool</span>
-            <span>no covered wallets, no coverage</span>
-          </div>
-          <div className="field-input">
-            <input placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
-            <span className="unit">USDC</span>
-          </div>
-        </div>
-        <button
-          className="primary-action"
-          disabled={!client.address || !(Number(amount) > 0) || backAction.isRunning}
-          onClick={() => backAction.dispatch()}
-        >
-          {backAction.isRunning ? "Backing..." : crossChain ? "Back via Circle" : "Back the pool"}
-        </button>
-        {progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}
-        <TxStatus action={backAction} />
-        <div className="ramp-disclosure" style={{ marginTop: 8 }}>
-          <b>1. Back.</b> New backing waits a short time (maturing) before it can pay claims. When
-          it's ready, press "Count my matured backing".
-          <br />
-          <b>2. Take it out.</b> Press "Request withdrawal", wait out the notice period, then press
-          "Complete withdrawal".
-          <br />
-          Why the waits: nobody can add money just before a claim they know is coming, or pull it
-          out right before a claim that's already on the way.
-          {crossChain ? " From Ethereum or Solana, your USDC crosses on Circle's bridge and comes home the same way." : ""}
-        </div>
+        <BackForm connected={!!client.address} amount={amount} setAmount={setAmount} ready={!!client.address && Number(amount) > 0} running={backAction.isRunning}
+          busyLabel="Backing..." onBack={() => backAction.dispatch()} bridged={crossChain}
+          status={<>{progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}<TxStatus action={backAction} /></>} />
 
         <div className="field-group" style={{ marginTop: 20 }}>
           <div className="field-label">
             <span>Your backing</span>
             <span>&nbsp;</span>
           </div>
-          {!backing ? (
-            <div className="side-stat">
-              <div className="k">Status</div>
-              <div className="v">No backing yet</div>
-            </div>
-          ) : (
+          {!backing ? <BackingStatus connected={!!client.address} read={noAccount ? "failed" : read} /> : (
             <>
               <div className="side-stat">
-                <div className="k">Counting toward capacity</div>
+                <div className="k">{T.backing.counting}</div>
                 <div className="v">{fmtUsdc(backing.amount)} USDC</div>
               </div>
               {backing.pendingAmount > 0n ? (
                 <div className="side-stat">
-                  <div className="k">Maturing</div>
+                  <div className="k">{T.backing.waiting}</div>
                   <div className="v">
                     {fmtUsdc(backing.pendingAmount)} USDC · ready {when(backing.pendingMaturesAt)}
                   </div>
@@ -158,7 +136,7 @@ export function BackPanel() {
               ) : null}
               {hasRequest ? (
                 <div className="side-stat">
-                  <div className="k">Withdrawal requested</div>
+                  <div className="k">{T.backing.requested}</div>
                   <div className="v">
                     {fmtUsdc(backing.withdrawAmount)} USDC · ready {when(backing.withdrawReadyAt)}
                   </div>
@@ -172,7 +150,7 @@ export function BackPanel() {
           <>
             <button className="secondary-action" style={{ width: "100%" }} disabled={matureAction.isRunning}
               onClick={() => matureAction.dispatch()}>
-              {matureAction.isRunning ? "Updating..." : "Count my matured backing"}
+              {matureAction.isRunning ? "Updating..." : T.backing.count}
             </button>
           </>
         ) : null}
@@ -183,8 +161,9 @@ export function BackPanel() {
           <>
             <button className="secondary-action" style={{ width: "100%" }} disabled={requestAction.isRunning}
               onClick={() => requestAction.dispatch()}>
-              {requestAction.isRunning ? "Requesting..." : "Request withdrawal"}
+              {requestAction.isRunning ? "Requesting..." : T.backing.request}
             </button>
+            <div className="step-hint">{T.backing.notice}</div>
           </>
         ) : null}
         <TxStatus action={requestAction} />
@@ -192,11 +171,11 @@ export function BackPanel() {
           <>
             <button className="secondary-action" style={{ width: "100%" }}
               disabled={!canComplete || completeAction.isRunning} onClick={() => completeAction.dispatch()}>
-              {completeAction.isRunning ? "Withdrawing..." : "Complete withdrawal"}
+              {completeAction.isRunning ? "Collecting..." : T.backing.collect}
             </button>
             <button className="secondary-action" style={{ width: "100%", marginTop: 8 }}
               disabled={cancelAction.isRunning} onClick={() => cancelAction.dispatch()}>
-              {cancelAction.isRunning ? "Cancelling..." : "Cancel request"}
+              {cancelAction.isRunning ? "Cancelling..." : T.backing.cancel}
             </button>
           </>
         ) : null}
@@ -216,12 +195,7 @@ export function BackPanel() {
           <div className="k">Total staked</div>
           <div className="v">{fmtUsdc(pool.totalStaked)} USDC</div>
         </div>
-        <div className="side-stat">
-          <div className="k">What backing does</div>
-          <div className="v good" style={{ fontFamily: "var(--font-body)", fontSize: 14 }}>
-            Backing adds room for claims to be paid. Losses on the yield vault never reach backers.
-          </div>
-        </div>
+        <BackSide />
       </div>
     </div>
   );

@@ -56,7 +56,7 @@ async function addCovered(w: LocalWallet, wallet: string): Promise<boolean> {
 }
 
 export const quick: QuickPool = {
-  id: "solana", chain: "Solana", native: "solana", max: Number(num("MAX_COVERED_WALLETS")),
+  id: "solana", apiBase: POOL.apiBase, chain: "Solana", native: "solana", max: Number(num("MAX_COVERED_WALLETS")),
   net: {
     evm: EVM_NET,
     solana: { rpc: RPC_URL, usdcMint: POOL.usdcMint, walletChain: WALLET_CHAIN },

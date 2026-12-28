@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { LocalKind } from "../../../chains/shared/local-wallet";
+import { Guide, useHoldGuide } from "../../components/Guide";
 import { shortAddr } from "../../components/StakeSteps";
 import { fill, Q, T } from "../hq";
 import type { Kept } from "../vault";
@@ -12,6 +13,7 @@ const APPS: Record<LocalKind, string> = { solana: "Phantom or Solflare", evm: "M
  *  are ever drawn (S8). The reminder line stays until the user's own app has connected with this address. */
 export function WalletCard({ kept, readWords, onConnect }: { kept: Kept; readWords: () => Promise<string | null>; onConnect: () => void }) {
   const [open, setOpen] = useState(true);
+  useHoldGuide(open);
   const [mask, setMask] = useState("");
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -38,7 +40,7 @@ export function WalletCard({ kept, readWords, onConnect }: { kept: Kept; readWor
   return (
     <div className="step active">
       <div className="step-h">{T.backup.title}<span className="step-r">{T.backup.not_yet}</span></div>
-      <div className="step-hint">{T.backup.why}</div>
+      <Guide text={T.guide.save} />
       <div className="step-rows">
         <div className="step-row"><span className="k">{shortAddr(kept.address)}</span><span className="v" aria-hidden="true">{mask}</span></div>
       </div>

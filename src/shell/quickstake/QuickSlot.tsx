@@ -34,7 +34,7 @@ export function QuickSlot({ adapter, shown }: { adapter: ChainAdapter; shown: bo
   const value = useMemo<QuickStep>(() => ({
     open,
     step: (own, stake) => (loaded ? (
-      <loaded.View key={presses} adapter={adapter} pool={loaded.pool} back={presses ? null : loaded.back} first={amount} pressed={presses > 0}
+      <loaded.View key={presses} pool={loaded.pool} back={presses ? null : loaded.back} first={amount} pressed={presses > 0}
         own={own} stake={stake} />
     ) : (
       <>
@@ -42,7 +42,7 @@ export function QuickSlot({ adapter, shown }: { adapter: ChainAdapter; shown: bo
         {failed ? <div className="step-warn-box">That didn't load. Check your connection and press Stake again.</div> : null}
       </>
     )),
-  }), [open, loaded, failed, presses, adapter, amount]);
+  }), [open, loaded, failed, presses, amount]);
 
   if (!shown && !loaded) return null;
   return <div hidden={!shown}><QuickStepContext.Provider value={value}><Panel /></QuickStepContext.Provider></div>;

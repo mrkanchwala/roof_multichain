@@ -1463,11 +1463,6 @@ body {
   padding: 14px;
   border-radius: 8px;
 }
-.step .wallet-dropdown {
-  left: 0;
-  right: 0;
-  width: auto;
-}
 .field-input + .primary-action,
 .step-h + .primary-action,
 .step-rows + .primary-action,
@@ -1641,6 +1636,38 @@ body {
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+/* What to do now: one plain line, only in the box that needs the user (28 Dec). */
+.step-guide {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.5;
+}
+.field-label + .step-guide {
+  margin: 0 0 8px;
+}
+.step-btn {
+  margin-left: auto;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.step-btn:hover {
+  background: var(--bg-panel-alt);
+}
+.claim-waiting {
+  margin: 0 0 12px;
+}
+.step-warn-box a {
+  color: var(--text);
+  font-weight: 700;
 }
 .step-warn {
   font-size: 12px;

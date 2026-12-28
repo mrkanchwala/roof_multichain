@@ -19,15 +19,18 @@ export type QuickSettings = {
 type Lines<K extends string> = Record<K, string>;
 export type QuickText = {
   close: string; approval: string; approvals: string;
-  start: Lines<"title" | "stake" | "under" | "claim" | "reading" | "phone" | "low" | "taken" | "of" | "unread" | "no_pool">;
+  start: Lines<"title" | "stake" | "under" | "claim" | "reading" | "phone" | "low" | "taken" | "other" | "other_open" | "failed" | "failed_again" | "of" | "unread" | "no_pool">;
   fund: Lines<"title" | "trust" | "stake" | "bridge" | "send" | "send_eth" | "send_usdc" | "busy" | "reconnect" | "no_fee">;
   work: Lines<"title" | "staking" | "moving" | "adding" | "retry" | "finish_title" | "finish">;
   done: Lines<"wallet" | "not_backed" | "backup" | "starts" | "yours">;
-  backup: Lines<"title" | "not_yet" | "why" | "trust" | "copy" | "copied" | "import" | "connect" | "later">;
-  back: Lines<"body" | "button">;
+  backup: Lines<"title" | "not_yet" | "trust" | "copy" | "copied" | "import" | "connect" | "later">;
+  back: Lines<"button">;
   prove: Lines<"title" | "body" | "button" | "message">;
-  cover: Lines<"address" | "add" | "approve" | "auto" | "added" | "prove">;
-  withdraw: Lines<"button" | "yield_only" | "max" | "over" | "done" | "ends">;
+  cover: Lines<"address" | "add" | "approve" | "auto" | "added" | "another">;
+  withdraw: Lines<"button" | "all" | "yield_only" | "max" | "over" | "done" | "ends">;
+  guide: Lines<"connect" | "stake" | "approve" | "save" | "first" | "another" | "prove">;
+  claim: Lines<"used" | "ended" | "waiting" | "waiting_open" | "need_wallet" | "need_stake" | "list">;
+  backing: Lines<"connect" | "title" | "none" | "reading" | "failed" | "what" | "wait" | "counting" | "waiting" | "count" | "request" | "daily" | "notice" | "requested" | "collect" | "cancel" | "bridge">;
   errors: Record<string, string>;
 };
 

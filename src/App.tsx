@@ -12,6 +12,7 @@ import type { View } from "./shell/lib/links";
 import type { ChainAdapter, PoolTab } from "./chains/types";
 import { CHAIN_LOGO } from "./shell/components/Icons";
 import { QuickSlot } from "./shell/quickstake/QuickSlot";
+import { PoolTabContext } from "./shell/lib/poolTab";
 import { UnsavedLine } from "./shell/quickstake/UnsavedLine";
 
 // The Liquidity tab runs the pool model in web workers: its own chunk, loaded only when opened.
@@ -159,8 +160,10 @@ function Dapp({ adapter, tab, setTab }: { adapter: ChainAdapter; tab: PoolTab; s
           </div>
           {tab === "stake" ? null : <UnsavedLine pool={adapter.id} onOpen={() => setTab("stake")} />}
           <adapter.Unfinished />
-          <QuickSlot adapter={adapter} shown={tab === "stake"} />
-          {tab === "stake" ? null : <Panel />}
+          <PoolTabContext.Provider value={setTab}>
+            <QuickSlot adapter={adapter} shown={tab === "stake"} />
+            {tab === "stake" ? null : <Panel />}
+          </PoolTabContext.Provider>
         </div>
       </div>
     </section>

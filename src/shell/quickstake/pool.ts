@@ -28,6 +28,8 @@ export type StakeRun = {
 
 export type QuickPool = {
   id: string;
+  /** Where this pool's claim API answers ("" = the site itself). */
+  apiBase: string;
   /** The pool's own chain, in words. */
   chain: string;
   /** The staking chain that needs no bridge. */

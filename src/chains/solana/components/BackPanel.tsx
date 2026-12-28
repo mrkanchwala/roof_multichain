@@ -4,14 +4,17 @@ import { back, cancelBackerWithdrawal, claimBackerYield, completeBackerWithdrawa
 import type { Owner } from "../lib/cctp/owner";
 import { HeldHome } from "./HeldHome";
 import { setting } from "../lib/pool";
-import { fmtDuration, fmtUsdc, parseUsdc, readMyBacking, refreshSoon } from "../lib/reads";
+import { fmtDuration, fmtUsdc, parseUsdc, readMyBacking, refreshSoon, settle } from "../lib/reads";
 import type { MyBacking } from "../lib/reads";
 import { usePool } from "../lib/usePool";
 import { TxStatus } from "./TxStatus";
+import { BackForm, BackingStatus, BackSide } from "../../../shell/components/BackParts";
+import type { BackingRead } from "../../../shell/components/BackParts";
+import { fill, T } from "../../../shell/quickstake/hq";
 
 // Back the pool tab: like Stake, without covered wallets. Backing adds capacity for claims and shares
 // in the yield, no coverage. Each new deposit waits on its own clock before it counts (up to
-// MAX_PENDING_DEPOSITS at once); "Count it now" moves the matured ones in (`mature_backing`, anyone).
+// MAX_PENDING_DEPOSITS at once); T.backing.count moves the matured ones in (`mature_backing`, anyone).
 // Taking it out: a request is paid a little each day, over a few days on a quiet pool and longer on a
 // busy one (`DRIP_MIN_SECS`..`DRIP_MAX_SECS`); "Collect" takes what the day allows.
 
@@ -27,18 +30,30 @@ export function BackPanel() {
   const home = isHome(owner);
   const [step, setStep] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
-  const { pool, now: chainTime } = usePool(refreshKey);
+  const { pool, now: chainTime, error: poolDown } = usePool(refreshKey);
   // Live settings.
   const DRIP_MIN = pool ? Number(setting(pool, "DRIP_MIN_SECS")) : 0;
   const DRIP_MAX = pool ? Number(setting(pool, "DRIP_MAX_SECS")) : 0;
   const [amount, setAmount] = useState("");
   const [backing, setBacking] = useState<MyBacking | null>(null);
+  // failed = we don't know, which must never read as "no backing".
+  const [read, setRead] = useState<BackingRead>("loading");
+
+  // Another wallet: forget the last one's backing.
+  useEffect(() => {
+    setBacking(null);
+    setRead("loading");
+  }, [backer]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const b = pool && backer ? await readMyBacking(pool, backer).catch(() => null) : null;
-      if (!cancelled) setBacking(b);
+      if (!pool || !backer) return;
+      const b = await settle(readMyBacking(pool, backer));
+      if (cancelled) return;
+      if (!b.ok) return setRead((r) => (r === "ok" ? r : "failed")); // keep what is shown
+      setBacking(b.value);
+      setRead("ok");
     })();
     return () => {
       cancelled = true;
@@ -69,50 +84,23 @@ export function BackPanel() {
   return (
     <div className="panel">
       <div>
-        <div className="field-group">
-          <div className="field-label">
-            <span>Back the pool</span>
-            <span>no covered wallets, no coverage</span>
-          </div>
-          <div className="field-input">
-            <input placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" aria-label="Backing amount in USDC" />
-            <span className="unit">USDC</span>
-          </div>
-        </div>
-        <button className="primary-action" disabled={!backer || !units || backAction.isRunning} onClick={() => backAction.dispatch()}>
-          {backAction.isRunning ? running("Backing...") : "Back the pool"}
-        </button>
-        <TxStatus action={backAction} />
-        <div className="ramp-disclosure" style={{ marginTop: 8 }}>
-          <b>1. Back.</b> Each deposit starts counting after its own short wait.
-          <br />
-          <b>2. Take it out.</b> Press "Request withdrawal". It's paid out a little each day, over{" "}
-          {fmtDuration(DRIP_MIN)} when the pool is quiet and up to {fmtDuration(DRIP_MAX)} when claims are using
-          much of it. Press "Collect" to take what's ready.
-          <br />
-          Why the waits: nobody can add money just before a claim they know is coming, or pull it all out
-          right before a claim that's already on the way.
-        </div>
+        <BackForm connected={!!client.address} amount={amount} setAmount={setAmount} ready={!!backer && !!units} running={backAction.isRunning}
+          busyLabel={running("Backing...")} onBack={() => backAction.dispatch()} status={<TxStatus action={backAction} />} bridged={home} />
 
         <div className="field-group" style={{ marginTop: 20 }}>
           <div className="field-label">
             <span>Your backing</span>
             <span>&nbsp;</span>
           </div>
-          {!backing ? (
-            <div className="side-stat">
-              <div className="k">Status</div>
-              <div className="v">No backing yet</div>
-            </div>
-          ) : (
+          {!backing ? <BackingStatus connected={!!client.address} read={poolDown && !pool ? "failed" : read} /> : (
             <>
               <div className="side-stat">
-                <div className="k">Counting toward capacity</div>
+                <div className="k">{T.backing.counting}</div>
                 <div className="v">{fmtUsdc(backing.amount)} USDC</div>
               </div>
               {maturingTotal > 0n && nextCounts !== null ? (
                 <div className="side-stat">
-                  <div className="k">Waiting to count</div>
+                  <div className="k">{T.backing.waiting}</div>
                   <div className="v">
                     {fmtUsdc(maturingTotal)} USDC · {anyMatured ? "ready to count" : `next counts ${when(nextCounts, now)}`}
                   </div>
@@ -126,7 +114,7 @@ export function BackPanel() {
               ) : null}
               {hasRequest ? (
                 <div className="side-stat">
-                  <div className="k">Withdrawal requested</div>
+                  <div className="k">{T.backing.requested}</div>
                   <div className="v">
                     {fmtUsdc(backing.withdraw_paid)} of {fmtUsdc(backing.withdraw_amount)} USDC paid ·{" "}
                     {backing.collectable > 0n ? `${fmtUsdc(backing.collectable)} USDC ready` : "next part tomorrow"}
@@ -139,24 +127,25 @@ export function BackPanel() {
 
         {anyMatured ? (
           <button className="secondary-action" style={{ width: "100%" }} disabled={matureAction.isRunning} onClick={() => matureAction.dispatch()}>
-            {matureAction.isRunning ? "Updating..." : "Count it now"}
+            {matureAction.isRunning ? "Updating..." : T.backing.count}
           </button>
         ) : null}
         {/* Results sit outside the conditional blocks: each step hides its own button once done. */}
         <TxStatus action={matureAction} />
         {canRequest ? (
           <button className="secondary-action" style={{ width: "100%" }} disabled={requestAction.isRunning} onClick={() => requestAction.dispatch()}>
-            {requestAction.isRunning ? running("Requesting...") : "Request withdrawal"}
+            {requestAction.isRunning ? running("Requesting...") : T.backing.request}
           </button>
         ) : null}
+        {canRequest ? <div className="step-hint">{fill(T.backing.daily, { min: fmtDuration(DRIP_MIN), max: fmtDuration(DRIP_MAX) })}</div> : null}
         <TxStatus action={requestAction} />
         {hasRequest ? (
           <>
             <button className="secondary-action" style={{ width: "100%" }} disabled={backing.collectable <= 0n || completeAction.isRunning} onClick={() => completeAction.dispatch()}>
-              {completeAction.isRunning ? running("Collecting...") : "Collect"}
+              {completeAction.isRunning ? running("Collecting...") : T.backing.collect}
             </button>
             <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={cancelAction.isRunning} onClick={() => cancelAction.dispatch()}>
-              {cancelAction.isRunning ? running("Cancelling...") : "Cancel the rest"}
+              {cancelAction.isRunning ? running("Cancelling...") : T.backing.cancel}
             </button>
           </>
         ) : null}
@@ -176,12 +165,7 @@ export function BackPanel() {
           <div className="k">Total backed</div>
           <div className="v">{pool ? fmtUsdc(pool.total_backed) : "--"} USDC</div>
         </div>
-        <div className="side-stat">
-          <div className="k">What backing does</div>
-          <div className="v good" style={{ fontFamily: "var(--font-body)", fontSize: 14 }}>
-            Backing adds room for claims to be paid, and shares in the yield the pool's USDC earns on Kamino.
-          </div>
-        </div>
+        <BackSide />
       </div>
     </div>
   );

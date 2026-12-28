@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { fill, T } from "../quickstake/hq";
 import { useTick } from "../lib/useTick";
+import { Guide, useGuideHeld } from "../components/Guide";
 import { coverStatus, shortAddr } from "../components/StakeSteps";
 import { ProofBox } from "../proof/ProofBox";
 import type { ProofNet } from "../proof/types";
@@ -93,7 +94,14 @@ export function CoverFlow(p: Props) {
   const pending = toSend(rows);
   const proving = nextToProve(rows);
   const step = !p.staked ? 1 : pending.length || rows.length === 0 ? 2 : proving ? 3 : 2;
+  // Staked in this visit: the one time to ask whether another wallet needs cover. A returning staker isn't asked again.
+  const [sawNoStake, setSawNoStake] = useState(false);
+  if (p.stakeRead && !p.staked && !sawNoStake) setSawNoStake(true);
+  const held = useGuideHeld();
   const allDone = p.staked && counted > 0 && !proving && pending.length === 0;
+
+  const ask = !p.staked || held || busy || free === 0 || pending.length > 0 || proving ? null
+    : p.coveredCount === 0 ? T.guide.first : sawNoStake && rows.length === 0 && counted > 0 ? T.guide.another : null;
 
   function paste(value: string) {
     setText(value);
@@ -153,12 +161,13 @@ export function CoverFlow(p: Props) {
       {/* Step 1 draws its own box (StakeSteps: open, done, manage). */}
       <section className="cover-stake" aria-label="Step 1: Stake">{p.stakeStep}</section>
 
-      <section className={`step cover-step ${!p.staked ? "locked" : step === 2 ? "active" : counted > 0 ? "done" : ""}`}
+      <section className={`step cover-step ${!p.staked ? "locked" : allDone ? "done" : step === 2 ? "active" : counted > 0 ? "done" : ""}`}
         aria-label="Step 2: Add covered wallets">
         <div className="step-h">
-          <span className="step-n">{p.staked && counted > 0 && step !== 2 ? "✓" : "2"}</span>Add covered wallets
+          <span className="step-n">{p.staked && counted > 0 && (allDone || step !== 2) ? "✓" : "2"}</span>Add covered wallets
           <span className={`step-r ${status.cls}`}>{status.text}</span>
         </div>
+        <Guide text={ask} />
         {!p.staked ? (
           <Locked hint={p.lockedHint ?? (p.stakeRead && p.coveredCount ? "Cover ended when you withdrew. Stake again to bring it back." : null)}
             payer={p.payer ?? null} evm={p.evm} />
@@ -168,7 +177,7 @@ export function CoverFlow(p: Props) {
             {free > 0 ? (
               <textarea className="cover-paste" rows={2} value={text} onChange={(e) => paste(e.target.value)}
                   onBlur={() => text.trim() && addToList()} aria-label="Wallets to cover"
-                placeholder={T.cover.address} />
+                placeholder={counted > 0 ? T.cover.another : T.cover.address} />
             ) : null}
             {pending.length > 0 || text.trim() ? (
               // Keeps the focus in the box: leaving it adds a row, which moved this button from under the click (B66 Run 1).
@@ -185,17 +194,14 @@ export function CoverFlow(p: Props) {
         <div className="step-h">
           <span className="step-n">{allDone ? "✓" : "3"}</span>Prove it's yours
         </div>
+        <Guide text={!held && proving?.status === "needs_proof" ? T.guide.prove : null} />
         {proving ? (
           <ProofBox key={proving.wallet} target={{
             chain: proving.chain as CoverChain, wallet: proving.wallet, amount: proving.amount ?? "", asset: proving.asset ?? "",
             code: proving.code ?? null, expiresAt: proving.expiresAt ?? null,
           }} net={p.net} pool={p.poolParam} confirm={(tx) => confirmRow(proving, tx)}
             onSent={(tx) => setRows((cur) => sendSeen(cur, proving.wallet, tx))} />
-        ) : (
-          <div className="step-hint">
-            {allDone ? fill(T.cover.added, { n: String(counted), max: String(p.max) }) : T.cover.prove}
-          </div>
-        )}
+        ) : null}
       </section>
     </div>
   );

@@ -7,6 +7,7 @@
 // kit when the setup differs from the last one. Never assume the kit is still on your network.
 
 import { StellarWalletsKit, Networks } from "@creit.tech/stellar-wallets-kit";
+import { allowedWallets } from "@creit.tech/stellar-wallets-kit/state";
 import { VarialModule, VARIAL_ID } from "@creit.tech/stellar-wallets-kit/modules/varial";
 import { HotWalletModule } from "@creit.tech/stellar-wallets-kit/modules/hotwallet";
 import { AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";
@@ -88,8 +89,45 @@ export async function connectStellar(s: StellarKitSetup): Promise<string> {
   useKit(s);
   // WalletConnect joins the list on first open; if it fails to load, extensions still work.
   await loadWalletConnect(s).catch(() => {});
+  // Opened again, the kit shows its old list at once but only hears a choice after checking every wallet (up to 1 s): a
+  // quick tap was lost and the page kept "Connecting...". With an empty list there is nothing to tap until it listens.
+  allowedWallets.value = [];
   const { address } = await StellarWalletsKit.authModal();
   return address;
+}
+
+/** What the page calls a connected Stellar wallet: the kit doesn't say which account name it has. */
+export const STELLAR_NAME = "Stellar wallet";
+
+/** The kit's id of the wallet it signs with now; null when none is chosen. */
+export function stellarWalletId(): string | null {
+  try {
+    return StellarWalletsKit.selectedModule.productId;
+  } catch {
+    return null;
+  }
+}
+
+/** The same id when a reload can bring that wallet back: a phone (WalletConnect) session can't. */
+export const stellarIdToRemember = (): string | null => {
+  const id = stellarWalletId();
+  return id === "wallet_connect" ? null : id;
+};
+
+/** Points the kit back at wallet `id`, so a signature is asked of the wallet the page shows. False when `s` has no such wallet. */
+export function useStellarWallet(s: StellarKitSetup, id: string): boolean {
+  useKit(s);
+  try {
+    StellarWalletsKit.setWallet(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** True when the remembered wallet's extension is in this browser; the kit then signs with it. No popup. */
+export async function stellarStillThere(s: StellarKitSetup, id: string): Promise<boolean> {
+  return useStellarWallet(s, id) && (await StellarWalletsKit.selectedModule.isAvailable());
 }
 
 export function disconnectStellar(): void {

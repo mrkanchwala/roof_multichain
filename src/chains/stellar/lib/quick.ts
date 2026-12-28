@@ -3,6 +3,7 @@ import type { LocalKind, LocalWallet } from "../../shared/local-wallet";
 import { signStellar } from "../../shared/stellar-sign";
 import { SITE } from "../../../shell/lib/site";
 import { rememberCovered } from "../../../shell/cover/pendingStore";
+import { PROOF_API_BASE } from "./proofNet";
 import { askCanAdd, localClient } from "../../../shell/quickstake/localClient";
 import { fromUnits, units, USDC_DECIMALS } from "../../../shell/quickstake/amounts";
 import type { QuickPool, StakeRun } from "../../../shell/quickstake/pool";
@@ -36,7 +37,7 @@ async function addCovered(w: LocalWallet, wallet: string): Promise<boolean> {
 }
 
 export const quick: QuickPool = {
-  id: "stellar", chain: "Stellar", native: "stellar", max: Number(SITE.integrate.max_covered),
+  id: "stellar", apiBase: PROOF_API_BASE, chain: "Stellar", native: "stellar", max: Number(SITE.integrate.max_covered),
   net: {
     evm: EVM_NET,
     solana: { rpc: SOLANA_RPC_URL, usdcMint: POOL.solana.usdc_mint, walletChain: POOL.solana.wallet_chain },
@@ -55,7 +56,7 @@ export const quick: QuickPool = {
   },
   toSend: async (from, amount6) => (from.kind === "stellar" ? amount6 : stakeBurn(amount6)),
   isStaked: async (kind, address) => (await readMyStake(null, await stakerOf(kind, address))) !== null,
-  canAdd: (wallet) => askCanAdd("", wallet),
+  canAdd: (wallet) => askCanAdd(PROOF_API_BASE, wallet),
   stake, addCovered,
   friendly: toFriendlyError,
 };

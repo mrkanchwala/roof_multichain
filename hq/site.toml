@@ -205,6 +205,11 @@ default = "stellar"
 stellar = "Stellar"
 solana = "solana.testnet"
 
+[chains.names]
+# The pool's name inside a sentence ("Your stake is in the Stellar pool").
+stellar = "Stellar"
+solana = "Solana"
+
 [chains.solana]
 # Which Solana cluster's pool the site serves: picks config/solana.<cluster>.json. Must match the claim API's
 # SAFU_SOLANA_CLUSTER (deploy_colosseum.sh checks the server's). devnet = the USDC pool under audit (see [chains] note).

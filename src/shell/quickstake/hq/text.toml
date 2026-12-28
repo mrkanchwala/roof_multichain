@@ -5,7 +5,7 @@ approval = "1 approval"
 approvals = "{n} approvals"
 
 [start]
-title = "Stake"
+title = "Stake in the {pool} pool"
 stake = "Stake"
 under = "{approvals}. A paid claim uses up your stake."
 claim = "A paid claim uses up your stake."
@@ -13,6 +13,10 @@ reading = "Reading your stake…"
 phone = "Open {wallet}"
 low = "You need {usdc} USDC and {fee} {coin} in this wallet."
 taken = "This wallet is already covered. Connect your staking wallet to see your stake."
+other = "Your stake is in the {pool} pool."
+other_open = "Open it"
+failed = "Couldn't load your stake."
+failed_again = "Try again"
 of = "of {balance} USDC"
 unread = "Can't read your balance right now. Trying again."
 no_pool = "Can't read the pool right now. Trying again."
@@ -26,7 +30,7 @@ send = "Send from {wallet}"
 send_eth = "Send ETH from {wallet} (1 of 2)"
 send_usdc = "Send USDC from {wallet} (2 of 2)"
 busy = "Approve in {wallet}"
-reconnect = "Connect {address} to send."
+reconnect = "Connect {address} at the top right to send."
 no_fee = "Can't read the bridge fee right now. Trying again."
 
 [work]
@@ -48,7 +52,6 @@ yours = "Your stake"
 [backup]
 title = "Your payout wallet"
 not_yet = "Not saved"
-why = "If you file a claim, your payout lands here."
 trust = "New wallet, made in your browser. ROOF never sees these 12 words and can't recover them."
 copy = "Copy 12 words"
 copied = "Copied"
@@ -57,8 +60,7 @@ connect = "I added it, connect it"
 later = "Later"
 
 [back]
-body = "The one you made here. ROOF never asks for your 12 words."
-button = "Connect payout wallet"
+button = "Open payout wallet"
 
 [prove]
 title = "Finish saving it"
@@ -72,15 +74,55 @@ add = "Add wallet"
 approve = "Approve in {wallet}"
 auto = "Added when you stake"
 added = "{n}/{max} added"
-prove = "Send a tiny amount to itself. 1 approval."
+another = "Another wallet address (optional)"
 
 [withdraw]
 button = "Withdraw"
+all = "Withdraw all"
 yield_only = "Take yield only"
 max = "Max"
 over = "{max} USDC is staked. The rest backs the pool, without cover."
 done = "{amount} USDC is in your staking wallet."
 ends = "Withdrawing everything ends your cover. If you stake again, a claim can pay out only after a new {gate}."
+
+# One line, only in the box that needs the user right now. Never two at once.
+[guide]
+connect = "Connect your wallet at the top right."
+stake = "Enter an amount and press Stake."
+approve = "Approve in your wallet."
+save = "Save these 12 words. Your payout lands in this wallet."
+first = "Paste the address of a wallet to cover."
+another = "Want to cover another wallet? Paste its address."
+prove = "Send this tiny amount from that wallet to itself."
+
+[claim]
+used = "Stake used for a claim"
+ended = "This stake went to a claim, so its cover has ended. A wallet with an approved claim can't stake again."
+waiting = "Your claim is ready to approve."
+waiting_open = "Approve it"
+need_wallet = "You need a stake to file a claim. Connect the wallet you staked with."
+need_stake = "You need a stake to file a claim. This wallet has none."
+list = "List every transaction from the same theft, up to {max}. One claim per stake."
+
+# Back the pool: the same words on every pool.
+[backing]
+connect = "Connect your wallet first."
+title = "Back the pool"
+none = "No backing yet"
+reading = "Checking…"
+failed = "Couldn't load your backing. Trying again."
+what = "Backing adds room for claims to be paid and earns a share of the yield. It covers no wallets."
+wait = "New backing waits a while before it counts."
+counting = "Counting"
+waiting = "Waiting to count"
+count = "Count it now"
+request = "Request withdrawal"
+daily = "Paid a little each day, over {min} to {max}."
+notice = "Paid in one go, after a waiting period."
+requested = "Withdrawal requested"
+collect = "Collect"
+cancel = "Cancel withdrawal"
+bridge = "Your USDC crosses on Circle's bridge and comes home the same way."
 
 # Plain sentences for the codes this flow raises (localClient, vault, fund/*).
 [errors]

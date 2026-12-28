@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 
 /** What the pool says about the connected wallet's stake. */
-export type StakeSeen = "reading" | "none" | "there";
+export type StakeSeen = "reading" | "failed" | "none" | "there";
 
 /** What the Stake tab's step 1 asks of quick stake (QuickSlot.tsx). No key code here. */
 export type QuickStep = {

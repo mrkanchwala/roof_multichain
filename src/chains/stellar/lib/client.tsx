@@ -10,7 +10,8 @@ import { IS_MAINNET, POOL } from "./pool";
 import { openLocalWallet } from "../../shared/local-wallet";
 import { LOCAL_NAME } from "../../shared/local-wallet";
 import type { LocalWallet } from "../../shared/local-wallet";
-import { connectStellar, disconnectStellar, useKit } from "../../shared/stellar-wallet";
+import { connectStellar, disconnectStellar, STELLAR_NAME, stellarIdToRemember, stellarWalletId, useKit, useStellarWallet } from "../../shared/stellar-wallet";
+import { rememberWallet, useReconnect } from "../../shared/reconnect";
 import type { StellarKitSetup } from "../../shared/stellar-wallet";
 
 // Stellar wallet network follows the pool file (C1, 2026-09-29). The kit itself (wallet list,
@@ -107,7 +108,8 @@ export type AppClient = {
   address: string | null;
   walletName: string | null;
   connecting: boolean;
-  connect: (kind: WalletKind, walletId?: string) => Promise<void>;
+  /** Resolves to the address the wallet gave. A refused or failed connect leaves the wallet that was connected. */
+  connect: (kind: WalletKind, walletId?: string) => Promise<string>;
   disconnect: () => void;
   /** B66: use the staking wallet the /stake page opened; it signs without a prompt. */
   adopt: (w: LocalWallet) => void;
@@ -119,7 +121,10 @@ export type AppClient = {
   solanaSignTransaction: (tx: Uint8Array) => Promise<Uint8Array>;
 };
 
+const NETS = { evm: EVM_CHOICE, stellar: STELLAR_KIT };
 const ClientContext = createContext<AppClient | null>(null);
+
+const PAGE = "stellar"; // this page's own remembered wallet (shared/reconnect.ts)
 
 export function ClientProvider({ children }: { children: ReactNode }) {
   const [kind, setKind] = useState<WalletKind | null>(null);
@@ -131,45 +136,65 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const wcRef = useRef<WcSession | null>(null);
   const localRef = useRef<LocalWallet | null>(null);
 
-  const connect = useCallback(async (k: WalletKind, walletId?: string) => {
+  /** Set once the user chose a wallet by hand: a silent reconnect still under way must not replace it. */
+  const chosen = useRef(false);
+
+  const connect = useCallback(async (k: WalletKind, walletId?: string): Promise<string> => {
+    chosen.current = true;
     setConnecting(true);
     clearConnectSignIn();
-    localRef.current = null;
-    openLocalWallet(null);
+    const kitBefore = stellarWalletId();
+    const use = (to: { evm?: EvmWalletOption; sol?: SolanaSession; wc?: WcSession }, addr: string, name: string, remember: string | null) => {
+      evmRef.current = to.evm ?? null;
+      solRef.current = to.sol ?? null;
+      wcRef.current = to.wc ?? null;
+      localRef.current = null;
+      openLocalWallet(null);
+      setKind(k);
+      setAddress(addr);
+      setWalletName(name);
+      rememberWallet(PAGE, remember ? { kind: k, id: remember, address: addr } : null);
+      return addr;
+    };
     try {
       if (k !== "stellar" && walletId === WALLETCONNECT_ID) {
         const session = k === "evm" ? await connectEvmWalletConnect() : await (await import("./walletconnect")).connect(k);
-        wcRef.current = session;
-        setAddress(notCovered(session.address, "your phone wallet"));
-        setWalletName("WalletConnect");
-      } else if (k === "stellar") {
+        return use({ wc: session }, notCovered(session.address, "your phone wallet"), "WalletConnect", null);
+      }
+      if (k === "stellar") {
         const addr = notCovered(await connectStellar(STELLAR_KIT), "your Stellar wallet");
-        setAddress(addr);
-        setWalletName("Stellar wallet");
-      } else if (k === "evm") {
+        return use({}, addr, STELLAR_NAME, stellarIdToRemember());
+      }
+      if (k === "evm") {
         const opt = evmWallets().find((w) => w.id === walletId) ?? evmWallets()[0];
         if (!opt) throw new Error("No EVM wallet found. Install MetaMask, Rabby or another browser wallet.");
-        const addr = notCovered(await connectEvm(opt, EVM_CHOICE), opt.name);
-        evmRef.current = opt;
-        setAddress(addr);
-        setWalletName(opt.name);
-      } else {
-        const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
-        if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
-        const account = await connectSolana(opt);
-        notCovered(account.address, opt.name);
-        solRef.current = { opt, account };
-        setAddress(account.address);
-        setWalletName(opt.name);
+        return use({ evm: opt }, notCovered(await connectEvm(opt, EVM_CHOICE), opt.name), opt.name, opt.name);
       }
-      setKind(k);
+      const opt = solanaWallets().find((w) => w.id === walletId) ?? solanaWallets()[0];
+      if (!opt) throw new Error("No Solana wallet found. Install Phantom, Solflare or Backpack.");
+      const account = await connectSolana(opt);
+      return use({ sol: { opt, account } }, notCovered(account.address, opt.name), opt.name, opt.name);
+    } catch (e) {
+      // Still on the wallet from before: the kit may already point at the one just looked at.
+      if (kitBefore) useStellarWallet(STELLAR_KIT, kitBefore);
+      throw e;
     } finally {
       setConnecting(false);
     }
   }, []);
 
+  useReconnect(PAGE, NETS, chosen, useCallback((w) => {
+    evmRef.current = w.evm ?? null;
+    solRef.current = w.sol ?? null;
+    setKind(w.kind);
+    setAddress(w.address);
+    setWalletName(w.name);
+  }, []));
+
   const adopt = useCallback((w: LocalWallet) => {
+    chosen.current = true;
     clearConnectSignIn();
+    rememberWallet(PAGE, null);
     wcRef.current = null;
     evmRef.current = null;
     solRef.current = null;
@@ -181,6 +206,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const disconnect = useCallback(() => {
+    chosen.current = true;
+    rememberWallet(PAGE, null);
     if (kind === "stellar" && !localRef.current) disconnectStellar();
     localRef.current = null;
     openLocalWallet(null);

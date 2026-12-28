@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { LOCAL_NAME } from "../../../chains/shared/local-wallet";
 import type { LocalKind } from "../../../chains/shared/local-wallet";
+import { Guide } from "../../components/Guide";
+import { ElsewhereLine, useStakeElsewhere } from "../../components/StakeElsewhere";
 import { feeText, fromUnits, toUnits, USDC_DECIMALS } from "../amounts";
 import { purse } from "../flow";
 import type { Purse } from "../fund/types";
@@ -15,8 +18,8 @@ const COIN: Record<LocalKind, { name: string; decimals: number }> = {
 const usd = (n: bigint) => fromUnits(n, USDC_DECIMALS);
 
 /** Screen 1: the amount. Everything that could stop the stake is checked here, before a wallet is made. */
-export function StartCard({ pool, payer, wallet, amount, setAmount, onStart, busy, problem, auto }: {
-  pool: QuickPool; payer: Payer; wallet: ReactNode; amount: string; setAmount: (v: string) => void;
+export function StartCard({ pool, payer, phone, amount, setAmount, onStart, busy, problem, auto }: {
+  pool: QuickPool; payer: Payer; phone: ReactNode; amount: string; setAmount: (v: string) => void;
   onStart: (amount6: bigint) => void; busy: boolean; problem: string | null;
   /** Stake was already pressed: start by itself, once, when the checks pass. */
   auto: boolean;
@@ -46,7 +49,8 @@ export function StartCard({ pool, payer, wallet, amount, setAmount, onStart, bus
   const inRange = !!bounds && amount6 !== null && amount6 >= bounds.min6 && amount6 <= bounds.max6;
   const coin = kind ? COIN[kind] : null;
   const low = !!has && inRange && (has.usdc6 < (amount6 ?? 0n) || has.coin < has.coinNeeded);
-  const ok = !!address && inRange && !low && !!has && !busy;
+  const elsewhere = useStakeElsewhere(pool.id, pool.apiBase, kind && address && payer.name !== LOCAL_NAME ? { kind, address } : null);
+  const ok = !!address && inRange && !low && !!has && !busy && !(elsewhere && "covered" in elsewhere);
   const pressed = useRef(auto && !!address);
   useEffect(() => {
     if (!pressed.current || !ok) return;
@@ -55,7 +59,9 @@ export function StartCard({ pool, payer, wallet, amount, setAmount, onStart, bus
   });
   return (
     <div className="step active">
-      <StepOne title={T.start.title}><span className="step-r">{bounds ? `${usd(bounds.min6)}–${usd(bounds.max6)} USDC` : " "}</span></StepOne>
+      <StepOne title={fill(T.start.title, { pool: pool.chain })}><span className="step-r">{bounds ? `${usd(bounds.min6)}–${usd(bounds.max6)} USDC` : " "}</span></StepOne>
+      <Guide text={!address ? T.guide.connect : elsewhere || low || busy ? null : T.guide.stake} />
+      <ElsewhereLine is={elsewhere} />
       <div className="field-input quick-gap">
         <input inputMode="decimal" placeholder="0" value={amount} onChange={(e) => { pressed.current = false; setAmount(e.target.value); }} aria-label="Amount to stake in USDC" />
         <span className="unit">USDC</span>
@@ -68,7 +74,7 @@ export function StartCard({ pool, payer, wallet, amount, setAmount, onStart, bus
       ) : null}
       {address ? (
         <button className="primary-action" disabled={!ok} onClick={() => onStart(amount6 ?? 0n)}>{T.start.stake}</button>
-      ) : <div className="quick-gap">{wallet}</div>}
+      ) : phone}
       {problem ? <div className="step-warn-box">{problem}</div> : null}
       {kind ? <div className="step-hint">{stakeHint(true, kind)}</div> : null}
     </div>

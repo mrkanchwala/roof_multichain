@@ -2,7 +2,6 @@
 // Quick stake in the Stake tab, on a real browser database: what the user sees and what stays saved (B66 review F3, F10).
 import "fake-indexeddb/auto";
 import { act } from "react";
-import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,12 +11,12 @@ await vi.hoisted(async () => { // Node's own AbortController, before @solana/kit
   const native = transferableAbortController();
   Object.assign(globalThis, { AbortController: native.constructor, AbortSignal: native.signal.constructor });
 });
-vi.mock("./screens/PhoneWallets", () => ({ PhoneWallets: ({ children }: { children: ReactNode }) => children }));
+vi.mock("./screens/PhoneWallets", () => ({ PhoneWallets: () => null }));
+vi.mock("../../chains/otherStake", () => ({ otherPoolWithStake: async () => null }));
 
 const purse = vi.hoisted(() => vi.fn());
 vi.mock("./flow", async (real) => ({ ...(await real<object>()), purse }));
 
-import type { ChainAdapter } from "../../chains/types";
 import type { EvmNet } from "../../chains/shared/evm-cctp";
 import { LOCAL_NAME } from "../../chains/shared/local-wallet";
 import type { LocalWallet } from "../../chains/shared/local-wallet";
@@ -29,8 +28,6 @@ import { QuickStake } from "./QuickStake";
 import * as vault from "./vault";
 import { newWords } from "./words";
 
-const none = () => null;
-const adapter = { id: "solana", Wallet: none, Unfinished: none, panels: { stake: none, back: none, file: none, collect: none } } as unknown as ChainAdapter;
 const as = (w: LocalWallet, address = w.address) => ({ kind: "solana", address, name: "Phantom", adopt: () => {},
   signMessage: (m: string) => w.signMessage(new TextEncoder().encode(m)) }) as unknown as Payer;
 const pool = (payer: Payer, more: Partial<QuickPool> = {}) => ({ id: "solana", net: { stellar: { passphrase: "x" } },
@@ -43,7 +40,7 @@ async function until(what: () => unknown) {
   while (!what() && Date.now() < deadline) await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
   expect(what(), page()).toBeTruthy();
 }
-const show = (p: QuickPool, first = "", stake: StakeSeen = "there") => act(async () => root.render(<QuickStake adapter={adapter} pool={p} back={null} first={first} pressed={!!first} own={<b>the pool's step</b>} stake={stake} />));
+const show = (p: QuickPool, first = "", stake: StakeSeen = "there") => act(async () => root.render(<QuickStake pool={p} back={null} first={first} pressed={!!first} own={<b>the pool's step</b>} stake={stake} />));
 const press = (label: string) => act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
 
 beforeEach(async () => {
@@ -102,7 +99,7 @@ it("a pressed Stake goes on by itself, once, with the amount just typed", async 
   await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1000000" }, newWords());
   const canAdd = vi.fn(async () => true);
   purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
-  await show(pool(as(own, "PAYER"), { canAdd, toSend: async () => 20_000_000n, bounds: async () => ({ min6: 5_000_000n, max6: 100_000_000n, gateDays: 90 }) }), "20");
+  await show(pool(as(own, "PAYER"), { canAdd, toSend: async () => 20_000_000n, bounds: async () => ({ min6: 5_000_000n, max6: 100_000_000n, gateDays: 90 }) }), "20", "none");
   await until(() => page().includes(T.fund.title));
   expect((await vault.kept("solana"))?.amount6).toBe("20000000");
   expect(canAdd).toHaveBeenCalledTimes(1);

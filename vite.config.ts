@@ -52,8 +52,9 @@ function siteConfig() {
   const enabled = cfg.chains.enabled as string[]
   if (!enabled.includes(cfg.chains.default as string)) throw new Error('hq/site.toml: chains.default is not enabled')
   const labels = (cfg.chains.labels ?? {}) as Record<string, unknown>
-  const unlabelled = enabled.filter((c) => typeof labels[c] !== 'string')
-  if (unlabelled.length) throw new Error(`hq/site.toml: chains.labels is missing ${unlabelled.join(', ')}`)
+  const names = (cfg.chains.names ?? {}) as Record<string, unknown>
+  const unlabelled = enabled.filter((c) => typeof labels[c] !== 'string' || typeof names[c] !== 'string')
+  if (unlabelled.length) throw new Error(`hq/site.toml: chains.labels or chains.names is missing ${unlabelled.join(', ')}`)
   // [[partners]] (M18): every entry needs these keys; only shown ones ship, so a partner still waiting
   // on an OK never appears in the page or its bundle.
   const partners = (cfg.partners ?? []) as unknown as Record<string, unknown>[]

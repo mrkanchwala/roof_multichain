@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { WalletConnectIcon } from "../components/Icons";
 import { WALLETCONNECT_ID } from "../../chains/shared/walletconnect-id";
+import { onOpenWalletList } from "./openList";
 
 // The Connect dropdown, ONE copy for every pool (B52 step 3; moved from the Stellar page's WalletButton,
 // redesigned 2026-09-25): step 1 picks the chain, step 2 lists that chain's wallets. A chain whose wallet
 // kit has its own window (Stellar) skips step 2. Ethereum and Solana lists end with WalletConnect (phone).
 // Each pool passes its chains (with its own networks) and its wallet lists.
+// Connected, the same button opens a small menu: Change wallet or Disconnect. One press never disconnects (28 Dec).
 
 export type PickerChain<K extends string> = { kind: K; name: string; net: string; icon: ReactNode; ownWindow?: boolean };
 export type PickerWallet = { id: string; name: string; icon?: string };
@@ -27,7 +29,11 @@ type Props<K extends string> = {
   chains: PickerChain<K>[];
   wallets: (kind: K) => PickerWallet[];
   connecting: boolean;
-  connect: (kind: K, walletId?: string) => Promise<void>;
+  /** Resolves to the address the wallet gave. */
+  connect: (kind: K, walletId?: string) => Promise<string>;
+  /** The connected wallet; null = none. */
+  connected: { kind: K; address: string } | null;
+  disconnect: () => void;
   /** Plain words for a failed connect; `cancelled` = the user closed the wallet, say nothing. */
   friendly: (e: unknown) => { message: string; cancelled?: boolean };
 };
@@ -52,8 +58,16 @@ function useCloseOnOutside(open: boolean, close: () => void) {
   return ref;
 }
 
-export function WalletPicker<K extends string>({ chains, wallets, connecting, connect, friendly }: Props<K>) {
+const short = (addr: string) => `${addr.slice(0, 4)}...${addr.slice(-4)}`;
+
+const SAME = "Still the same address. Switch account in your wallet app, then try again.";
+
+export function WalletPicker<K extends string>({ chains, wallets, connecting, connect, connected, disconnect, friendly }: Props<K>) {
   const [open, setOpen] = useState(false);
+  /** The connected wallet's menu, before "Change wallet" was pressed. */
+  const [menu, setMenu] = useState(false);
+  /** "Change wallet" was pressed: the same address again means the switch didn't happen. */
+  const [change, setChange] = useState(false);
   const [chain, setChain] = useState<K | null>(null);
   const [error, setError] = useState<string | null>(null);
   const menuRef = useCloseOnOutside(open, () => setOpen(false));
@@ -63,22 +77,45 @@ export function WalletPicker<K extends string>({ chains, wallets, connecting, co
     setError(null);
     setOpen(false);
     try {
-      await connect(c.kind, id);
+      const got = await connect(c.kind, id);
+      if (!change || got !== connected?.address) return;
+      setError(SAME);
+      setMenu(true);
+      setOpen(true);
     } catch (e) {
       const f = friendly(e);
       if (!f.cancelled) {
         setError(f.message);
+        setMenu(false);
         setChain(c.ownWindow ? null : c.kind);
         setOpen(true);
       }
     }
   }
 
+  const first = () => setChain(chains.length === 1 && !chains[0].ownWindow ? chains[0].kind : null);
   const toggle = () => {
     setError(null);
-    setChain(chains.length === 1 && !chains[0].ownWindow ? chains[0].kind : null);
+    setMenu(!!connected);
+    setChange(false);
+    first();
     setOpen((v) => !v);
   };
+  // "I added it, connect it" asks for the wallet that now holds the address already shown: the same address is right.
+  const openFor = (kind: string) => {
+    const c = chains.find((x) => x.kind === kind);
+    if (!c) return;
+    menuRef.current?.scrollIntoView({ block: "center" });
+    setError(null);
+    setMenu(false);
+    setChange(false);
+    if (c.ownWindow) return void go(c);
+    setChain(c.kind);
+    setOpen(true);
+  };
+  const latest = useRef(openFor);
+  latest.current = openFor;
+  useEffect(() => onOpenWalletList((kind) => latest.current(kind)), []);
   const pick = (c: PickerChain<K>) => {
     setError(null);
     if (c.ownWindow) void go(c);
@@ -89,11 +126,19 @@ export function WalletPicker<K extends string>({ chains, wallets, connecting, co
   return (
     <div className="wallet-menu" ref={menuRef}>
       <button className="connect-btn" disabled={connecting} onClick={toggle} aria-expanded={open}>
-        {connecting ? "Connecting..." : "Connect Wallet"}
+        {connecting ? "Connecting..." : connected ? (
+          <><span className="connect-kind">{chains.find((c) => c.kind === connected.kind)?.name} · </span>{short(connected.address)} <span aria-hidden="true">▾</span></>
+        ) : "Connect Wallet"}
       </button>
       {open ? (
         <div className="wallet-dropdown" role="menu">
-          {current ? (
+          {menu && connected ? (
+            <>
+              <button className="wallet-row" onClick={() => { setError(null); setMenu(false); setChange(true); }}>Change wallet</button>
+              <button className="wallet-row" onClick={() => { setOpen(false); disconnect(); }}>Disconnect</button>
+              <div className="wallet-empty">Wrong address? Switch account in your wallet app first.</div>
+            </>
+          ) : current ? (
             <>
               <button className="wallet-head wallet-back" onClick={() => { setError(null); setChain(null); }}>
                 <span aria-hidden="true">‹</span> {current.name} <span className="wallet-net">{current.net}</span>

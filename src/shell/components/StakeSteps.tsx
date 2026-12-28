@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { FAQ_ANSWER, faqAnswerHref } from "../lib/links";
+import { SITE } from "../lib/site";
 import { fill, T } from "../quickstake/hq";
+import { Guide } from "./Guide";
+import { ElsewhereLine } from "./StakeElsewhere";
+import type { Elsewhere } from "./StakeElsewhere";
 
 // The Stake tab's two steps, shared by every pool (B19 after the Tetra tester feedback, shared 16 Nov):
-//   1 Stake: open until staked, then one line; "Manage stake" reopens it.
+//   1 Stake: open until staked, then one line; "Withdraw" reopens it.
 //   2 Cover your wallets: locked until staked; amber "0/3 covered" at 0, green once one is covered.
 // Each pool's StakePanel owns its data and actions and passes them in; this file owns the layout and words.
 
@@ -33,29 +37,37 @@ export function coverStatus(staked: boolean, count: number | null, max: number):
   return { text: fill(T.cover.added, { n: String(count), max: String(max) }), cls: "ok" };
 }
 
-export function StakeOpenStep({ range, amount, setAmount, unit, canStake, running, label, onStake, status, hint, connect, children }: {
+export function StakeOpenStep({ pool, range, amount, setAmount, unit, canStake, running, label, onStake, status, hint, connected, reading, silent, elsewhere, children }: {
+  /** The pool's id: the box says which pool this is. */
+  pool: string;
   range: string; amount: string; setAmount: (v: string) => void; unit: string; canStake: boolean; running: boolean;
   label: string; onStake: () => void; status: ReactNode; children?: ReactNode;
   /** The one line under the button. */
   hint: string;
-  /** The Connect button, in place of Stake while no wallet is connected. */
-  connect?: ReactNode;
+  connected: boolean;
+  /** Whether this wallet has a stake isn't known yet: nothing to do for the user. */
+  reading: boolean;
+  /** This wallet signs without asking (made here), so nothing has to be approved. */
+  silent: boolean;
+  elsewhere: Elsewhere;
 }) {
+  const covered = !!elsewhere && "covered" in elsewhere;
+  const guide = !connected ? T.guide.connect : running ? (silent ? null : T.guide.approve) : reading || elsewhere ? null : T.guide.stake;
   return (
     <div className="step active">
       <div className="step-h">
-        <span className="step-n">1</span>Stake
+        <span className="step-n">1</span>{fill(T.start.title, { pool: SITE.chains.names[pool] })}
         <span className="step-r">{range}</span>
       </div>
+      <Guide text={guide} />
+      <ElsewhereLine is={elsewhere} />
       <div className="field-input" style={{ marginTop: 12 }}>
         <input placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" aria-label={`Stake amount in ${unit}`} />
         <span className="unit">{unit}</span>
       </div>
-      {connect ? <div style={{ marginTop: 12 }}>{connect}</div> : (
-        <button className="primary-action" disabled={!canStake || running} onClick={onStake}>
-          {running ? "Staking..." : label}
-        </button>
-      )}
+      <button className="primary-action" disabled={!canStake || reading || covered || running} onClick={onStake}>
+        {running ? "Staking..." : label}
+      </button>
       {status}
       <div className="step-hint">{hint}</div>
       {children}
@@ -63,13 +75,33 @@ export function StakeOpenStep({ range, amount, setAmount, unit, canStake, runnin
   );
 }
 
-export function StakeDoneStep({ title, onManage }: { title: string; onManage?: () => void }) {
+export function StakeDoneStep({ title, onWithdraw }: { title: string; onWithdraw?: () => void }) {
   return (
     <div className="step done">
       <div className="step-h">
         <span className="step-n">✓</span>{title}
-        {onManage ? <button className="step-link" onClick={onManage}>Manage stake</button> : null}
+        {onWithdraw ? <button className="step-btn" onClick={onWithdraw}>{T.withdraw.button}</button> : null}
       </div>
+    </div>
+  );
+}
+
+/** The stake couldn't be read: never the empty form, which would say "you have none". */
+export function StakeFailedStep({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="step active">
+      <div className="step-h"><span className="step-n">1</span>{T.done.yours}</div>
+      <div className="step-warn-box" role="status">{T.start.failed}</div>
+      <button className="secondary-action cover-main" onClick={onRetry}>{T.start.failed_again}</button>
+    </div>
+  );
+}
+
+/** Stake tab: a claim waits for the staker's approval on another tab. */
+export function ClaimWaiting({ onOpen }: { onOpen: () => void }) {
+  return (
+    <div className="step-warn-box claim-waiting" role="status">
+      {T.claim.waiting} <button type="button" className="step-link inline" onClick={onOpen}>{T.claim.waiting_open}</button>
     </div>
   );
 }

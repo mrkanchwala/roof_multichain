@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { afterFailedFiling } from "../lib/claimCheck";
 import type { CheckClaimResult, ClaimEntry } from "../lib/claimCheck";
 import { LINKS } from "../lib/links";
+import { fill, T } from "../quickstake/hq";
+import { Guide } from "./Guide";
 
 // The File a claim form, one for every pool (B63, 25 Dec; before that the Solana pool filed with no check).
 // ONE claim per stake, bundling the transactions of one theft across the covered wallets. The backend matches each
@@ -13,9 +15,15 @@ import { LINKS } from "../lib/links";
 // only the accepted ones. One that wasn't accepted is named, never explained (no scanner reason, so a fake claim
 // can't be tuned against it). A filed claim is final.
 
+export type StakeForClaim = "there" | "none" | "used" | "unknown";
+
 export interface ClaimFileFormProps {
-  /** Who the claim is filed for; null = no wallet connected. */
+  connected: boolean;
+  /** Who the claim is filed for; null = not known (yet). */
   staker: string | null;
+  /** Does this wallet have a stake to claim on? "unknown" (still reading, or it can't be read) lets the form through: the
+   *  server decides. */
+  stake: StakeForClaim;
   /** Shown above the form once a wallet is connected. */
   notice?: string | null;
   /** The program's own limit on transactions per claim. */
@@ -32,7 +40,7 @@ export interface ClaimFileFormProps {
   friendly: (e: unknown) => string;
 }
 
-export function ClaimFileForm({ staker, notice, max, chains, placeholder, api, friendly }: ClaimFileFormProps) {
+export function ClaimFileForm({ connected, staker, stake, notice, max, chains, placeholder, api, friendly }: ClaimFileFormProps) {
   const emptyRow: ClaimEntry = { chain: chains?.[0].id ?? "", txHash: "" };
   const [rows, setRows] = useState<ClaimEntry[]>([emptyRow]);
   const [running, setRunning] = useState(false);
@@ -127,13 +135,13 @@ export function ClaimFileForm({ staker, notice, max, chains, placeholder, api, f
     refused: "This claim can't be filed.",
   };
 
+  // A claim just filed keeps its answer on screen, whatever the stake reads next.
+  const stop = result ? null : !connected ? T.claim.need_wallet : stake === "none" ? T.claim.need_stake : stake === "used" ? T.claim.ended : null;
+  if (stop) return <div className="field-group"><Guide text={stop} /></div>;
+
   return (
     <div className="field-group" style={{ marginBottom: 20 }}>
-      {!staker ? (
-        <div className="ramp-disclosure" style={{ marginBottom: 12 }}>
-          Connect the wallet you staked with, since the claim is filed for that stake.
-        </div>
-      ) : notice ? <div className="ramp-disclosure" style={{ marginBottom: 12 }}>{notice}</div> : null}
+      {notice ? <div className="ramp-disclosure" style={{ marginBottom: 12 }}>{notice}</div> : null}
 
       {rows.map((r, i) => (
         <div key={i} className="field-group">
@@ -166,9 +174,7 @@ export function ClaimFileForm({ staker, notice, max, chains, placeholder, api, f
       ) : null}
 
       <div className="ramp-disclosure" style={{ marginBottom: 12 }}>
-        One claim per stake. List every transaction from the same theft (up to {max}, any chains):
-        each is matched to one of your covered wallets, and the loss, theft time and tier are read from
-        the chains, never typed in. The total payout never exceeds your tier's ceiling.
+        {fill(T.claim.list, { max })}
       </div>
 
       <button className="primary-action" disabled={!valid || running} onClick={runCheck}>
