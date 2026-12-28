@@ -15,6 +15,8 @@ export const TRY_LATER = "Nothing was lost. Try again in a few minutes.";
 export const OUR_SIDE =
   "Something went wrong on our side. Nothing was lost. Try again, and tell the ROOF team if it keeps happening.";
 export const DAILY_LIMIT = "The pool has reached its payout limit for today. Try again tomorrow.";
+/** Solflare says only "Transaction cancelled" (code 4001), both for a refusal and for its own network warning (28 Dec). */
+export const NOT_APPROVED = "Not approved in your wallet. If it showed a network warning, switch its network and try again.";
 const GENERIC = "This didn't go through. Try again in a moment, and tell the ROOF team if it keeps happening.";
 
 /** Reason codes every pool shares (the site's own API client, and the claim check: backend/app_check.py). */
@@ -71,6 +73,7 @@ export function makeFriendlyError(table: ErrorTable): (error: unknown) => Friend
     for (const [pattern, message] of table.patterns) {
       if (pattern.test(raw)) return { message, raw };
     }
+    if ((error as { code?: unknown } | null)?.code === 4001 || /\b(transaction|request) cancell?ed\b/i.test(raw)) return { message: NOT_APPROVED, raw };
     return { message: GENERIC, raw };
   };
 }

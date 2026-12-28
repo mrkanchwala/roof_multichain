@@ -23,9 +23,9 @@ export type QuickText = {
   close: string; approval: string; approvals: string;
   start: Lines<"title" | "stake" | "under" | "claim" | "reading" | "phone" | "low" | "taken" | "other" | "other_open" | "failed" | "failed_again" | "of" | "unread" | "no_pool">;
   fund: Lines<"title" | "trust" | "stake" | "bridge" | "send" | "send_eth" | "send_usdc" | "busy" | "reconnect" | "no_fee">;
-  work: Lines<"title" | "staking" | "moving" | "adding" | "retry" | "finish_title" | "finish">;
+  work: Lines<"opening" | "title" | "staking" | "moving" | "adding" | "retry" | "finish_title" | "finish">;
   done: Lines<"wallet" | "not_backed" | "backup" | "starts" | "yours">;
-  backup: Lines<"title" | "not_yet" | "trust" | "copy" | "copied" | "failed" | "later">;
+  backup: Lines<"title" | "not_yet" | "trust" | "copy" | "copied" | "failed">;
   back: Lines<"button">;
   save: Lines<"left" | "switch" | "button" | "wrong" | "got" | "sign" | "sign_button" | "waiting" | "silent" | "refused" | "again" | "after" | "done">;
   prove: Lines<"message">;

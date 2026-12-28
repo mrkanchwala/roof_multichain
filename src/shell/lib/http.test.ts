@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, REQUEST_TIMEOUT, pollJson, postJson } from "./http";
-import { makeFriendlyError } from "./friendly-error";
+import { makeFriendlyError, NOT_APPROVED } from "./friendly-error";
 
 const friendly = makeFriendlyError({ own: [], hints: {}, patterns: [] });
 
@@ -42,4 +42,10 @@ describe("pollJson (a wait loop on something already sent, B42)", () => {
     answer(200, { status: "done" });
     expect(await pollJson("/x", {})).toEqual({ status: "done" });
   });
+});
+
+it("a wallet that only says cancelled (Solflare: refused, or its network warning) gets a sentence that helps", () => {
+  expect(friendly({ code: 4001, message: "Transaction cancelled" }).message).toBe(NOT_APPROVED);
+  expect(friendly(new Error("Transaction cancelled")).message).toBe(NOT_APPROVED);
+  expect(friendly(new Error("The user closed the modal.")).cancelled).toBe(true);
 });

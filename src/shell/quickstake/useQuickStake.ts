@@ -31,9 +31,13 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   const running = useRef(false);
   const { address, kind, name, adopt } = payer;
 
-  useEffect(() => {
-    keys.kept(pool.id).then(setKept).catch((e) => setProblem(sayError(pool, e))).finally(() => setReady(true));
+  /** The key page didn't answer: whether a wallet is kept here is not known, so nothing may start. */
+  const [unopened, setUnopened] = useState<string | null>(null);
+  const load = useCallback(() => {
+    setUnopened(null);
+    keys.kept(pool.id).then((k) => { setKept(k); setReady(true); }).catch((e) => setUnopened(sayError(pool, e) ?? T.errors.KEYS_DOWN));
   }, [pool]);
+  useEffect(load, [load]);
 
   // The home page's reminder: from the first send until the user's own app holds the wallet.
   useEffect(() => {
@@ -128,5 +132,5 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   };
 
   const again = () => run(async () => setKept(null));
-  return { kept, justStaked, stakeSeen, ready, busy, step, problem, local, unproven, saved, start, send, finish, reopen, prove, again };
+  return { kept, justStaked, stakeSeen, ready, unopened, load, busy, step, problem, local, unproven, saved, start, send, finish, reopen, prove, again };
 }

@@ -34,6 +34,7 @@ reconnect = "Connect {address} at the top right to send."
 no_fee = "Can't read the bridge fee right now. Trying again."
 
 [work]
+opening = "Getting your new wallet ready…"
 title = "Staking"
 staking = "Staking"
 moving = "Moving to the {chain} pool"
@@ -52,11 +53,10 @@ yours = "Your stake"
 [backup]
 title = "Your payout wallet"
 not_yet = "Not saved"
-trust = "New wallet, made in your browser. ROOF never sees these 12 words and can't recover them."
+trust = "Only this browser holds this wallet until your wallet app does. ROOF never sees its 12 words and can't recover them."
 copy = "Copy 12 words"
 copied = "Copied"
 failed = "Copying is blocked in this browser"
-later = "Later"
 
 [back]
 button = "Open payout wallet"

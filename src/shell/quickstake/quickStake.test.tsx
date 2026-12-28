@@ -151,6 +151,21 @@ it("a pool that can't be read says so and is asked again by itself", async () =>
   expect(page()).not.toContain(T.start.no_pool);
 });
 
+it("never an empty box: waits aloud for the key page, and after a failure Try again goes on", async () => {
+  const keys = await import("./keys");
+  let fail: (e: Error) => void = () => undefined;
+  const asked = vi.spyOn(keys, "kept").mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+  purse.mockResolvedValue({ usdc6: 0n, coin: 0n, coinNeeded: 1n, fee: 1n });
+  await show(pool({ kind: "solana", address: "PAYER", name: "Phantom" } as unknown as Payer), "2", "none");
+  expect(page()).toContain(T.work.opening);
+  await act(async () => fail(new Error("KEYS_DOWN")));
+  expect(page()).toContain(T.errors.KEYS_DOWN);
+  expect(document.querySelector("input")).toBeNull(); // nothing may start while a kept wallet could be missed
+  await press(T.work.retry);
+  await until(() => document.querySelector("input"));
+  expect(asked).toHaveBeenCalledTimes(2);
+  asked.mockRestore();
+});
 it("a pressed Stake goes on by itself, once, with the amount just typed", async () => {
   const own = await walletFromWords("solana", newWords());
   await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1000000" }, newWords());
@@ -175,4 +190,13 @@ it("right after staking, a network that still says 'no stake' never brings the e
   await until(() => page().includes("the pool's step"));
   await show(p, "", "none"); // withdrawn later: the pool's own form again
   await until(() => page().includes("the pool's step"));
+});
+it("a start that failed waits for the user: it never tries again by itself", async () => {
+  const canAdd = vi.fn(async () => false);
+  purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n, fee: 1n });
+  await show(pool({ kind: "solana", address: "PAYER", name: "Phantom" } as unknown as Payer, { canAdd, bounds: async () => ({ min6: 5_000_000n, max6: 100_000_000n, gateDays: 90 }) }), "20", "none");
+  await until(() => page().includes(T.start.taken));
+  await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+  expect(canAdd).toHaveBeenCalledTimes(1);
+  expect(document.querySelector("input")?.value).toBe("20");
 });

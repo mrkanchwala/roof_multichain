@@ -10,6 +10,7 @@ import type { Purse } from "../fund/types";
 import { fill, Q, stakeHint, T } from "../hq";
 import type { Payer, QuickPool } from "../pool";
 import { useUntilRead } from "../useUntilRead";
+import { OpenCard } from "./OpenCard";
 import { StepOne } from "./StepOne";
 
 const COIN: Record<LocalKind, { name: string; decimals: number }> = {
@@ -57,6 +58,9 @@ export function StartCard({ pool, payer, phone, amount, setAmount, onStart, busy
     pressed.current = false;
     onStart(amount6 ?? 0n);
   });
+  // Stake was pressed already and nothing is in the way: say so, never flash the form again.
+  const blocked = noPool || unread || low || !!problem || !!elsewhere || (!!bounds && !inRange);
+  if (pressed.current && !blocked) return <OpenCard pool={pool} problem={null} onRetry={() => undefined} />;
   return (
     <div className="step active">
       <StepOne title={fill(T.start.title, { pool: pool.chain })}><span className="step-r">{bounds ? `${usd(bounds.min6)}–${usd(bounds.max6)} USDC` : " "}</span></StepOne>

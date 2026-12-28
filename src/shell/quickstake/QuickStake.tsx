@@ -9,7 +9,9 @@ import "./quick.css";
 import type { StakeSeen } from "./open";
 import type { QuickPool } from "./pool";
 import { sameWallet } from "./same";
+import { useLeaveWarning } from "./leaveWarning";
 import { FundCard } from "./screens/FundCard";
+import { OpenCard } from "./screens/OpenCard";
 import { PhoneWallets } from "./screens/PhoneWallets";
 import { useSaveWallet } from "./useSaveWallet";
 import { StakeDoneStep } from "../components/StakeSteps";
@@ -47,12 +49,16 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
   useEffect(() => { if (stake === "there") stakeSeen(); }, [stake, stakeSeen]);
   const phone = <PhoneWallets pool={pool} amount={amount} />;
   const staked = kept?.stage === "staked" || kept?.stage === "added";
+  // Money is in it, or on its way, and only this browser holds it.
+  useLeaveWarning(!!kept && kept.stage !== "made" && !kept.backedUp);
   const mine = !!kept && sameWallet(payer.address, kept.address);
   // Another wallet was connected, and it has its own stake here (or that can't be read): its own step, not a new stake.
   const another = !!payer.address && !mine && (stake === "there" || stake === "failed");
 
   const body = () => {
-    if (!q.ready) return null;
+    if (!q.ready) return <OpenCard pool={pool} problem={q.unopened} onRetry={q.load} />;
+    // Stake was pressed already: say what is happening, never flash the empty form again.
+    if (fresh && q.busy && !q.problem) return <OpenCard pool={pool} problem={null} onRetry={q.load} />;
     const start = (auto: boolean) => (
       <StartCard pool={pool} payer={payer} phone={phone} amount={amount} setAmount={setAmount} busy={q.busy || stake === "reading"} problem={q.problem} auto={auto}
         onStart={(n) => void q.start(n, () => setFresh(false))} />
@@ -60,7 +66,7 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
     // A wallet made for an earlier try that never got money: the amount just typed counts, not the old one. A
     // wallet already saved in the user's own app is finished with: this is a new stake.
     if (another && (!kept || kept.stage === "made" || kept.backedUp)) return own;
-    if (fresh && (!kept || kept.stage === "made" || kept.backedUp)) return start(true);
+    if (fresh && (!kept || kept.stage === "made" || kept.backedUp)) return start(!q.problem); // a start that failed waits for the user: never again by itself
     if (kept && !staked) {
       if (kept.stage === "funded") return <WorkCard step={q.step} problem={q.problem} onRetry={() => void q.finish(kept)} />;
       return <FundCard pool={pool} payer={payer} phone={phone} kept={kept} busy={q.busy} problem={q.problem} onSend={() => void q.send()} onBack={() => void q.again()} />;

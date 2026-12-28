@@ -174,7 +174,8 @@ export function CoverFlow(p: Props) {
         ) : (
           <>
             <RowList rows={rows} onRemove={(w) => setRows((cur) => removeRow(cur, w))} onSendAgain={sendAgain} />
-            {free > 0 ? (
+            {/* The new wallet is saved first (SaveCard); then more wallets can be added. */}
+            {free > 0 && !held ? (
               <textarea className="cover-paste" rows={2} value={text} onChange={(e) => paste(e.target.value)}
                   onBlur={() => text.trim() && addToList()} aria-label="Wallets to cover"
                 placeholder={counted > 0 ? T.cover.another : T.cover.address} />
