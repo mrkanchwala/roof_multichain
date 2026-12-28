@@ -100,6 +100,13 @@ export async function setBeneficiary(
   return invokeContract(poolId(), "set_beneficiary", [addr(who), addr(newBeneficiary)], who);
 }
 
+/** Send the permissionless call `readMoveOn` named (reads.ts): start a claim whose wait is over, or
+ *  bring a queued one forward. The connected wallet pays only the network fee. */
+export async function moveClaimOn(client: AppClient, method: string, claimIdHex: string): Promise<string> {
+  if (!isLive()) return fakeSignature();
+  return invokeContract(poolId(), method, [bytesn32(claimIdHex)], requireAddress(client));
+}
+
 /**
  * Approve a claim that has cleared the 90-day gate -- forfeits principal
  * and starts the 7-day cooldown before streaming begins. Real signature:

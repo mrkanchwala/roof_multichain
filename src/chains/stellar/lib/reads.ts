@@ -1,6 +1,6 @@
-import { BPS_DENOMINATOR, USDC_DECIMALS } from "./network";
+import { BPS_DENOMINATOR, LEDGERS_PER_DAY, USDC_DECIMALS } from "./network";
 import type { StakeBounds } from "./network";
-import { addr, bytesn32, hexFromBytes, isLive, poolId, readContract } from "./soroban";
+import { addr, bytesn32, hexFromBytes, isLive, latestLedger, poolId, readContract } from "./soroban";
 import { readStakeSettings } from "./settings";
 import { sharedRead } from "./useLiveRead";
 import { COVERED_STORE } from "../../../shell/lib/coveredHere";
@@ -30,7 +30,13 @@ import { COVERED_STORE } from "../../../shell/lib/coveredHere";
 // were invented for the old mock. The real fields used here are `entitlement`
 // (what the oracle signed, capped at the tier ceiling) and `streamed` (how
 // much of it has actually paid out so far).
-export type MockClaim = { status: ClaimStatus; entitlement: bigint; streamed: bigint };
+export type MockClaim = {
+  status: ClaimStatus; entitlement: bigint; streamed: bigint;
+  /** The stake the claim uses up. */
+  stake: bigint;
+  /** When the payout starts / the last day to approve. Null when it doesn't apply or can't be read. */
+  startsAt: Date | null; approveBy: Date | null;
+};
 
 // `erasableSyntaxOnly` (tsconfig) disallows real TS enums (they emit runtime
 // code) -- a const object + derived union type is the erasable equivalent.
@@ -73,7 +79,8 @@ export type MyStake = {
   amount: bigint; // fixed admission-time principal -- the entitlement basis
   withdrawable: bigint; // principal + accrued yield -- get_withdrawable_amount
   yieldOwed: bigint; // r3: yield takeable now without unstaking -- get_staker_yield_owed
-  activeClaimId: string | null;
+  claimOpen: boolean; // a claim is open or in line: the pool refuses a withdrawal
+  lockedUntil: Date | null; // set after a cancelled claim
 };
 
 /**
@@ -103,31 +110,40 @@ async function takeableYield(
   }
 }
 
-/** `get_stake` + `get_withdrawable_amount` (lib.rs). `get_stake` returns
- * `Option<StakeRecord>` -- null/undefined on no stake, handled below. The
- * record's `active_claim_id` (falls back to `reserved_claim_id` if a claim
- * is sitting in `Reserved` status rather than fully `Active`) is what makes
- * `readActiveClaim` below possible with no separate backend lookup: the
- * contract already tracks "this staker's claim" on the stake itself. */
+/** `get_stake` (lib.rs): `Option<StakeRecord>`, null/undefined when this address never staked. */
+const readStakeRecord = (owner: string) =>
+  readContract<Record<string, unknown> | null | undefined>(poolId(), "get_stake", [addr(owner)]);
+
+/** Roughly when a ledger number comes round (a deadline in the pool is a ledger, not a time). */
+export const ledgerDate = (ledger: number, now: number): Date => new Date(Date.now() + ((ledger - now) * 86_400_000) / LEDGERS_PER_DAY);
+
+/** A future ledger as a date; null when there is none, it has passed, or the clock can't be read. */
+async function futureDate(ledger: unknown): Promise<Date | null> {
+  const at = Number(ledger ?? 0);
+  if (!(at > 0)) return null;
+  const now = await latestLedger().catch(() => null);
+  return now !== null && at > now ? ledgerDate(at, now) : null;
+}
+
+/** True when this wallet's stake went to an approved claim: the pool never takes a new stake from it. */
+export async function readStakeUsed(owner: string): Promise<boolean> {
+  if (!isLive()) return false;
+  return (await readStakeRecord(owner))?.claim_approved === true;
+}
+
+/** The live stake: `get_stake` + `get_withdrawable_amount` (lib.rs). */
 export async function readMyStake(_rpc: unknown, owner: string): Promise<MyStake | null> {
   if (!isLive()) return delay(null);
-  const record = await readContract<Record<string, unknown> | null | undefined>(
-    poolId(),
-    "get_stake",
-    [addr(owner)],
-  );
+  const record = await readStakeRecord(owner);
   // A fully withdrawn stake keeps its record (withdrawn, amount 0); the pool takes a new stake on
   // it, so the site must show the stake form again, not a 0 stake (2026-10-29).
   if (!record || record.withdrawn === true || !(BigInt(String(record.amount ?? 0)) > 0n)) return null;
-  const [withdrawable, yieldOwed] = await Promise.all([
+  const [withdrawable, yieldOwed, lockedUntil] = await Promise.all([
     readContract<bigint>(poolId(), "get_withdrawable_amount", [addr(owner)]),
     // The stake's beneficiary is the staker itself (Stellar wallets and safu-accounts alike).
     takeableYield("claim_yield", [addr(owner), addr(owner)], "get_staker_yield_owed", owner),
+    futureDate(record.penalty_locked_until_ledger),
   ]);
-  const claimBytes = (record.active_claim_id ?? record.reserved_claim_id) as
-    | Uint8Array
-    | null
-    | undefined;
   const amount = record.amount as bigint;
   return {
     amount,
@@ -135,36 +151,79 @@ export async function readMyStake(_rpc: unknown, owner: string): Promise<MyStake
     // (growth included) is what the staker actually gets.
     withdrawable: amount + yieldOwed > withdrawable ? amount + yieldOwed : withdrawable,
     yieldOwed,
-    activeClaimId: claimBytes ? hexFromBytes(claimBytes) : null,
+    claimOpen: !!(record.active_claim_id ?? record.reserved_claim_id),
+    lockedUntil,
   };
 }
 
 /** No `get_claim`-by-wallet exists on-chain, by design -- `get_claim` takes a
- * claim id. This composes `readMyStake` (which surfaces the id from the
- * stake record itself) with `get_claim(claim_id)`, so the caller never needs
- * a separate claim-id store. Real field names verified live against the
+ * claim id. The stake record itself names this staker's claim: `active_claim_id`, or
+ * `reserved_claim_id` while it waits in line. Read from the RECORD, never from `readMyStake`:
+ * approving a claim marks the stake `withdrawn`, which `readMyStake` rightly calls "no stake",
+ * and the claim was hidden with its Collect button (B63, 2026-12-25). Real field names verified live against the
  * deployed pool: `entitlement`, `streamed`, `status` -- see MockClaim's note. */
 export async function readActiveClaim(
-  rpc: unknown,
+  _rpc: unknown,
   owner: string,
 ): Promise<{ claimIdHex: string; data: MockClaim } | null> {
   if (!isLive()) return delay(null);
-  const stake = await readMyStake(rpc, owner);
-  if (!stake?.activeClaimId) return null;
+  const stake = await readStakeRecord(owner);
+  const claimBytes = (stake?.active_claim_id ?? stake?.reserved_claim_id) as Uint8Array | null | undefined;
+  if (!claimBytes) return null;
+  const claimIdHex = hexFromBytes(claimBytes);
   const claim = await readContract<Record<string, unknown> | null | undefined>(
     poolId(),
     "get_claim",
-    [bytesn32(stake.activeClaimId)],
+    [bytesn32(claimIdHex)],
   );
   if (!claim) return null;
+  const status = claim.status as ClaimStatus;
+  const [startsAt, approveBy] = await Promise.all([
+    status === ClaimStatus.Active ? futureDate(claim.cooldown_ends_ledger) : null,
+    status === ClaimStatus.AwaitingApproval ? futureDate(claim.approve_deadline_ledger) : null,
+  ]);
   return {
-    claimIdHex: stake.activeClaimId,
+    claimIdHex,
     data: {
-      status: claim.status as ClaimStatus,
+      status,
       entitlement: claim.entitlement as bigint,
       streamed: claim.streamed as bigint,
+      stake: claim.stake as bigint,
+      startsAt,
+      approveBy,
     },
   };
+}
+
+/** The pool call that moves a waiting claim on. Anyone may send it (no staker signature); the pool
+ *  has no clock of its own, so nothing happens until someone does. */
+const MOVE_ON: Partial<Record<ClaimStatus, string>> = {
+  [ClaimStatus.Reserved]: "try_release_queued_claim",
+  [ClaimStatus.PendingTime]: "unlock_pending_claim",
+};
+
+/** The call that would move this claim on right now, or null. The pool itself answers: the call is
+ *  simulated, so the site keeps no copy of the 90-day gate or the daily room. */
+export async function readMoveOn(claimIdHex: string, status: ClaimStatus): Promise<string | null> {
+  const method = MOVE_ON[status];
+  if (!method || !isLive()) return null;
+  return readContract(poolId(), method, [bytesn32(claimIdHex)]).then(() => method, () => null);
+}
+
+/** What Collect would pay right now. The pool answers (the collect call, simulated, never sent), so the site keeps
+ *  no copy of the payout maths or the daily limit. `amount` null = couldn't tell: the button stays usable. */
+export type Collectable = { amount: bigint | null; dailyLimit: boolean };
+const NOT_YET = ["#62)", "#63)"]; // error.rs: CooldownNotPassed, NothingVested
+const DAILY_LIMIT_REACHED = "#64)"; // error.rs: DailyOutflowCapReached
+export async function readCollectable(claimIdHex: string, owner: string): Promise<Collectable> {
+  try {
+    const amount = BigInt(await readContract<bigint>(poolId(), "claim_stream", [bytesn32(claimIdHex), addr(owner)]));
+    return { amount, dailyLimit: false };
+  } catch (e) {
+    const why = String(e);
+    const dailyLimit = why.includes(DAILY_LIMIT_REACHED);
+    return { amount: dailyLimit || NOT_YET.some((c) => why.includes(c)) ? 0n : null, dailyLimit };
+  }
 }
 
 /** `get_yield_index` (lib.rs). 1.0x (YIELD_INDEX_PRECISION) is the correct
