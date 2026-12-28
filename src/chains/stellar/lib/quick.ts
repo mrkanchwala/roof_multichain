@@ -9,7 +9,7 @@ import type { QuickPool, StakeRun } from "../../../shell/quickstake/pool";
 import { addCoveredWallets } from "./claimApi";
 import { useClient } from "./client";
 import type { AppClient } from "./client";
-import { EVM_NET, safuAccountFor } from "./crosschain";
+import { EVM_NET, roofAccountFor } from "./crosschain";
 import { toFriendlyError } from "./friendly-error";
 import { HORIZON_URL, NETWORK_PASSPHRASE, SOLANA_RPC_URL, TIME_GATE_DAYS } from "./network";
 import { POOL } from "./pool";
@@ -17,7 +17,7 @@ import { readMyStake, readStakeBounds } from "./reads";
 import { stakeBurn, stakeFrom } from "./stakeFlow";
 
 const stakerOf = (kind: LocalKind, address: string): Promise<string> =>
-  kind === "stellar" ? Promise.resolve(address) : safuAccountFor(kind, address, "stake");
+  kind === "stellar" ? Promise.resolve(address) : roofAccountFor(kind, address, "stake");
 
 const to6 = (n: number) => units(String(n), USDC_DECIMALS);
 

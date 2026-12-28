@@ -10,7 +10,7 @@ export interface SiteConfig {
   scan: ScanCopy;
   /** Title of each page with its own address (hq/site.toml [pages]). */
   pages: { faq: string; whitepaper: string; protocols: string; integrate: string; liquidity: string; real_or_fake: string; };
-  /** "Integrate SAFU" page rule values (hq/site.toml [integrate]). */
+  /** "Integrate ROOF" page rule values (hq/site.toml [integrate]). */
   integrate: {
     cover_after: string;
     max_covered: string;

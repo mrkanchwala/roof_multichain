@@ -1,10 +1,10 @@
 name: CI
 
-# Contracts + frontend only. backend/ imports a private sibling repo (SAFU3.0,
+# Contracts + frontend only. backend/ imports a private sibling repo (the backend,
 # proprietary scanner/oracle code) that is deliberately excluded from this
 # public repo -- it isn't available to CI runners, and public-repo Action logs
 # are visible to anyone, so backend tests stay local-only (README "Running
-# the tests"). Do not add a SAFU3.0 checkout step here.
+# the tests"). Do not add a backend checkout step here.
 
 on:
   push:

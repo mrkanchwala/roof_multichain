@@ -54,7 +54,7 @@ liquidity = "Liquidity | ROOF"
 real_or_fake = "Real theft or fake? | ROOF"
 
 [integrate]
-# "Integrate SAFU" page (/integrate). Rule values SAFU's backend decides. The ones the pool decides
+# "Integrate ROOF" page (/integrate). Rule values ROOF's backend decides. The ones the pool decides
 # (max multiple, claim window, time gate, cooldown, vesting) are read live from the pool (rules.ts).
 cover_after = "7 days"
 max_covered = "3"
@@ -184,7 +184,7 @@ github = "https://github.com/mrkanchwala"
 calendly = "https://calendly.com/roofmoney/30min"
 telegram_bd = "https://t.me/mtazk"
 # Partner sandbox (Stellar testnet): the widget in a demo app, the partner API reference, and the
-# testnet SDK + widget as npm tarballs (`npm install <url>`; safu partner_sandbox/deploy/pack_sdk.sh).
+# testnet SDK + widget as npm tarballs (`npm install <url>`; roof partner_sandbox/deploy/pack_sdk.sh).
 sandbox_web = "https://sandbox.roof.money/web/"
 api_docs = "https://sandbox.roof.money/web/docs/"
 sdk_kit = "https://sandbox.roof.money/web/sdk/roofmoney-partner-kit-0.1.0.tgz"
@@ -194,7 +194,7 @@ bd_intake = "https://docs.google.com/forms/d/e/1FAIpQLSefYrJjgxzJrHJe59U7BFottI7
 [chains]
 # The pools this build serves. Only enabled chains are bundled (B42 review A3: a disabled
 # chain's code and addresses must never reach the public site).
-# Solana on (founder 16 Dec, B52): the USDC pool under audit (safu_solana tag audit-freeze-2026-11-18,
+# Solana on (founder 16 Dec, B52): the USDC pool under audit (roof_solana tag audit-freeze-2026-11-18,
 # config/solana.*) on devnet, with B54 live values and the B52 covered-wallet flow. One site for both
 # pools; solana.safustaking.com retires (B42 cleanup, via /deploy).
 enabled = ["stellar", "solana"]
@@ -258,7 +258,7 @@ name = "Hashlock"
 url = "https://hashlock.com/audits/safu"
 logo = "/partners/hashlock.svg"
 logo_text = ""
-show = true # official 25 Nov (SDF + SAFU + Hashlock group); primary logo green+white transparent SVG from hashlock.com/brand. Row -> "Audited by" once the report is published (audit starts 30 Nov)
+show = true # official 25 Nov (SDF + ROOF + Hashlock group); primary logo green+white transparent SVG from hashlock.com/brand. Row -> "Audited by" once the report is published (audit starts 30 Nov)
 
 [[partners]]
 row = "Built on"
@@ -322,4 +322,4 @@ name = "W3V"
 url = "https://web3voyager.com"
 logo = ""
 logo_text = ""
-show = false # only after W3V publishes about SAFU
+show = false # only after W3V publishes about ROOF

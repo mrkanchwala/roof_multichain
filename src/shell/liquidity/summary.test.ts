@@ -8,7 +8,7 @@ const run = (over: Partial<RunResult>): RunResult => ({
   daysToPaid: [50],
   minRatio: 1,
   series: [{ day: 0, held: 1, owed: 0, line: 0 }],
-  safu: 0,
+  roof: 0,
   stakerYield: 10,
   ...over,
 });

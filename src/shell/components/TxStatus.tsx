@@ -25,7 +25,7 @@ export function makeTxStatus(
     if (action.isError) {
       const friendly = toFriendly(action.error);
       if (friendly.cancelled) return null;
-      console.warn("[safu]", friendly.raw);
+      console.warn("[roof]", friendly.raw);
       return (
         <div className="tx-status error">
           <div>{friendly.message}</div>

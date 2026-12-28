@@ -18,7 +18,7 @@ import { fill, T } from "../../../shell/quickstake/hq";
 import { CoverFlow } from "../../../shell/cover/CoverFlow";
 import { StakeDoneStep, StakeManageStep, StakeOpenStep, StepStats, withdrawBlock } from "../../../shell/components/StakeSteps";
 
-// Stake tab of the Solana USDC pool (safu_solana tag audit-freeze-2026-11-18, B10 + B54 live values).
+// Stake tab of the Solana USDC pool (roof_solana tag audit-freeze-2026-11-18, B10 + B54 live values).
 // USDC goes into the pool, which lends most of it on Kamino for yield. Above the max stake, the rest of a
 // deposit goes in as backing (the program splits it). Payouts (withdrawal, yield, claim payouts) go back to
 // the staking wallet. Covered wallets: the shared B52 flow (shell/cover/CoverFlow.tsx), the same one the

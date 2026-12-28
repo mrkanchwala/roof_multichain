@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { AppClient } from "./client";
-import { safuAccountFor } from "./crosschain";
+import { roofAccountFor } from "./crosschain";
 import type { Mode } from "./crosschain";
 
 /** The address the pool knows this user by, for staking or for backing.
@@ -14,7 +14,7 @@ export function useStaker(client: AppClient, mode: Mode): { address: string | nu
     let cancelled = false;
     setAccount(null);
     if ((client.kind === "evm" || client.kind === "solana") && client.address) {
-      safuAccountFor(client.kind, client.address, mode)
+      roofAccountFor(client.kind, client.address, mode)
         .then((a) => !cancelled && setAccount(a))
         .catch(() => !cancelled && setAccount(null));
     }

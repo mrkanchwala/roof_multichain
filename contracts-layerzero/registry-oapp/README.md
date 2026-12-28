@@ -6,7 +6,7 @@ to Stellar and recorded as `sha256(staker_hash(32) ++ chain_id(1) ++ wallet_hash
 
 Standalone crate. It has its own storage and never touches `protection-pool`.
 
-## Role in SAFU
+## Role in ROOF
 
 The off-chain registry (`backend/registry.py`) is the PRIMARY gate for claims. The on-chain commitment
 adds a verification label (`on-chain-verified` / `off-chain-only`). It never blocks a claim: a late or

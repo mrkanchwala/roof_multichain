@@ -7,7 +7,7 @@ import { useStaker } from "../lib/useStaker";
 import { toFriendlyError } from "../lib/friendly-error";
 import { ClaimFileForm } from "../../../shell/components/ClaimFileForm";
 
-const MAX_DRAINS = 20; // MAX_TXIDS_PER_CLAIM (SAFU3.0 safu/config.py), enforced again by the backend
+const MAX_DRAINS = 20; // MAX_TXIDS_PER_CLAIM (backend roof/config.py), enforced again by the backend
 
 // File a claim tab (the shared form, shell/components/ClaimFileForm.tsx). Signed by whichever wallet is connected: a
 // Stellar staker directly, an EVM/Solana staker's own wallet for its safu-account.

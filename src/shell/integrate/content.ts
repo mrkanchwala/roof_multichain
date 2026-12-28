@@ -1,5 +1,5 @@
-// Copy for the "Integrate SAFU" page (#integrate). Only statements we are sure of: every step and
-// every technical item carries a status. Rule values SAFU's backend decides come from hq/site.toml [integrate];
+// Copy for the "Integrate ROOF" page (#integrate). Only statements we are sure of: every step and
+// every technical item carries a status. Rule values ROOF's backend decides come from hq/site.toml [integrate];
 // the ones the pool decides are read live (rules.ts) and passed in.
 // Copy source: research-ops outputs/2026-12-05_content-safu-integrate-page.md.
 import { LINKS } from "../lib/links";
@@ -112,7 +112,7 @@ pool.stake(
 
 // the user sends that amount, wallet to itself
 POST /covered-wallets/confirm
-// SAFU writes it on-chain: registry.register(...)`,
+// ROOF writes it on-chain: registry.register(...)`,
     notes: [
       `The send uses the chain's own coin (XLM, SOL or ETH) and must land within ${RULES.proof_window}.`,
       `A wallet is covered from ${RULES.cover_after} after it is added.`,
@@ -127,7 +127,7 @@ POST /covered-wallets/confirm
 
 POST /claim
 { staker, chain, tx_hash, timestamp, signature }
-// SAFU checks it, then files: pool.submit_claim(...)`,
+// ROOF checks it, then files: pool.submit_claim(...)`,
     notes: [
       `Up to ${RULES.max_claim_txs} theft transactions per claim, filed within ${pool.claim_within}.`,
       "ROOF matches the transaction to the user's covered wallet itself.",

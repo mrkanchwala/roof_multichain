@@ -1,5 +1,5 @@
 {
-  "name": "safu-multichain",
+  "name": "roof-multichain",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -46,7 +46,7 @@
   "overrides": {
     "uuid": "^11.1.1",
     "es-toolkit": "^1.53.1",
-    "axios": "1.21.1",
+    "axios": "1.22.0",
     "stream-json": "^3.5.0",
     "zod": "^4.6.6",
     "viem": {

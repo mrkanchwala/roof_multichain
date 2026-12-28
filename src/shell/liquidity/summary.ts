@@ -13,7 +13,7 @@ export interface RunResult {
   daysToPaid: number[];
   minRatio: number;
   series: ChartPoint[];
-  safu: number; // per year
+  roof: number; // per year
   stakerYield: number; // per year
 }
 
@@ -23,7 +23,7 @@ export interface Summary {
   failedRuns: number;
   paidOutPct: number;
   daysToPaid: number;
-  safuPerYear: number;
+  roofPerYear: number;
   stakerYieldPerYear: number;
   typical: ChartPoint[];
   worst: ChartPoint[];
@@ -44,7 +44,7 @@ export function summarise(poolCap: number, runs: RunResult[]): Summary {
     failedRuns,
     paidOutPct: (median(runs.map((r) => r.paidOut)) / poolCap) * 100,
     daysToPaid: median(runs.flatMap((r) => r.daysToPaid)),
-    safuPerYear: median(runs.map((r) => r.safu)),
+    roofPerYear: median(runs.map((r) => r.roof)),
     stakerYieldPerYear: median(runs.map((r) => r.stakerYield)),
     typical: byRatio[Math.floor(byRatio.length / 2)].series,
     worst: byRatio[0].series,
