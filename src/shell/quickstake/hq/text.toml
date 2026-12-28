@@ -8,6 +8,8 @@ approvals = "{n} approvals"
 title = "Stake"
 stake = "Stake"
 under = "{approvals}. A paid claim uses up your stake."
+claim = "A paid claim uses up your stake."
+reading = "Reading your stake…"
 phone = "Open {wallet}"
 low = "You need {usdc} USDC and {fee} {coin} in this wallet."
 taken = "This wallet is already covered. Connect your staking wallet to see your stake."
@@ -64,7 +66,20 @@ body = "Sign once in {wallet} to show it holds this wallet. Then the copy in thi
 button = "Sign to confirm"
 message = "ROOF: this wallet app holds my payout wallet {address}. Code {code}"
 
+[cover]
+address = "Wallet address"
+add = "Add wallet"
+approve = "Approve in {wallet}"
+auto = "Added when you stake"
+added = "{n}/{max} added"
+prove = "Send a tiny amount to itself. 1 approval."
+
 [withdraw]
+button = "Withdraw"
+yield_only = "Take yield only"
+max = "Max"
+over = "{max} USDC is staked. The rest backs the pool, without cover."
+done = "{amount} USDC is in your staking wallet."
 ends = "Withdrawing everything ends your cover. If you stake again, a claim can pay out only after a new {gate}."
 
 # Plain sentences for the codes this flow raises (localClient, vault, fund/*).

@@ -555,8 +555,7 @@ header .social {
 .dapp-shell {
   background: var(--bg-panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
+  border-radius: 12px; /* no overflow: hidden: the Connect menu opens past the card (28 Dec) */
 }
 .tabs {
   display: flex;
@@ -1457,6 +1456,33 @@ body {
   margin-top: 22px;
 }
 
+/* Connect inside a step: as wide as the Stake button, its menu right under it (B66, 28 Dec). */
+.step .wallet-menu .connect-btn {
+  width: 100%;
+  font-size: 15px;
+  padding: 14px;
+  border-radius: 8px;
+}
+.step .wallet-dropdown {
+  left: 0;
+  right: 0;
+  width: auto;
+}
+.field-input + .primary-action,
+.step-h + .primary-action,
+.step-rows + .primary-action,
+.step-hint + .primary-action,
+.step-warn-box + .primary-action {
+  margin-top: 12px;
+}
+.cover-stake .quick-page > .step-warn-box {
+  margin-bottom: 12px;
+}
+/* A short address stays on one line on a phone; the words beside it wrap. */
+.cover-row > span:first-child {
+  white-space: nowrap;
+}
+
 /* An input directly followed by its button (covered-wallet form) needs a gap. */
 .field-input + .secondary-action {
   margin-top: 8px;
@@ -1808,7 +1834,7 @@ body::after {
   display: flex;
   gap: var(--sp-8);
   list-style: none;
-  margin: 0 0 var(--sp-8);
+  margin: 0 0 var(--sp-12);
   padding: 0;
 }
 .cover-marker {
@@ -1850,26 +1876,11 @@ body::after {
   min-width: 0;
   line-height: 1.25;
 }
-.cover-line {
-  font-size: var(--fs-12);
-  color: var(--text-muted);
-  line-height: 1.5;
-  margin-bottom: var(--sp-12);
-}
 /* Step markers inside the boxes follow the same rule: "now" is outlined, never filled red. */
 .cover-step.active .step-n {
   background: transparent;
   border: 2px solid var(--brand-primary);
   color: var(--text);
-}
-.cover-pass {
-  display: inline-block;
-  margin-top: var(--sp-8);
-  padding: var(--sp-4) var(--sp-12);
-  border-radius: var(--r-pill);
-  border: 1px solid rgba(40, 201, 64, 0.5);
-  color: var(--brand-success);
-  font-size: var(--fs-12);
 }
 .cover-paste {
   display: block;

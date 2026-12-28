@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The /stake page itself, on a real browser database: what the user sees and what stays saved (B66 review F3, F10).
+// Quick stake in the Stake tab, on a real browser database: what the user sees and what stays saved (B66 review F3, F10).
 import "fake-indexeddb/auto";
 import { act } from "react";
 import type { ReactNode } from "react";
@@ -12,16 +12,20 @@ await vi.hoisted(async () => { // Node's own AbortController, before @solana/kit
   const native = transferableAbortController();
   Object.assign(globalThis, { AbortController: native.constructor, AbortSignal: native.signal.constructor });
 });
-vi.mock("../components/SiteHeader", () => ({ SiteHeader: () => null }));
 vi.mock("./screens/PhoneWallets", () => ({ PhoneWallets: ({ children }: { children: ReactNode }) => children }));
+
+const purse = vi.hoisted(() => vi.fn());
+vi.mock("./flow", async (real) => ({ ...(await real<object>()), purse }));
 
 import type { ChainAdapter } from "../../chains/types";
 import type { EvmNet } from "../../chains/shared/evm-cctp";
+import { LOCAL_NAME } from "../../chains/shared/local-wallet";
 import type { LocalWallet } from "../../chains/shared/local-wallet";
 import { Q, T } from "./hq";
+import type { StakeSeen } from "./open";
 import type { Payer, QuickPool } from "./pool";
 import { walletFromWords } from "./signer";
-import { StakePage } from "./StakePage";
+import { QuickStake } from "./QuickStake";
 import * as vault from "./vault";
 import { newWords } from "./words";
 
@@ -39,7 +43,7 @@ async function until(what: () => unknown) {
   while (!what() && Date.now() < deadline) await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
   expect(what(), page()).toBeTruthy();
 }
-const show = (p: QuickPool) => act(async () => root.render(<StakePage adapter={adapter} pool={p} back={null} />));
+const show = (p: QuickPool, first = "", stake: StakeSeen = "there") => act(async () => root.render(<QuickStake adapter={adapter} pool={p} back={null} first={first} pressed={!!first} own={<b>the pool's step</b>} stake={stake} />));
 const press = (label: string) => act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
 
 beforeEach(async () => {
@@ -91,4 +95,30 @@ it("a pool that can't be read says so and is asked again by itself", async () =>
   down = false;
   await until(() => page().includes("5–100 USDC"));
   expect(page()).not.toContain(T.start.no_pool);
+});
+
+it("a pressed Stake goes on by itself, once, with the amount just typed", async () => {
+  const own = await walletFromWords("solana", newWords(), {} as EvmNet);
+  await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1000000" }, newWords());
+  const canAdd = vi.fn(async () => true);
+  purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
+  await show(pool(as(own, "PAYER"), { canAdd, toSend: async () => 20_000_000n, bounds: async () => ({ min6: 5_000_000n, max6: 100_000_000n, gateDays: 90 }) }), "20");
+  await until(() => page().includes(T.fund.title));
+  expect((await vault.kept("solana"))?.amount6).toBe("20000000");
+  expect(canAdd).toHaveBeenCalledTimes(1);
+});
+
+it("right after staking, a network that still says 'no stake' never brings the empty form back", async () => {
+  const words = newWords();
+  const own = await walletFromWords("solana", words, {} as EvmNet);
+  await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1" }, words);
+  await vault.update("solana", own.address, { stage: "funded" });
+  const p = pool({ ...as(own), name: LOCAL_NAME }, { native: "solana", isStaked: async () => true, addCovered: async () => true });
+  await show(p, "", "none");
+  await until(() => page().includes(T.start.reading));
+  expect(page()).not.toContain("the pool's step");
+  await show(p, "", "there");
+  await until(() => page().includes("the pool's step"));
+  await show(p, "", "none"); // withdrawn later: the pool's own form again
+  await until(() => page().includes("the pool's step"));
 });

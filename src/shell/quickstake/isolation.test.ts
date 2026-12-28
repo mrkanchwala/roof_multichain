@@ -1,4 +1,5 @@
-// S3: only /stake may load key code. Walks every import from the home page's entry.
+// S3: the main page loads no key code until a stake starts. Follows every import from its entry; a dynamic import() is
+// its own file, fetched only when it runs, so the first check stops there. `import type` is gone from the built page.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,14 +7,17 @@ import { describe, expect, it } from "vitest";
 const SRC = resolve(__dirname, "../..");
 const KEY_CODE = ["shell/quickstake/words.ts", "shell/quickstake/vault.ts", "shell/quickstake/signer.ts"];
 
-function reach(entry: string): Set<string> {
+const STATIC = /(?:from|import)\s*["'](\.[^"']+)["']/g;
+const ALL = /(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g;
+
+function reach(links: RegExp): Set<string> {
   const seen = new Set<string>();
-  const todo = [join(SRC, entry)];
+  const todo = [join(SRC, "main.tsx"), join(SRC, "App.tsx"), join(SRC, "chains/stellar/adapter.tsx"), join(SRC, "chains/solana/adapter.tsx")];
   while (todo.length) {
     const file = todo.pop() as string;
     if (seen.has(file)) continue;
     seen.add(file);
-    for (const m of readFileSync(file, "utf8").matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)) {
+    for (const m of readFileSync(file, "utf8").replace(/import type [^;]*;/g, "").matchAll(links)) {
       const base = resolve(dirname(file), m[1]);
       const hit = [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts")].find((p) => /\.tsx?$/.test(p) && existsSync(p));
       if (hit) todo.push(hit);
@@ -23,13 +27,12 @@ function reach(entry: string): Set<string> {
 }
 
 describe("key code", () => {
-  it("is never reachable from the home page", () => {
-    const home = reach("main.tsx");
-    expect(home.size).toBeGreaterThan(100);
-    expect(KEY_CODE.filter((f) => home.has(f))).toEqual([]);
+  it("is not loaded with the main page or either pool", () => {
+    const first = reach(STATIC);
+    expect(first.size).toBeGreaterThan(100);
+    expect(KEY_CODE.filter((f) => first.has(f))).toEqual([]);
   });
-  it("is reachable from /stake (the check itself works)", () => {
-    const stake = reach("stake-main.tsx");
-    expect(KEY_CODE.filter((f) => stake.has(f))).toEqual(KEY_CODE);
+  it("is loaded once a stake starts (the check itself works)", () => {
+    expect(KEY_CODE.filter((f) => reach(ALL).has(f))).toEqual(KEY_CODE);
   });
 });

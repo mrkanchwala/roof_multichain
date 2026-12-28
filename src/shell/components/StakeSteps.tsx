@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { FAQ_ANSWER, faqAnswerHref } from "../lib/links";
+import { fill, T } from "../quickstake/hq";
 
 // The Stake tab's two steps, shared by every pool (B19 after the Tetra tester feedback, shared 16 Nov):
 //   1 Stake: open until staked, then one line; "Manage stake" reopens it.
@@ -28,15 +29,17 @@ export function coverRows(known: CoverRow[], count: number | null): { rows: Cove
 export function coverStatus(staked: boolean, count: number | null, max: number): { text: string; cls: string } {
   if (!staked) return { text: count ? "Not covered: no active stake" : `0/${max}`, cls: "" };
   if (count === null) return { text: "Checking…", cls: "" };
-  if (count === 0) return { text: `0/${max} covered`, cls: "warn" };
-  return { text: `${count}/${max} covered`, cls: "ok" };
+  if (count === 0) return { text: fill(T.cover.added, { n: "0", max: String(max) }), cls: "warn" };
+  return { text: fill(T.cover.added, { n: String(count), max: String(max) }), cls: "ok" };
 }
 
-export function StakeOpenStep({ range, amount, setAmount, unit, canStake, running, label, onStake, status, gate, children }: {
+export function StakeOpenStep({ range, amount, setAmount, unit, canStake, running, label, onStake, status, hint, connect, children }: {
   range: string; amount: string; setAmount: (v: string) => void; unit: string; canStake: boolean; running: boolean;
   label: string; onStake: () => void; status: ReactNode; children?: ReactNode;
-  /** How old a stake must be before a claim on it pays, in words; undefined while it loads. */
-  gate?: string;
+  /** The one line under the button. */
+  hint: string;
+  /** The Connect button, in place of Stake while no wallet is connected. */
+  connect?: ReactNode;
 }) {
   return (
     <div className="step active">
@@ -48,18 +51,13 @@ export function StakeOpenStep({ range, amount, setAmount, unit, canStake, runnin
         <input placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" aria-label={`Stake amount in ${unit}`} />
         <span className="unit">{unit}</span>
       </div>
-      <button className="primary-action" disabled={!canStake || running} onClick={onStake}>
-        {running ? "Staking..." : label}
-      </button>
+      {connect ? <div style={{ marginTop: 12 }}>{connect}</div> : (
+        <button className="primary-action" disabled={!canStake || running} onClick={onStake}>
+          {running ? "Staking..." : label}
+        </button>
+      )}
       {status}
-      <div className="step-hint">
-        Use a fresh wallet you keep safe. It gets your payouts but isn't covered itself.{" "}
-        <a href={faqAnswerHref(FAQ_ANSWER.whichWallet)}>Which wallet?</a>
-      </div>
-      <div className="step-hint">
-        You can file a claim right away. Payouts can start once your stake is {gate ? `${gate} old` : "old enough"}. If a claim is paid, your stake is
-        used up.
-      </div>
+      <div className="step-hint">{hint}</div>
       {children}
     </div>
   );

@@ -25,6 +25,9 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  /** Staked in this visit, and the pool's own step hasn't shown it yet. */
+  const [justStaked, setJustStaked] = useState(false);
+  const stakeSeen = useCallback(() => setJustStaked(false), []);
   const running = useRef(false);
   const { address, kind, name, adopt } = payer;
 
@@ -57,10 +60,12 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   /** The same, and in this tab only: for everything that moves money. */
   const runAlone = useCallback((job: () => Promise<void>) => run(() => alone(pool.id, job)), [pool, run]);
 
-  const start = (amount6: bigint) => runAlone(async () => {
+  /** `made`: the new wallet is there. Not called when something stopped it, so the amount stays on screen. */
+  const start = (amount6: bigint, made: () => void) => runAlone(async () => {
     if (!kind || !address) return;
     if (!(await pool.canAdd(address))) return setProblem(T.start.taken);
     setKept(await makeWallet(pool, kind, address, amount6));
+    made();
   });
 
   const finish = useCallback((from: Kept) => runAlone(async () => {
@@ -74,6 +79,7 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     setStep(T.work.adding);
     // The stake is in: a slow or failed "add" must never look like a failed stake. The panel's own step 2 takes over.
     const added = await coverPayer(pool, wallet, now).catch(() => ({ kept: now }));
+    setJustStaked(true);
     adopt(wallet);
     setKept(added.kept);
     tellOpener(pool.id, wallet.address, added.kept.stage === "added");
@@ -122,5 +128,5 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   const again = () => run(async () => setKept(null));
   const own = kept?.address;
   const readWords = useCallback(async () => (own ? vault.readWords(pool.id, own) : null), [pool, own]);
-  return { kept, ready, busy, step, problem, local, unproven, start, send, finish, reopen, prove, again, readWords };
+  return { kept, justStaked, stakeSeen, ready, busy, step, problem, local, unproven, start, send, finish, reopen, prove, again, readWords };
 }

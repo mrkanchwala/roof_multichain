@@ -5,16 +5,20 @@ import type { Owner } from "../lib/cctp/owner";
 import { HeldHome } from "./HeldHome";
 import { poolParam } from "../../../shell/proof/target";
 import { PROOF_NET } from "../lib/proofNet";
-import { coverAdapters, coverPassUntil, passFromStake } from "../lib/claimApi";
+import { coverAdapters, passFromStake } from "../lib/claimApi";
 import { newStakeSecret } from "../lib/stakePass";
-import { POOL, num, setting } from "../lib/pool";
+import { num, setting } from "../lib/pool";
 import { fmtDuration, fmtUsdc, parseUsdc, readCoveredCount, readMyStake, refreshSoon, settle, stakeBounds, tierRatios, timeGateSecs, withdrawCheck } from "../lib/reads";
 import type { MyStake } from "../lib/reads";
 import { usePool } from "../lib/usePool";
 import { toFriendlyError } from "../lib/friendly-error";
-import { makesNewWallet, quickHref } from "../../../shell/quickstake/link";
+import { makesNewWallet } from "../../../shell/quickstake/link";
+import { useQuickStep } from "../../../shell/quickstake/open";
+import { isPhone } from "../../../shell/proof/phoneLinks";
+import { WalletButton } from "./WalletButton";
 import { TxStatus } from "./TxStatus";
-import { fill, T } from "../../../shell/quickstake/hq";
+import { fill, stakeHint, T } from "../../../shell/quickstake/hq";
+import { fromUnits, USDC_DECIMALS } from "../../../shell/quickstake/amounts";
 import { CoverFlow } from "../../../shell/cover/CoverFlow";
 import { StakeDoneStep, StakeManageStep, StakeOpenStep, StepStats, withdrawBlock } from "../../../shell/components/StakeSteps";
 
@@ -42,6 +46,8 @@ export function StakePanel() {
   const [stakeAmount, setStakeAmount] = useState("");
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [manageOpen, setManageOpen] = useState(false);
+  /** What the last withdrawal paid out to this wallet, in USDC. */
+  const [took, setTook] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +66,7 @@ export function StakePanel() {
   useEffect(() => {
     setMyStake(null);
     setStakeRead(false);
+    setTook(null);
   }, [staker]);
   useEffect(() => {
     let cancelled = false;
@@ -80,8 +87,9 @@ export function StakePanel() {
   const amountValid = !!bounds && units !== null && units >= bounds.min;
   const overflow = bounds && units !== null && units > bounds.max ? units - bounds.max : 0n;
   const live = !!myStake && !myStake.forfeited;
-  // B66: a first stake goes through /stake, which makes the staking wallet. Wait for the count: a returning
+  // B66: a first stake goes through quick stake, which makes the staking wallet. Wait for the count: a returning
   // staking wallet must never be sent to make another one.
+  const quickStep = useQuickStep();
   const quick = makesNewWallet(client.walletName, coveredCount);
   const known = !client.address || coveredCount !== null;
   const lockedTo = Number(myStake?.penalty_locked_until ?? 0n);
@@ -107,11 +115,17 @@ export function StakePanel() {
     if (staker) await passFromStake(staker, sig, secret);
     return sig;
   });
-  // Blank = the whole stake. A part must leave at least the min stake (checked here and on-chain).
-  const withdrawUnits = withdrawAmount.trim() === "" ? (myStake?.amount ?? 0n) : parseUsdc(withdrawAmount);
+  // A part must leave at least the min stake (checked here and on-chain).
+  const withdrawUnits = parseUsdc(withdrawAmount);
   const withdrawProblem =
     live && pool ? (withdrawUnits === null ? "Enter an amount in USDC." : withdrawCheck(pool, myStake.amount, withdrawUnits)) : null;
-  const withdrawAction = useAction(() => quiet(withdraw(act(), withdrawUnits ?? 0n)).then((r) => (setWithdrawAmount(""), r)).finally(done));
+  const withdrawAction = useAction(async () => {
+    const pays = (withdrawUnits ?? 0n) + (myStake?.yieldOwed ?? 0n);
+    const r = await quiet(withdraw(act(), withdrawUnits ?? 0n)).finally(done);
+    setWithdrawAmount("");
+    if (!home) setTook(fmtUsdc(pays));
+    return r;
+  });
   const takeYieldAction = useAction(() => quiet(claimYield(act())).finally(done));
   const running = (label: string) => (home && step ? step : label);
 
@@ -123,29 +137,18 @@ export function StakePanel() {
         <CoverFlow
           pool="solana" staker={staker} staked={live} stakeRead={stakeRead} walletName={client.walletName ?? "your wallet"}
           stakingWallets={[...new Set([client.address, staker])]} evm="sepolia" max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
-          passUntil={staker ? coverPassUntil(staker) : null} net={PROOF_NET} poolParam={poolParam()}
+          payer={quick ? client.address : null} net={PROOF_NET} poolParam={poolParam()}
           adapters={coverAdapters(client, staker)} onCovered={done} error={(e) => toFriendlyError(e).message}
           lockedHint={myStake?.forfeited ? "This stake paid a claim, so its cover has ended. A wallet that had a claim paid can't stake again." : undefined}
-          stakeStep={!myStake ? (
+          stakeStep={quickStep.step(!myStake ? (
             <StakeOpenStep
-              range={bounds ? `${fmtUsdc(bounds.min)}–${fmtUsdc(bounds.max)} USDC` : " "}
+              range={bounds ? `${fromUnits(bounds.min, USDC_DECIMALS)}–${fromUnits(bounds.max, USDC_DECIMALS)} USDC` : " "}
               amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
-              canStake={amountValid && known} running={stakeAction.isRunning}
-              gate={pool ? fmtDuration(timeGateSecs(pool, null)) : undefined} label="Stake" onStake={() => (quick ? window.location.assign(quickHref("solana", stakeAmount)) : stakeAction.dispatch())} status={<TxStatus action={stakeAction} />}
+              canStake={amountValid && known && !(quick && overflow > 0n)} running={stakeAction.isRunning}
+              hint={stakeHint(quick, client.kind)} label={T.start.stake} connect={client.address || isPhone() ? undefined : <WalletButton client={client} />} onStake={() => (quick ? quickStep.open(stakeAmount) : stakeAction.dispatch())} status={<TxStatus action={stakeAction} />}
             >
               {stakeAction.isRunning && step ? <div className="step-hint">{step}</div> : null}
-              {home ? (
-                <div className="step-hint">
-                  Your {owner?.kind === "evm" ? POOL.evm.short : POOL.stellar.short} wallet sends this plus Circle's small
-                  bridge fee. It lands in the pool on Solana in about a minute. You only sign in your {owner?.kind === "evm" ? POOL.evm.short : POOL.stellar.short} wallet.
-                </div>
-              ) : null}
-              {overflow > 0n && bounds ? (
-                <div className="step-hint">
-                  {fmtUsdc(bounds.max)} USDC becomes your stake (the max) and the other {fmtUsdc(overflow)} USDC backs the
-                  pool: it shares in the yield but gives no coverage, and taking it out works like any backing.
-                </div>
-              ) : null}
+              {overflow > 0n && bounds && !quick ? <div className="step-hint">{fill(T.withdraw.over, { max: fromUnits(bounds.max, USDC_DECIMALS) })}</div> : null}
             </StakeOpenStep>
           ) : !manageOpen ? (
             <StakeDoneStep
@@ -165,35 +168,35 @@ export function StakePanel() {
                 <>
                   <div className="field-group">
                     <div className="field-label">
-                      <span>Withdraw</span>
-                      <span>blank = all of it</span>
+                      <span>{T.withdraw.button}</span>
                     </div>
                     <div className="field-input">
                       <input placeholder={fmtUsdc(myStake.amount)} value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)}
                         inputMode="decimal" aria-label="Amount to withdraw in USDC" />
                       <span className="unit">USDC</span>
+                      <button type="button" className="max" onClick={() => setWithdrawAmount(fromUnits(myStake.amount, USDC_DECIMALS))}>{T.withdraw.max}</button>
                     </div>
                     {withdrawAmount.trim() !== "" && withdrawProblem ? <div className="ramp-disclosure">{withdrawProblem}</div> : null}
                   </div>
                   {myStake.yieldOwed > 0n ? (
                     <button className="secondary-action cover-main" disabled={takeYieldAction.isRunning} onClick={() => takeYieldAction.dispatch()}>
-                      {takeYieldAction.isRunning ? running("Sending...") : `Take ${fmtUsdc(myStake.yieldOwed, 6)} USDC yield, keep my stake`}
+                      {takeYieldAction.isRunning ? running("Sending...") : T.withdraw.yield_only}
                     </button>
                   ) : null}
                   <TxStatus action={takeYieldAction} />
                   <button className="secondary-action cover-main" disabled={!!blocked || !!withdrawProblem || withdrawAction.isRunning} onClick={() => withdrawAction.dispatch()}>
-                    {withdrawAction.isRunning ? running("Withdrawing...") : withdrawAmount.trim() === "" ? "Withdraw all + yield" : "Withdraw this + all yield"}
+                    {withdrawAction.isRunning ? running("Withdrawing...") : T.withdraw.button}
                   </button>
                   <TxStatus action={withdrawAction} />
                   <div className="step-warn">
-                    {blocked ? `${blocked} ` : ""}{fill(T.withdraw.ends, { gate: pool ? fmtDuration(timeGateSecs(pool, null)) : "" })} A part shrinks your cover with it. Money open claims still
-                    need stays in the pool until they're paid, so a withdrawal can wait. It's never lost.
+                    {blocked ? `${blocked} ` : ""}{fill(T.withdraw.ends, { gate: pool ? fmtDuration(timeGateSecs(pool, null)) : "" })}
                   </div>
                 </>
               ) : null}
             </StakeManageStep>
-          )}
+          ), myStake ? "there" : staker && !stakeRead ? "reading" : "none")}
         />
+        {took ? <div className="step-hint" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
         <HeldHome client={client} owner={owner} pool={pool} mode="stake" refreshKey={refreshKey} onDone={done} />
       </div>
 

@@ -1,4 +1,3 @@
-.quick-page { max-width: 560px; margin: 0 auto; }
 .quick-gap { margin-top: 12px; }
 .quick-reminder { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .quick-page .primary-action + .primary-action { margin-top: 10px; }

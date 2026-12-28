@@ -6,7 +6,7 @@ import { claimStakerYield, withdrawStake } from "../lib/actions";
 import { stakeFrom } from "../lib/stakeFlow";
 import { poolParam } from "../../../shell/proof/target";
 import { PROOF_NET } from "../lib/proofNet";
-import { countCoveredWallets, coverAdapters, coverPassUntil } from "../lib/claimApi";
+import { countCoveredWallets, coverAdapters } from "../lib/claimApi";
 import { CoverFlow } from "../../../shell/cover/CoverFlow";
 import { CopyButton, StakeDoneStep, StakeManageStep, StakeOpenStep, StepStats, shortAddr, withdrawBlock } from "../../../shell/components/StakeSteps";
 import { evmUsdcBalance, relayHomeAction, solanaUsdcBalance } from "../lib/crosschain";
@@ -20,9 +20,12 @@ import { SITE } from "../../../shell/lib/site";
 import { useStaker } from "../lib/useStaker";
 import { useTick } from "../../../shell/lib/useTick";
 import { toFriendlyError } from "../lib/friendly-error";
-import { makesNewWallet, quickHref } from "../../../shell/quickstake/link";
+import { makesNewWallet } from "../../../shell/quickstake/link";
+import { useQuickStep } from "../../../shell/quickstake/open";
+import { isPhone } from "../../../shell/proof/phoneLinks";
+import { WalletButton } from "./WalletButton";
 import { TxStatus } from "./TxStatus";
-import { fill, T } from "../../../shell/quickstake/hq";
+import { fill, stakeHint, T } from "../../../shell/quickstake/hq";
 
 // Stake tab. Rebuilt 2026-09-24 (multichain build) for all three wallet families:
 //   Stellar wallet  -> `stake` directly, signed by the wallet kit (unchanged).
@@ -59,6 +62,8 @@ export function StakePanel() {
   // which never shows green.
   const [coveredCount, setCoveredCount] = useState<number | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
+  /** What the last withdrawal paid out to this wallet, in USDC. */
+  const [took, setTook] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,6 +82,7 @@ export function StakePanel() {
   useEffect(() => {
     setMyStake(null);
     setStakeUsed(null);
+    setTook(null);
   }, [staker]);
   useEffect(() => {
     let cancelled = false;
@@ -126,7 +132,12 @@ export function StakePanel() {
   const withdrawAction = useAction(async () => {
     if (!client.address || !staker) throw new Error("Connect a wallet first.");
     try {
-      if (client.kind === "stellar") return await withdrawStake(client, null, client.address);
+      if (client.kind === "stellar") {
+        const pays = myStake?.withdrawable;
+        const tx = await withdrawStake(client, null, client.address);
+        if (pays) setTook(fmtUsdc(pays));
+        return tx;
+      }
       // withdraw_home: unstake and send the USDC back over CCTP to the wallet's own chain.
       return await relayHomeAction(client, staker, "withdraw_home", {}, setProgress);
     } finally {
@@ -149,8 +160,9 @@ export function StakePanel() {
   });
 
   const staked = myStake !== null;
-  // B66: a first stake goes through /stake, which makes the staking wallet. Wait for the count: a returning
+  // B66: a first stake goes through quick stake, which makes the staking wallet. Wait for the count: a returning
   // staking wallet must never be sent to make another one.
+  const quickStep = useQuickStep();
   const quick = makesNewWallet(client.walletName, coveredCount);
   const known = !client.address || coveredCount !== null;
   const blocked = myStake ? withdrawBlock(myStake.claimOpen, myStake.lockedUntil) : null;
@@ -163,26 +175,20 @@ export function StakePanel() {
         <CoverFlow
           pool="stellar" staker={staker} staked={staked} stakeRead={stakeUsed !== null} walletName={client.walletName ?? "your wallet"}
           stakingWallets={[staker, client.address]} evm={POOL.evm.chain_key} max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
-          passUntil={staker ? coverPassUntil(staker) : null} net={PROOF_NET} poolParam={poolParam()} adapters={adapters}
+          payer={quick ? client.address : null} net={PROOF_NET} poolParam={poolParam()} adapters={adapters}
           onCovered={() => setRefreshKey((k) => k + 1)} error={(e) => toFriendlyError(e).message}
           lockedHint={stakeUsed ? "This stake went to a claim, so its cover has ended. A wallet with an approved claim can't stake again." : undefined}
-          stakeStep={<>
-          {!staked && stakeUsed ? (
+          stakeStep={quickStep.step(!staked && stakeUsed ? (
             <StakeDoneStep title="Stake used for a claim" />
           ) : !staked ? (
             <StakeOpenStep
-              range={bounds ? `$${bounds.min}–$${bounds.max.toLocaleString()}` : " "}
+              range={bounds ? `${bounds.min}–${bounds.max.toLocaleString()} USDC` : " "}
               amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
               canStake={amountValid && known} running={stakeAction.isRunning}
-              gate={`${TIME_GATE_DAYS} days`} label="Stake" onStake={() => (quick ? window.location.assign(quickHref("stellar", stakeAmount)) : stakeAction.dispatch())}
+              hint={stakeHint(quick, client.kind)} label={T.start.stake} connect={client.address || isPhone() ? undefined : <WalletButton client={client} />} onStake={() => (quick ? quickStep.open(stakeAmount) : stakeAction.dispatch())}
               status={<>{progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}<TxStatus action={stakeAction} /></>}
             >
-              {crossChain ? (
-                <div className="step-hint">
-                  Your USDC crosses to Stellar on Circle's bridge and your own ROOF account stakes it.
-                  {homeUsdc !== null ? ` USDC in your wallet: ${(Number(homeUsdc) / 1e6).toFixed(2)}.` : ""}
-                </div>
-              ) : null}
+              {homeUsdc !== null ? <div className="step-hint">{fill(T.start.of, { balance: (Number(homeUsdc) / 1e6).toFixed(2) })}</div> : null}
             </StakeOpenStep>
           ) : !manageOpen ? (
             <StakeDoneStep title={`Staked ${fmtUsdc(myStake.amount)} USDC${myStake.yieldOwed > 0n ? ` · ${fmtYield(myStake.yieldOwed)} USDC yield` : ""}`} onManage={() => setManageOpen(true)} />
@@ -200,21 +206,21 @@ export function StakePanel() {
               {myStake.yieldOwed >= (crossChain ? MIN_BRIDGEABLE_RAW : 1n) ? (
                 <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={takeYieldAction.isRunning}
                   onClick={() => takeYieldAction.dispatch()}>
-                  {takeYieldAction.isRunning ? "Sending..." : `Take ${fmtYield(myStake.yieldOwed)} USDC yield, keep my stake`}
+                  {takeYieldAction.isRunning ? "Sending..." : T.withdraw.yield_only}
                 </button>
               ) : null}
               <TxStatus action={takeYieldAction} />
               <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={!!blocked || withdrawAction.isRunning}
                 onClick={() => withdrawAction.dispatch()}>
-                {withdrawAction.isRunning ? "Withdrawing..." : crossChain ? "Withdraw to my wallet" : "Withdraw principal + yield"}
+                {withdrawAction.isRunning ? "Withdrawing..." : T.withdraw.button}
               </button>
               {progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}
               <TxStatus action={withdrawAction} />
               <div className="step-warn">{blocked ?? fill(T.withdraw.ends, { gate: `${TIME_GATE_DAYS} days` })}</div>
             </StakeManageStep>
-          )}
-          </>}
+          ), staked || stakeUsed ? "there" : staker && stakeUsed === null ? "reading" : "none")}
         />
+        {took ? <div className="step-hint" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
       </div>
 
       <div className="panel-side">

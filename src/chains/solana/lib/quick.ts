@@ -13,7 +13,7 @@ import { toFriendlyError } from "./friendly-error";
 import { num, POOL, WALLET_CHAIN } from "./pool";
 import type { PoolRecord } from "./reads";
 import { RPC_URL } from "./program";
-import { readMyStake, readPool, stakeBounds, timeGateSecs } from "./reads";
+import { forgetReads, readMyStake, readPool, stakeBounds, timeGateSecs } from "./reads";
 import { newStakeSecret } from "./stakePass";
 
 const DAY_SECS = 86_400;
@@ -36,11 +36,14 @@ async function stake(w: LocalWallet, run: StakeRun): Promise<void> {
   const act = { client: localClient(w, POOL.stellar.passphrase), owner, pool, onStep: run.onStep, burn: { tx: run.burnTx, sent: run.onBurn } };
   if (w.kind !== "solana") {
     await stakeAct(act, run.amount6);
+    forgetReads(); // "no stake yet" was read just before: the Stake tab must not show it again
     return;
   }
   // The stake's memo unlocks adding covered wallets, as on the Stake tab (B52).
   const { secret, memo } = await newStakeSecret();
-  await passFromStake(owner.stakeKey, await stakeAct(act, run.amount6, memo), secret);
+  const tx = await stakeAct(act, run.amount6, memo);
+  forgetReads();
+  await passFromStake(owner.stakeKey, tx, secret);
 }
 
 async function addCovered(w: LocalWallet, wallet: string): Promise<boolean> {

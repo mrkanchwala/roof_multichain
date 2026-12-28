@@ -7,6 +7,7 @@ import type { Payer, QuickPool } from "../pool";
 import { sameWallet } from "../same";
 import { useUntilRead } from "../useUntilRead";
 import type { Kept } from "../vault";
+import { StepOne } from "./StepOne";
 
 /** Screen 2: what leaves the covered wallet, and the one button that asks it to approve. */
 export function FundCard({ pool, payer, wallet, kept, onSend, onBack, busy, problem }: {
@@ -21,7 +22,7 @@ export function FundCard({ pool, payer, wallet, kept, onSend, onBack, busy, prob
   const label = kept.kind !== "evm" ? T.fund.send : kept.feeTx ? T.fund.send_usdc : T.fund.send_eth;
   return (
     <div className="step active">
-      <div className="step-h">{T.fund.title}{kept.stage === "made" ? <button className="step-link" onClick={onBack} disabled={busy}>{T.close}</button> : null}</div>
+      <StepOne title={T.fund.title}>{kept.stage === "made" ? <button className="step-link" onClick={onBack} disabled={busy}>{T.close}</button> : null}</StepOne>
       <div className="step-rows">
         <div className="step-row"><span className="k">{T.fund.stake}</span><span className="v">{fromUnits(amount6, USDC_DECIMALS)} USDC</span></div>
         {bridge > 0n ? <div className="step-row"><span className="k">{T.fund.bridge}</span><span className="v">{fromUnits(bridge, USDC_DECIMALS)} USDC</span></div> : null}

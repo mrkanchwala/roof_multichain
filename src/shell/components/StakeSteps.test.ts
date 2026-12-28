@@ -10,9 +10,9 @@ describe("coverStatus", () => {
     expect(coverStatus(false, null, 3)).toEqual({ text: "0/3", cls: "" });
     expect(coverStatus(true, null, 3)).toEqual({ text: "Checking…", cls: "" });
   });
-  it("is amber at 0 and green from 1 (MM 16 Dec: N/M covered)", () => {
-    expect(coverStatus(true, 0, 2)).toEqual({ text: "0/2 covered", cls: "warn" });
-    expect(coverStatus(true, 1, 2)).toEqual({ text: "1/2 covered", cls: "ok" });
+  it("is amber at 0 and green from 1 (MM 16 Dec: N/M added)", () => {
+    expect(coverStatus(true, 0, 2)).toEqual({ text: "0/2 added", cls: "warn" });
+    expect(coverStatus(true, 1, 2)).toEqual({ text: "1/2 added", cls: "ok" });
   });
 });
 

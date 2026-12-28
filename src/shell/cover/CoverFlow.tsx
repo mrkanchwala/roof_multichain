@@ -5,12 +5,12 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import { FAQ_ANSWER, faqAnswerHref } from "../lib/links";
+import { fill, T } from "../quickstake/hq";
 import { useTick } from "../lib/useTick";
 import { coverStatus, shortAddr } from "../components/StakeSteps";
 import { ProofBox } from "../proof/ProofBox";
 import type { ProofNet } from "../proof/types";
-import { CHAIN_NAME, type CoverChain, type EvmKey, splitPasted } from "./detectChain";
+import { CHAIN_NAME, type CoverChain, type EvmKey, detectChain, splitPasted } from "./detectChain";
 import { loadRows, saveRows } from "./pendingStore";
 import {
   type BatchRowResult, type Row, addedAt, applyBatch, approvalFailed, approving, confirmed, draftRows, expireDue, holdsSlot,
@@ -41,8 +41,8 @@ type Props = {
   max: number;
   /** The pool's own count (null = still reading). */
   coveredCount: number | null;
-  /** Unix seconds the live pass ends, or null (then step 2 asks for one approval). */
-  passUntil: number | null;
+  /** The connected wallet, when its stake adds it on its own (quick stake): step 2 shows it before the stake. */
+  payer?: string | null;
   net: ProofNet;
   poolParam: string | null;
   adapters: CoverAdapters;
@@ -53,7 +53,6 @@ type Props = {
   error: (e: unknown) => string;
 };
 
-const hhmm = (s: number) => new Date(s * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 const nowS = () => Math.floor(Date.now() / 1000);
 
 export function CoverFlow(p: Props) {
@@ -93,7 +92,6 @@ export function CoverFlow(p: Props) {
   const free = Math.max(0, p.max - elsewhere - rows.filter(holdsSlot).length);
   const pending = toSend(rows);
   const proving = nextToProve(rows);
-  const passLive = p.passUntil !== null && p.passUntil > nowS();
   const step = !p.staked ? 1 : pending.length || rows.length === 0 ? 2 : proving ? 3 : 2;
   const allDone = p.staked && counted > 0 && !proving && pending.length === 0;
 
@@ -151,10 +149,6 @@ export function CoverFlow(p: Props) {
   return (
     <div className="cover-flow">
       <Stepper step={step} allDone={allDone} staked={p.staked} />
-      <div className="cover-line">
-        Two approvals in your staking wallet: one to stake, one to add your covered wallets. A new wallet may also
-        need one small send to itself.
-      </div>
 
       {/* Step 1 draws its own box (StakeSteps: open, done, manage). */}
       <section className="cover-stake" aria-label="Step 1: Stake">{p.stakeStep}</section>
@@ -166,27 +160,20 @@ export function CoverFlow(p: Props) {
           <span className={`step-r ${status.cls}`}>{status.text}</span>
         </div>
         {!p.staked ? (
-          <div className="step-hint">{p.lockedHint ?? (p.stakeRead && p.coveredCount
-            ? "Cover ended when you withdrew. Stake again to bring it back." : "Stake first, then add the wallets you want covered.")}</div>
+          <Locked hint={p.lockedHint ?? (p.stakeRead && p.coveredCount ? "Cover ended when you withdrew. Stake again to bring it back." : null)}
+            payer={p.payer ?? null} evm={p.evm} />
         ) : (
           <>
-            {passLive ? <div className="cover-pass">Approved for adding wallets until {hhmm(p.passUntil!)}</div> : null}
             <RowList rows={rows} onRemove={(w) => setRows((cur) => removeRow(cur, w))} onSendAgain={sendAgain} />
             {free > 0 ? (
-              <>
-                <textarea className="cover-paste" rows={2} value={text} onChange={(e) => paste(e.target.value)}
+              <textarea className="cover-paste" rows={2} value={text} onChange={(e) => paste(e.target.value)}
                   onBlur={() => text.trim() && addToList()} aria-label="Wallets to cover"
-                  placeholder={`Paste up to ${free} wallet address${free === 1 ? "" : "es"}: Ethereum, Solana or Stellar`} />
-                <div className="step-hint">
-                  Only thefts that happen after you add a wallet are covered. The chain is read from the address.{" "}
-                  <a href={faqAnswerHref(FAQ_ANSWER.addCovered)}>What's a covered wallet?</a>
-                </div>
-              </>
+                placeholder={T.cover.address} />
             ) : null}
             {pending.length > 0 || text.trim() ? (
               // Keeps the focus in the box: leaving it adds a row, which moved this button from under the click (B66 Run 1).
               <button className="primary-action cover-main" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={approve}>
-                {busy ? `Waiting for ${p.walletName}…` : passLive ? "Add covered wallets" : `Approve in ${p.walletName}`}
+                {busy ? fill(T.cover.approve, { wallet: p.walletName }) : T.cover.add}
               </button>
             ) : null}
             {msg ? <div className="tx-status msg cover-msg"><div>{msg}</div></div> : null}
@@ -206,10 +193,22 @@ export function CoverFlow(p: Props) {
             onSent={(tx) => setRows((cur) => sendSeen(cur, proving.wallet, tx))} />
         ) : (
           <div className="step-hint">
-            {allDone ? `${counted} of ${p.max} wallets covered.` : "Each new wallet may need one small send to itself. Only the network fee leaves it."}
+            {allDone ? fill(T.cover.added, { n: String(counted), max: String(p.max) }) : T.cover.prove}
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function Locked({ hint, payer, evm }: { hint: string | null; payer: string | null; evm: EvmKey }) {
+  if (hint) return <div className="step-hint">{hint}</div>;
+  const chain = payer ? detectChain(payer, evm) : null;
+  if (!payer || !chain) return null;
+  return (
+    <div className="step-wallet cover-row not_added">
+      <span><span className="c">{CHAIN_NAME[chain]}</span>&nbsp; <span title={payer}>{shortAddr(payer)}</span></span>
+      <span className="s">{T.cover.auto}</span>
     </div>
   );
 }

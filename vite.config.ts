@@ -146,7 +146,7 @@ export default defineConfig(({ mode }) => {
   // the older T3 site lives at /t3). Asset URLs are
   // root-absolute (/assets/...), matching nginx's root for this dist.
   base: '/',
-  // Two pages: the site, and /stake (B66), the only one that loads key code.
+  // Two addresses, one app: /stake (B66) opens the main page with quick stake, with its own headers and no referrer.
   build: { rollupOptions: { input: ['index.html', 'stake.html'] } },
   // sim/engine has its own node:test suite (npm run test:engine), so vitest skips it.
   test: { exclude: [...configDefaults.exclude, 'sim/**'] },

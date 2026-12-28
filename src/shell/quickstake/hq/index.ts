@@ -1,5 +1,7 @@
 // Quick stake's settings and words (hq/settings.toml, hq/text.toml), baked in by vite/quickStake.ts, which
 // fails the build when a key is missing.
+import type { LocalKind } from "../../../chains/shared/local-wallet";
+
 declare const __QUICK__: { settings: QuickSettings; text: QuickText };
 
 export type QuickSettings = {
@@ -17,14 +19,15 @@ export type QuickSettings = {
 type Lines<K extends string> = Record<K, string>;
 export type QuickText = {
   close: string; approval: string; approvals: string;
-  start: Lines<"title" | "stake" | "under" | "phone" | "low" | "taken" | "of" | "unread" | "no_pool">;
+  start: Lines<"title" | "stake" | "under" | "claim" | "reading" | "phone" | "low" | "taken" | "of" | "unread" | "no_pool">;
   fund: Lines<"title" | "trust" | "stake" | "bridge" | "send" | "send_eth" | "send_usdc" | "busy" | "reconnect" | "no_fee">;
   work: Lines<"title" | "staking" | "moving" | "adding" | "retry" | "finish_title" | "finish">;
   done: Lines<"wallet" | "not_backed" | "backup" | "starts" | "yours">;
   backup: Lines<"title" | "not_yet" | "why" | "trust" | "copy" | "copied" | "import" | "connect" | "later">;
   back: Lines<"body" | "button">;
   prove: Lines<"title" | "body" | "button" | "message">;
-  withdraw: Lines<"ends">;
+  cover: Lines<"address" | "add" | "approve" | "auto" | "added" | "prove">;
+  withdraw: Lines<"button" | "yield_only" | "max" | "over" | "done" | "ends">;
   errors: Record<string, string>;
 };
 
@@ -36,3 +39,10 @@ export const fill = (line: string, v: Record<string, string | number> = {}): str
   line.replace(/\{(\w+)\}/g, (all, k: string) => (k in v ? String(v[k]) : all));
 
 export const approvalsText = (n: number): string => (n === 1 ? T.approval : fill(T.approvals, { n }));
+
+/** Ethereum can't batch ETH and USDC in one approval. */
+export const approvals = (kind: LocalKind | null): number => (kind === "evm" ? 2 : 1);
+
+/** The one line under the Stake button. The count is quick stake's own, so only a first stake shows it. */
+export const stakeHint = (quick: boolean, kind: LocalKind | null): string =>
+  quick && kind ? fill(T.start.under, { approvals: approvalsText(approvals(kind)) }) : T.start.claim;
