@@ -1,5 +1,5 @@
 // Mockups: an example partner app ("Acme Wallet", a made-up brand) on phone and desktop, with the
-// SAFU widget on its Cover screen. The widget has its own Stake / Cover / Claim / Payout tabs and
+// ROOF widget on its Cover screen. The widget has its own Stake / Cover / Claim / Payout tabs and
 // takes the partner's accent colour (--mk-accent). Both frames share one selected tab.
 import { useState, type ComponentType } from "react";
 import { RULES, STEPS, type StepName } from "./content";
@@ -87,13 +87,13 @@ const SCREEN: Record<StepName, ComponentType> = {
 
 type TabProps = { screen: StepName; onSelect: (s: StepName) => void };
 
-/** The SAFU widget as it sits inside the partner's Cover screen. */
+/** The ROOF widget as it sits inside the partner's Cover screen. */
 function Widget({ screen, onSelect, label }: TabProps & { label: string }) {
   const Screen = SCREEN[screen];
   return (
     <div className="mk-widget">
       <div className="mk-widget-head">
-        <span className="mk-safu">ROOF</span>
+        <span className="mk-roof">ROOF</span>
         <span>Theft cover</span>
       </div>
       <div className="mk-tabs" role="tablist" aria-label={label}>

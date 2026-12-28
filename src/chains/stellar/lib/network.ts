@@ -1,5 +1,5 @@
 // Network settings. Renamed from market.ts 2026-09-18:
-// there is no lending market in this build. The pool is a fork of SAFU's live
+// there is no lending market in this build. The pool is a fork of ROOF's live
 // protection-pool, USDC-denominated, covering wallet drains and wrongful
 // liquidations across three chains. Treasury/USTRY/RWA collateral belonged to the dropped money market
 // and is dead; do not reintroduce it here or anywhere else in this build.

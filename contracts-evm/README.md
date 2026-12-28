@@ -1,6 +1,6 @@
 # contracts-evm
 
-Solidity contracts for the Sepolia side of the SAFU multichain demo, built and tested with Foundry.
+Solidity contracts for the Sepolia side of the ROOF multichain demo, built and tested with Foundry.
 
 ## Contracts
 

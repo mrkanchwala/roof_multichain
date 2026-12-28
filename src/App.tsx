@@ -217,7 +217,7 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
 
       {/* Founder 23 Dec (B64): the pitch runs the full width, the scanner is on /real-or-fake; the pool box in one
           narrower centred column with the chain logos floating at its left; no reading links under the box (the header has FAQ and
-          Whitepaper). No short "What is SAFU?" or pool-numbers section: the About section says it and the box
+          Whitepaper). No short "What is ROOF?" or pool-numbers section: the About section says it and the box
           shows the numbers. Stacked on a phone. */}
       <section className="hero">
         <div className="wrap">

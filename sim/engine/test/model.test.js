@@ -90,8 +90,8 @@ test('more backer money never makes the pool less safe', () => {
 test('ROOF keeps the yield the share settings hold back', () => {
   const all = runMany({ ...S, stakerYieldPct: 100, backerYieldPct: 100 }, A);
   const eighty = runMany({ ...S, stakerYieldPct: 80, backerYieldPct: 80 }, A);
-  assert.ok(all.safuPerYear < 1);
-  assert.ok(eighty.safuPerYear > 0);
+  assert.ok(all.roofPerYear < 1);
+  assert.ok(eighty.roofPerYear > 0);
 });
 
 test('frozen lending venue earns nothing while frozen', () => {

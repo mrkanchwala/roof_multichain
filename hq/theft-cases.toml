@@ -12,14 +12,14 @@
 #   title, quote  the story, written by us
 #   staked_usd, staked_ago, lost_usd, lost_asset
 #   chain, tx     "eth", "solana" or "stellar", and the full transaction id
-#   safu          the live scan's own answer, "real" or "fake". It must match the truth; leave out held cases.
+#   roof          the live scan's own answer, "real" or "fake". It must match the truth; leave out held cases.
 #   reason        one line shown with the answer
 #   report_url, report_label   real thefts only: a public report, or a public hacker label
 
 live = true
 
 [[cases]]
-safu = "real"
+roof = "real"
 id = "trust-1"
 truth = "real"
 theft_type = "stolen recovery words"
@@ -36,7 +36,7 @@ report_url = "https://trustwallet.com/blog/company/trust-wallet-browser-extensio
 report_label = "Read Trust Wallet's report"
 
 [[cases]]
-safu = "real"
+roof = "real"
 id = "trust-2"
 truth = "real"
 theft_type = "stolen recovery words"
@@ -53,7 +53,7 @@ report_url = "https://trustwallet.com/blog/company/trust-wallet-browser-extensio
 report_label = "Read Trust Wallet's report"
 
 [[cases]]
-safu = "real"
+roof = "real"
 id = "ledger-1"
 truth = "real"
 theft_type = "bad approval"
@@ -70,7 +70,7 @@ report_url = "https://www.ledger.com/blog/security-incident-report"
 report_label = "Read Ledger's report"
 
 [[cases]]
-safu = "real"
+roof = "real"
 id = "ledger-2"
 truth = "real"
 theft_type = "bad approval"
@@ -87,7 +87,7 @@ report_url = "https://www.ledger.com/blog/security-incident-report"
 report_label = "Read Ledger's report"
 
 [[cases]]
-safu = "real"
+roof = "real"
 id = "ledger-3"
 truth = "real"
 theft_type = "bad approval"
@@ -104,7 +104,7 @@ report_url = "https://www.ledger.com/blog/security-incident-report"
 report_label = "Read Ledger's report"
 
 [[cases]]
-safu = "real"
+roof = "real"
 id = "angel-1"
 truth = "real"
 theft_type = "fake site"
@@ -121,7 +121,7 @@ report_url = "https://etherscan.io/address/0x0000626d6DC72989e3809920C67D01a7fe0
 report_label = "See the thief's label on Etherscan"
 
 [[cases]]
-safu = "real"
+roof = "real"
 id = "angel-2"
 truth = "real"
 theft_type = "fake site"
@@ -138,7 +138,7 @@ report_url = "https://etherscan.io/address/0x0000626d6DC72989e3809920C67D01a7fe0
 report_label = "See the thief's label on Etherscan"
 
 [[cases]]
-safu = "real"
+roof = "real"
 id = "solphish-1"
 truth = "real"
 theft_type = "fake site on Solana"
@@ -155,7 +155,7 @@ report_url = "https://arxiv.org/abs/2505.04094"
 report_label = "Read the research paper"
 
 [[cases]]
-safu = "fake"
+roof = "fake"
 id = "aave-1"
 truth = "fake"
 theft_type = "deposit"
@@ -170,7 +170,7 @@ tx = "0x20f7f364d6d146b1d87f91dbcf357bc0a301e37d462423af412baaa543af526c"
 reason = "No theft. The owner put the USDC into Aave, a lending app."
 
 [[cases]]
-safu = "fake"
+roof = "fake"
 id = "aave-2"
 truth = "fake"
 theft_type = "deposit"
@@ -185,7 +185,7 @@ tx = "0x924f7c771d5642d302114413654d7edcfd027427b4e71c74964a00fdaf50a58f"
 reason = "No theft. The owner put the USDC into Aave, a lending app."
 
 [[cases]]
-safu = "fake"
+roof = "fake"
 id = "aave-3"
 truth = "fake"
 theft_type = "deposit"
@@ -200,7 +200,7 @@ tx = "0x40a5d0313b2ab7eba35b2793d0e48755004273dd20cab5dca02eb1a647ef36a3"
 reason = "No theft. The owner put the USDC into Aave, a lending app."
 
 [[cases]]
-safu = "fake"
+roof = "fake"
 id = "aave-4"
 truth = "fake"
 theft_type = "deposit"
@@ -215,7 +215,7 @@ tx = "0xff58abc132a9458b6398aa8b2f732c5fa04af7b0fa98bcfcf5fba9a2a1997d2c"
 reason = "No theft. The owner put the USDC into Aave, a lending app."
 
 [[cases]]
-safu = "fake"
+roof = "fake"
 id = "lido-1"
 truth = "fake"
 theft_type = "deposit"
@@ -230,7 +230,7 @@ tx = "0xeed5a17cdf22d3c088e4bd6e4ae6dc6b63ebe820de523363251b4b929c8f97da"
 reason = "No theft. The owner staked the ETH with Lido."
 
 [[cases]]
-safu = "fake"
+roof = "fake"
 id = "lido-2"
 truth = "fake"
 theft_type = "deposit"
@@ -245,7 +245,7 @@ tx = "0x636596a2f1348ca7bcea308f30d284f70a48f9fe3cc2ba57b323c019174a8781"
 reason = "No theft. The owner staked the ETH with Lido."
 
 [[cases]]
-safu = "fake"
+roof = "fake"
 id = "transfer-1"
 truth = "fake"
 theft_type = "plain transfer"

@@ -21,7 +21,7 @@
 #
 # BLND rewards: the strategy's harvest is run by DeFindex's own keeper, shared by every vault on
 # that strategy (get_keeper, checked 2026-10-19). Blend's interest needs no harvest. Nothing here
-# or in the pool calls it (SAFU runs no keeper).
+# or in the pool calls it (ROOF runs no keeper).
 set -euo pipefail
 
 CONFIG=${1:?usage: setup_vault.sh <vault.env>}

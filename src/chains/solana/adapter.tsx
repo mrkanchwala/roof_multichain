@@ -9,7 +9,7 @@ import { ClientProvider, useClient } from "./lib/client";
 import { POOL } from "./lib/pool";
 import { usePool } from "./lib/usePool";
 
-// The Solana pool (B42 one site, B52 16 Dec): the Solana USDC pool under audit (safu_solana tag
+// The Solana pool (B42 one site, B52 16 Dec): the Solana USDC pool under audit (roof_solana tag
 // audit-freeze-2026-11-18, program in config/solana.idl.json) on devnet, with B54's live values and B52's
 // shared covered-wallet flow. Replaces the Colosseum SOL pool that solana.safustaking.com served (founder 16 Dec).
 
