@@ -1,4 +1,4 @@
-// "Integrate SAFU" (/integrate), founder 2026-12-05: how a partner app puts SAFU inside its product.
+// "Integrate ROOF" (/integrate), founder 2026-12-05: how a partner app puts ROOF inside its product.
 // Order: what you add → app type → technical details (incl. the two wallets) → mockups → call.
 // Copy and statuses live in ./content.ts; the mockups in ./Mockups.tsx.
 import { useState } from "react";

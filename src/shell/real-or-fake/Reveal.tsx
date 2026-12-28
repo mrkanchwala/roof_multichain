@@ -23,7 +23,7 @@ export function Reveal({ theft, guess, last, onNext }: { theft: TheftCase; guess
         </div>
         <div>
           <dt>ROOF said</dt>
-          <dd>{theft.safu ? WORD[theft.safu] : copy.verdict_pending}</dd>
+          <dd>{theft.roof ? WORD[theft.roof] : copy.verdict_pending}</dd>
         </div>
       </dl>
       <p className="rf-why">{theft.reason}</p>

@@ -74,7 +74,7 @@ function ownerKey(kind: "evm" | "solana", owner: string): xdr.ScVal {
 /** The safu-account the adapter assigns to this owner. Deterministic: it exists as an address even
  *  before the first deposit creates the contract. Stake and back use different adapters, so a
  *  wallet has one account for staking and a separate one for backing. */
-export async function safuAccountFor(kind: "evm" | "solana", owner: string, mode: Mode): Promise<string> {
+export async function roofAccountFor(kind: "evm" | "solana", owner: string, mode: Mode): Promise<string> {
   const domain = kind === "evm" ? CCTP_DOMAIN.evm : CCTP_DOMAIN.solana;
   const v = await readContract<unknown>(adapterFor(mode), "account_address", [
     nativeToScVal(domain, { type: "u32" }),
@@ -285,7 +285,7 @@ export async function relayMoveClaimOn(account: string, action: string, claimIdH
 //
 // Every "home" action (claim_home, withdraw_home, exit_home, send_home, complete_back_withdrawal_home)
 // burns USDC on Stellar to the owner's own address / ATA. Circle attests it; then someone must submit
-// it on the home chain. SAFU does not pay that gas (design decision, 2026-09-23): the connected wallet
+// it on the home chain. ROOF does not pay that gas (design decision, 2026-09-23): the connected wallet
 // sends a normal `receiveMessage` (Sepolia) or `receive_message` (Solana devnet) transaction. If the
 // user walks away, nothing is lost: anyone can finish the same message later.
 

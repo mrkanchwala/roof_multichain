@@ -1,4 +1,4 @@
-// SAFU pool liquidity model. One day per step, the new pool's rules as the
+// ROOF pool liquidity model. One day per step, the new pool's rules as the
 // contract runs them (protection-pool, audit tag audit-freeze-2026-11-18):
 //   - a claim is admitted only while owed-on-claims + it <= stakes + backing,
 //     within the daily intake limit and the oracle's claims-per-day limit;
@@ -9,7 +9,7 @@
 //   - stakers may leave any time if there is cash; backers only take out
 //     capital that claims don't need, dripped over days (backer.rs)
 //   - yield on invested money is split by the stakers'/backers' share of the
-//     pool times their yield share; SAFU keeps the rest (vault.rs index_bumps)
+//     pool times their yield share; ROOF keeps the rest (vault.rs index_bumps)
 // Money is in dollars. Claimants are assumed to file, approve and collect on
 // time; real ones may be slower, which only eases cash.
 
@@ -57,7 +57,7 @@ function makePool(s, a, rand) {
     allocated: 0,
     stakers: [], nextId: 1,
     queue: [], claims: [], // queue: waiting claims; claims: admitted
-    sIdx: 0, bIdx: 0, sReserved: 0, bReserved: 0, bOwed: 0, payable: 0, safu: 0,
+    sIdx: 0, bIdx: 0, sReserved: 0, bReserved: 0, bOwed: 0, payable: 0, roof: 0,
     backerReq: null, // { amount, paid, start }
     dayAdmitted: 0, dayCount: 0,
     m: { cashShortDays: 0, firstShortDay: 0, exitsWaited: 0, maxQueueDays: 0, thefts: 0,
@@ -159,7 +159,7 @@ function earn(p) {
   p.sReserved += toStakers;
   p.bReserved += toBackers;
   p.bOwed += toBackers;
-  p.safu += growth - toStakers - toBackers;
+  p.roof += growth - toStakers - toBackers;
   p.cash += growth; // harvested: growth leaves the venue as cash, book value stays
   p.m.stakerYield += toStakers;
   p.m.backerYield += toBackers;
@@ -342,7 +342,7 @@ export function simulate(s, a, seed = 1) {
   p.m.endStakers = p.stakers.length;
   p.m.stillOwed = p.allocated;
   p.m.inLineAtEnd = p.queue.length;
-  p.m.safuRevenue = p.safu;
+  p.m.roofRevenue = p.roof;
   return p.m;
 }
 
@@ -374,7 +374,7 @@ export function runMany(s, a) {
     daysToPaidSlow: pct(runs.flatMap((r) => r.daysToPaid), 0.95),
     thefts: median(runs.map((r) => r.thefts)),
     paidOut: median(runs.map((r) => r.paidOut)),
-    safuPerYear: median(runs.map((r) => r.safuRevenue / r.years)),
+    roofPerYear: median(runs.map((r) => r.roofRevenue / r.years)),
     stakerYieldPerYear: median(runs.map((r) => r.stakerYield / r.years)),
     backerYieldPerYear: median(runs.map((r) => r.backerYield / r.years)),
     typicalRun: byRatio[Math.floor(byRatio.length / 2)].series,

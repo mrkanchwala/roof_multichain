@@ -14,7 +14,7 @@ export interface RunMetrics {
   daysToPaid: number[];
   minRatio: number;
   series: DayPoint[];
-  safuRevenue: number;
+  roofRevenue: number;
   stakerYield: number;
   backerYield: number;
   years: number;

@@ -1,5 +1,5 @@
 // Rule values the partner page states that the pool itself decides, read live (settings.ts), so the page
-// never shows a number the pool does not use. Values SAFU's backend decides stay in hq/site.toml [integrate].
+// never shows a number the pool does not use. Values ROOF's backend decides stay in hq/site.toml [integrate].
 import { fmtDuration } from "../lib/duration";
 import { readPoolRules } from "../../chains/stellar/lib/settings";
 import { sharedRead, useLiveRead } from "../../chains/stellar/lib/useLiveRead";

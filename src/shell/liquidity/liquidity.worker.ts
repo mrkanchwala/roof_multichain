@@ -24,7 +24,7 @@ function runOne(s: Values, a: Values, seed: number): RunResult {
     daysToPaid: m.daysToPaid,
     minRatio: m.minRatio,
     series,
-    safu: m.safuRevenue / m.years,
+    roof: m.roofRevenue / m.years,
     stakerYield: m.stakerYield / m.years,
   };
 }

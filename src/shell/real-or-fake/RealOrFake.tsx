@@ -1,5 +1,5 @@
 // "Real theft or fake?" (B64, founder 23 Dec): five stories, a guess on each, then the truth and the score.
-// The game never scans; only the ids of seen cases are kept, in the browser (seen.ts). The cases and SAFU's answers are fixed at build time.
+// The game never scans; only the ids of seen cases are kept, in the browser (seen.ts). The cases and ROOF's answers are fixed at build time.
 import { useEffect, useRef, useState } from "react";
 import { SCAN_HASH } from "../lib/links";
 import { CaseCard } from "./CaseCard";

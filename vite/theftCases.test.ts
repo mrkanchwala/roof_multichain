@@ -12,11 +12,11 @@ const TX = (n: number) => `0x${n.toString(16).padStart(64, "0")}`;
 const real = (n: number): Case => ({
   id: `real-${n}`, truth: "real", theft_type: "phishing", title: "My wallet was emptied", quote: "I clicked a link.",
   staked_usd: 100, staked_ago: "5 months ago", lost_usd: 2400, lost_asset: "USDC", chain: "eth", tx: TX(n),
-  safu: "real", reason: "A fake page.", report_url: "https://example.com/report", report_label: "Read the report",
+  roof: "real", reason: "A fake page.", report_url: "https://example.com/report", report_label: "Read the report",
 });
 const fake = (n: number): Case => {
   const { report_url: _u, report_label: _l, ...rest } = real(n + 100);
-  return { ...rest, id: `fake-${n}`, truth: "fake", safu: "fake", reason: "We staged it." };
+  return { ...rest, id: `fake-${n}`, truth: "fake", roof: "fake", reason: "We staged it." };
 };
 const bank = (change: Case = {}, live = true) => {
   const cases = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [real(n), fake(n)]);
@@ -43,8 +43,8 @@ describe("theftPage", () => {
     ["an id used twice", { id: "real-2" }, /used twice/],
     ["a real theft with no report", { report_url: undefined }, /report_url/],
     ["a report that is not a web link", { report_url: "javascript:alert(1)" }, /report_url/],
-    ["a scan answer that differs from the truth", { safu: "fake" }, /match the truth/],
-    ["a missing scan answer", { safu: undefined }, /match the truth/],
+    ["a scan answer that differs from the truth", { roof: "fake" }, /match the truth/],
+    ["a missing scan answer", { roof: undefined }, /match the truth/],
     ["a phrase the cards do not use", { quote: "It all Went To one address" }, /went to/],
     ["a missing line", { reason: "" }, /reason is missing/],
     ["a placeholder in a live bank", { placeholder: true }, /placeholder/],
@@ -71,6 +71,6 @@ describe("theftPage", () => {
     if (!placeholders) return;
     expect(() => load({ ...b, live: true })).toThrow(/placeholder/);
     const { page } = load(b, true);
-    for (const c of page.cases.filter((x) => x.placeholder)) expect([c.safu, c.tx_url, c.report]).toEqual([null, null, null]);
+    for (const c of page.cases.filter((x) => x.placeholder)) expect([c.roof, c.tx_url, c.report]).toEqual([null, null, null]);
   });
 });

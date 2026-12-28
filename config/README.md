@@ -2,7 +2,7 @@
 
 ONE switch per pool: `SAFU_POOL_NETWORK=testnet|mainnet` picks `pool.<network>.json`, and the whole pool follows
 (backend, frontend build, nginx security headers). Separate from the scanner's switch (`SAFU_NETWORK_<PRODUCT>`,
-SAFU3.0 `networks.py`): a pool and its scanner may sit on different networks.
+the private backend repo `networks.py`): a pool and its scanner may sit on different networks.
 
 - No default: unset or unknown -> the backend refuses to start and the frontend build fails.
 - `null` = not deployed / not set yet. The backend refuses to start while any value it uses is null.

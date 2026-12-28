@@ -104,7 +104,7 @@ const PATTERNS: [RegExp, string][] = [
   [/insufficient lamports|no record of a prior credit|insufficient funds/i, "Not enough SOL in this wallet to pay the network fee."],
   [/blockhash not found|block height exceeded/i, "This took too long to sign. Try again."],
   [/failed to fetch|networkerror|load failed/i, "We couldn't reach ROOF. Check your connection and try again."],
-  // The API answered, so the connection is fine: a 5xx is a fault on SAFU's side.
+  // The API answered, so the connection is fine: a 5xx is a fault on ROOF's side.
   [/request failed \(5\d\d\)/i, OUR_SIDE],
 ];
 

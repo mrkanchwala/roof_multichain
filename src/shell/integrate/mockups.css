@@ -1,4 +1,4 @@
-/* "Integrate SAFU" mockups (Mockups.tsx). Own --mk-* palette: neutral, plus the partner accent. */
+/* "Integrate ROOF" mockups (Mockups.tsx). Own --mk-* palette: neutral, plus the partner accent. */
 
 .mk {
   --mk-bg: #f4f4f2;
@@ -159,7 +159,7 @@
   border-top: 1px solid var(--mk-line);
 }
 
-/* Mockups: the SAFU widget */
+/* Mockups: the ROOF widget */
 .mk-widget {
   background: var(--mk-panel);
   border: 1px solid var(--mk-line);
@@ -176,7 +176,7 @@
   color: var(--mk-ink-muted);
   margin-bottom: 10px;
 }
-.mk-safu {
+.mk-roof {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;

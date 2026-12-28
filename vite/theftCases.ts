@@ -15,7 +15,7 @@ export interface TheftCase {
   lost_asset: string
   reason: string
   /** The live scan's answer; null on a placeholder. */
-  safu: Truth | null
+  roof: Truth | null
   /** The transaction's page; null on a placeholder. */
   tx_url: string | null
   report: { url: string; label: string } | null
@@ -53,7 +53,7 @@ function caseProblems(c: Table, rules: Rules, explorers: Table): string[] {
   if (c.placeholder === true) return bad
 
   if (!TX_SHAPE[String(c.chain)]?.test(String(c.tx))) bad.push(`tx is not a ${String(c.chain)} transaction id`)
-  if (c.safu !== c.truth) bad.push('safu (the live scan answer) must match the truth')
+  if (c.roof !== c.truth) bad.push('roof (the live scan answer) must match the truth')
   const hasReport = isWebLink(c.report_url) && isText(c.report_label)
   if (c.truth === 'real' && !hasReport) bad.push('a real theft needs report_url (https) and report_label')
   if (c.truth === 'fake' && (c.report_url != null || c.report_label != null)) bad.push('a staged fake has no report')
@@ -66,7 +66,7 @@ function pageCase(c: Table, explorers: Table): TheftCase {
     id: c.id as string, truth: c.truth as Truth, title: c.title as string, quote: c.quote as string,
     staked_usd: c.staked_usd as number, staked_ago: c.staked_ago as string,
     lost_usd: c.lost_usd as number, lost_asset: c.lost_asset as string, reason: c.reason as string,
-    safu: placeholder ? null : (c.safu as Truth),
+    roof: placeholder ? null : (c.roof as Truth),
     tx_url: placeholder ? null : String(explorers[String(c.chain)]).replace('{tx}', String(c.tx)),
     report: !placeholder && c.truth === 'real' ? { url: c.report_url as string, label: c.report_label as string } : null,
     placeholder,
