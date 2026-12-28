@@ -4,16 +4,24 @@ import type { Payer, QuickPool } from "./pool";
 import type { Kept } from "./vault";
 
 const db = vi.hoisted(() => ({ row: null as Kept | null, words: null as string | null }));
+const sentTo = vi.hoisted(() => [] as string[]);
 const chain = vi.hoisted(() => ({ usdc: 0n, sends: 0, land: true, payerUsdc: 1_000_000_000n }));
 
-vi.mock("./vault", () => ({
-  keep: async (k: Kept, words: string) => ((db.row = { ...k, stage: "made", backedUp: false, updatedAt: 0 }), (db.words = words), db.row),
-  readWords: async () => db.words,
-  update: async (_: string, c: Partial<Kept>) => (db.row = { ...(db.row as Kept), ...c }),
-}));
+vi.mock("./vault", () => { // the same refusals as the real one (vault.test.ts)
+  const mine = (address: string) => {
+    if (db.row?.address !== address) throw new Error("STAKING_WALLET_CHANGED");
+    return db.row;
+  };
+  return {
+    keep: async (k: Kept, words: string) => ((db.row = { ...k, stage: "made", backedUp: false, updatedAt: 0 }), (db.words = words), db.row),
+    current: async (_: string, a: string) => mine(a),
+    readWords: async (_: string, a: string) => (mine(a), db.words),
+    update: async (_: string, a: string, c: Partial<Kept>) => (db.row = { ...mine(a), ...c }),
+  };
+});
 vi.mock("./fund/solana", () => ({
   solanaBalances: async (_: unknown, a: string) => (a === "PAYER" ? { coin: 10n ** 10n, usdc6: chain.payerUsdc } : { coin: 0n, usdc6: chain.usdc }),
-  buildSolanaFunding: async () => new Uint8Array(1),
+  buildSolanaFunding: async (_: unknown, o: { to: string }) => (sentTo.push(o.to), new Uint8Array(1)),
   submitSolanaFunding: async () => {
     chain.sends++;
     if (!chain.land) throw new Error("FUNDING_SLOW");
@@ -24,7 +32,7 @@ vi.mock("./fund/solana", () => ({
 import { coverPayer, fund, makeWallet, openKept, stakeKept } from "./flow";
 import { Q } from "./hq";
 
-const stake = vi.fn(async () => undefined);
+const stake = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 const pool = {
   id: "solana", net: { evm: {}, solana: {}, stellar: {} }, toSend: async (_: unknown, n: bigint) => n,
   isStaked: vi.fn(async () => false), stake, addCovered: vi.fn(async () => true),
@@ -34,8 +42,9 @@ const made = () => makeWallet(pool, "solana", "PAYER", 100_000_000n);
 
 beforeEach(() => {
   Object.assign(db, { row: null, words: null });
+  sentTo.length = 0;
   Object.assign(chain, { usdc: 0n, sends: 0, land: true, payerUsdc: 1_000_000_000n });
-  Q.cover.poll_secs = Q.funding.poll_secs = 0;
+  Q.cover.poll_secs = Q.funding.poll_secs = Q.lag.poll_secs = 0;
   vi.clearAllMocks();
 });
 
@@ -69,6 +78,42 @@ describe("quick stake flow", () => {
     chain.payerUsdc = 1n;
     await expect(fund(pool, payer, k)).rejects.toThrow("NOT_ENOUGH");
     expect([chain.sends, db.row!.stage]).toEqual([0, "made"]);
+  });
+  it("asks again when the network doesn't show the landed money yet, and only then", async () => {
+    const k = await fund(pool, payer, await made());
+    const wallet = (await openKept(pool, k))!;
+    stake.mockRejectedValueOnce(new Error("insufficient USDC in this wallet for this amount (Circle's fee included)"));
+    expect((await stakeKept(pool, wallet, k, () => undefined)).stage).toBe("staked");
+    expect(stake).toHaveBeenCalledTimes(2);
+    stake.mockClear();
+    stake.mockRejectedValueOnce(new Error("Your Ethereum transaction failed."));
+    await expect(stakeKept(pool, wallet, k, () => undefined)).rejects.toThrow("transaction failed");
+    expect(stake).toHaveBeenCalledTimes(1);
+  });
+  it("two tabs: never sends to a wallet whose words were replaced (review F1)", async () => {
+    const first = await made();
+    const second = await made();
+    await expect(fund(pool, payer, first)).rejects.toThrow("STAKING_WALLET_CHANGED");
+    expect(sentTo).toEqual([]);
+    await fund(pool, payer, second);
+    expect(sentTo).toEqual([second.address]);
+    expect((await openKept(pool, second))!.address).toBe(second.address);
+  });
+  it("two tabs: the one with old progress never sends, or stakes, again (review F2)", async () => {
+    const k = await made();
+    await fund(pool, payer, k);
+    expect((await fund(pool, payer, k)).stage).toBe("funded"); // k still says "made"
+    expect(chain.sends).toBe(1);
+    db.row = { ...db.row!, burnTx: "0xburn" };
+    await stakeKept(pool, (await openKept(pool, k))!, k, () => undefined);
+    expect(stake.mock.calls[0]).toMatchObject([{}, { burnTx: "0xburn" }]);
+  });
+  it("gives up when the money never shows", async () => {
+    const k = await fund(pool, payer, await made());
+    const gone = new Error("insufficient USDC in this wallet for this amount (Circle's fee included)");
+    for (let i = 0; i < Q.lag.tries; i++) stake.mockRejectedValueOnce(gone);
+    await expect(stakeKept(pool, (await openKept(pool, k))!, k, () => undefined)).rejects.toThrow("insufficient USDC");
+    expect(stake).toHaveBeenCalledTimes(Q.lag.tries);
   });
   it("does not stake again after a reload", async () => {
     vi.mocked(pool.isStaked).mockResolvedValueOnce(true);

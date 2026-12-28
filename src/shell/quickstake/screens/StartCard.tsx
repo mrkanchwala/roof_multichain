@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { LocalKind } from "../../../chains/shared/local-wallet";
-import { fromUnits, toUnits, USDC_DECIMALS } from "../amounts";
+import { feeText, fromUnits, toUnits, USDC_DECIMALS } from "../amounts";
 import { purse } from "../flow";
 import type { Purse } from "../fund/types";
-import { approvalsText, fill, T } from "../hq";
+import { approvalsText, fill, Q, T } from "../hq";
 import type { Payer, QuickPool } from "../pool";
+import { useUntilRead } from "../useUntilRead";
 
 const COIN: Record<LocalKind, { name: string; decimals: number }> = {
   solana: { name: "SOL", decimals: 9 }, stellar: { name: "XLM", decimals: 7 }, evm: { name: "ETH", decimals: 18 },
@@ -13,7 +14,6 @@ const COIN: Record<LocalKind, { name: string; decimals: number }> = {
 /** Ethereum can't batch ETH and USDC in one approval. */
 export const approvals = (kind: LocalKind | null): number => (kind === "evm" ? 2 : 1);
 
-type Bounds = { min6: bigint; max6: bigint; gateDays: number };
 const usd = (n: bigint) => fromUnits(n, USDC_DECIMALS);
 
 /** Screen 1: the amount. Everything that could stop the stake is checked here, before a wallet is made. */
@@ -21,15 +21,25 @@ export function StartCard({ pool, payer, wallet, amount, setAmount, onStart, bus
   pool: QuickPool; payer: Payer; wallet: ReactNode; amount: string; setAmount: (v: string) => void;
   onStart: (amount6: bigint) => void; busy: boolean; problem: string | null;
 }) {
-  const [bounds, setBounds] = useState<Bounds | null>(null);
+  const { value: bounds, failed: noPool } = useUntilRead(pool.bounds);
   const [has, setHas] = useState<Purse | null>(null);
+  const [unread, setUnread] = useState(false);
   const { kind, address } = payer;
-  useEffect(() => void pool.bounds().then(setBounds).catch(() => setBounds(null)), [pool]);
+  // Read again while the page is open: money that arrives late, or a network that was down, needs no reload.
   useEffect(() => {
-    let live = true;
     setHas(null);
-    if (kind && address) purse(pool.net, kind, address).then((p) => live && setHas(p)).catch(() => undefined);
-    return () => void (live = false);
+    setUnread(false);
+    if (!kind || !address) return;
+    let live = true;
+    const read = () => purse(pool.net, kind, address)
+      .then((p) => { if (live) { setHas(p); setUnread(false); } })
+      .catch(() => live && setUnread(true));
+    void read();
+    const id = setInterval(() => void read(), Q.start.poll_secs * 1000);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
   }, [pool, kind, address]);
 
   const amount6 = toUnits(amount, USDC_DECIMALS);
@@ -44,8 +54,10 @@ export function StartCard({ pool, payer, wallet, amount, setAmount, onStart, bus
         <span className="unit">USDC</span>
       </div>
       {has ? <div className="step-hint">{fill(T.start.of, { balance: usd(has.usdc6) })}</div> : null}
+      {noPool ? <div className="step-warn-box">{T.start.no_pool}</div> : null}
+      {address && !has && unread ? <div className="step-warn-box">{T.start.unread}</div> : null}
       {low && has && coin ? (
-        <div className="step-warn-box">{fill(T.start.low, { usdc: amount, fee: fromUnits(has.coinNeeded, coin.decimals).slice(0, 8), coin: coin.name })}</div>
+        <div className="step-warn-box">{fill(T.start.low, { usdc: amount, fee: feeText(has.coinNeeded, coin.decimals), coin: coin.name })}</div>
       ) : null}
       {address ? (
         <button className="primary-action" disabled={!inRange || low || !has || busy} onClick={() => onStart(amount6 ?? 0n)}>{T.start.stake}</button>

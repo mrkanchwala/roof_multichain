@@ -6,7 +6,8 @@
 import { POOL } from "../pool";
 import { fetchAccount } from "../program";
 import { pollJson } from "../../../../shell/lib/http";
-import { evmReceive } from "../../../shared/evm-cctp";
+import { finishing } from "../../../../shell/lib/pendingHome";
+import { evmReceive, needEthToReceive } from "../../../shared/evm-cctp";
 import type { EvmSender } from "../../../shared/evm-cctp";
 import { sleep } from "../../../shared/poll";
 import { EVM_NET, receiveOnStellar } from "./burn";
@@ -52,8 +53,10 @@ export const signatureOf = (n: number, total: number): string => `Signature ${n}
 
 /** Finish a Solana -> home transfer: the owner's wallet receives it on its own chain.
  *  `n` / `total`: which signature the receive is, for the step label. */
-export async function finishHome(sender: HomeSender, homeTx: string, onWait?: (m: string) => void,
-  n = 1, total = 1): Promise<string> {
+export const finishHome = (sender: HomeSender, homeTx: string, onWait?: (m: string) => void, n = 1, total = 1): Promise<string> =>
+  finishing("solana", "evm" in sender ? sender.evm.address : sender.stellar.address, homeTx, () => receiveHome(sender, homeTx, onWait, n, total));
+
+async function receiveHome(sender: HomeSender, homeTx: string, onWait: ((m: string) => void) | undefined, n: number, total: number): Promise<string> {
   const m = await waitHomeMessage(homeTx, onWait);
   if (m.destination_domain === DOMAIN.stellar) {
     if (!("stellar" in sender)) throw new Error("Connect the Stellar wallet this money belongs to.");
@@ -64,6 +67,10 @@ export async function finishHome(sender: HomeSender, homeTx: string, onWait?: (m
   onWait?.(`${signatureOf(n, total)}: approve receiving the USDC on Ethereum (your wallet pays a small ETH fee).`);
   return evmReceive(EVM_NET, sender.evm, m.message, m.attestation);
 }
+
+/** Asked before the first signature: can this wallet pay to receive the money? (Ethereum; shared/evm-cctp.ts) */
+export const canReceive = async (sender: HomeSender): Promise<void> =>
+  "evm" in sender ? needEthToReceive(EVM_NET, sender.evm.address) : undefined;
 
 /** send_home (owner signs), then finish at home. `first`: the send-home signature's number in the whole action. */
 export async function sendHome(owner: HomeSigner, sender: HomeSender, mode: Mode, onWait?: (m: string) => void,

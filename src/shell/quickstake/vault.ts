@@ -1,6 +1,6 @@
 // The unfinished or not-yet-backed-up staking wallet, kept in this browser (B66, security review S7).
 // The words are AES-256-GCM encrypted with a key the browser will not export; address, pool and progress are
-// plain (public facts). `forgetWords` runs once the user's own wallet app has connected with that address.
+// plain (public facts). `forgetWords` runs once the user's own wallet app has signed with that address.
 // Nothing here is ever sent anywhere, logged, or put in an error.
 import type { LocalKind } from "../../chains/shared/local-wallet";
 
@@ -36,6 +36,8 @@ export type Kept = {
 type Sealed = { alg: string; iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer; key: CryptoKey };
 type Row = Kept & { sealed?: Sealed };
 
+const plain = ({ sealed: _sealed, ...kept }: Row): Kept => kept;
+
 function openDb(): Promise<IDBDatabase> {
   return new Promise((ok, no) => {
     const req = indexedDB.open(DB, 1);
@@ -60,7 +62,41 @@ async function withStore<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) =
 }
 
 const row = (pool: string) => withStore<Row | undefined>("readonly", (s) => s.get(pool));
-const put = (r: Row) => withStore("readwrite", (s) => s.put(r));
+
+/** Reads this pool's row and writes `next(row)` in ONE database step, so another tab can't slip in between. An error
+ *  from `next` writes nothing. */
+async function change(pool: string, next: (r: Row | undefined) => Row): Promise<Kept> {
+  const db = await openDb();
+  try {
+    return await new Promise<Kept>((ok, no) => {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      const read = store.get(pool) as IDBRequest<Row | undefined>;
+      let out: Row | null = null;
+      let refused: unknown = null;
+      read.onsuccess = () => {
+        try {
+          store.put((out = next(read.result)));
+        } catch (e) {
+          refused = e;
+          tx.abort();
+        }
+      };
+      tx.oncomplete = () => ok(plain(out as Row));
+      tx.onerror = tx.onabort = () => no(refused ?? new Error("STORAGE_BLOCKED"));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** The row of exactly the wallet the page is working with. Another tab may have made a new one since: the words kept
+ *  now would not open the old address, and money sent there would be lost. */
+function mine(r: Row | undefined, address: string): Row {
+  if (!r) throw new Error("STAKING_WALLET_MISSING");
+  if (r.address !== address) throw new Error("STAKING_WALLET_CHANGED");
+  return r;
+}
 /** The address is bound in, so sealed words can never be read back under another wallet. */
 const bound = (address: string) => new TextEncoder().encode(address);
 
@@ -71,15 +107,13 @@ async function seal(words: string, address: string): Promise<Sealed> {
   return { alg: ALG, iv, data, key };
 }
 
-const plain = ({ sealed: _sealed, ...kept }: Row): Kept => kept;
-
 /** Keeps a new wallet. Refuses while this pool's kept wallet may still hold money and is not backed up. */
 export async function keep(k: Omit<Kept, "stage" | "backedUp" | "updatedAt">, words: string): Promise<Kept> {
-  const old = await row(k.pool);
-  if (old && !old.backedUp && old.stage !== "made") throw new Error("STAKING_WALLET_EXISTS");
-  const fresh: Kept = { ...k, stage: "made", backedUp: false, updatedAt: Date.now() };
-  await put({ ...fresh, sealed: await seal(words, k.address) });
-  return fresh;
+  const sealed = await seal(words, k.address);
+  return change(k.pool, (old) => {
+    if (old && !old.backedUp && old.stage !== "made") throw new Error("STAKING_WALLET_EXISTS");
+    return { ...k, stage: "made", backedUp: false, updatedAt: Date.now(), sealed };
+  });
 }
 
 export async function kept(pool: string): Promise<Kept | null> {
@@ -87,29 +121,22 @@ export async function kept(pool: string): Promise<Kept | null> {
   return r ? plain(r) : null;
 }
 
-/** The words, or null once they are gone (backed up). */
-export async function readWords(pool: string): Promise<string | null> {
-  const r = await row(pool);
-  if (!r?.sealed) return null;
+/** How far `address` is now, whatever this tab remembers. */
+export const current = async (pool: string, address: string): Promise<Kept> => plain(mine(await row(pool), address));
+
+/** The words of `address`, or null once they are gone (backed up). */
+export async function readWords(pool: string, address: string): Promise<string | null> {
+  const r = mine(await row(pool), address);
+  if (!r.sealed) return null;
   if (r.sealed.alg !== ALG) throw new Error("STAKING_WALLET_UNREADABLE");
   const { iv, key, data } = r.sealed;
   const out = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: bound(r.address) }, key, data);
   return new TextDecoder().decode(out);
 }
 
-export async function update(pool: string, change: Partial<Omit<Kept, "pool" | "address" | "kind">>): Promise<Kept> {
-  const r = await row(pool);
-  if (!r) throw new Error("STAKING_WALLET_MISSING");
-  const next = { ...r, ...change, updatedAt: Date.now() };
-  await put(next);
-  return plain(next);
-}
+export const update = (pool: string, address: string, to: Partial<Omit<Kept, "pool" | "address" | "kind">>): Promise<Kept> =>
+  change(pool, (r) => ({ ...mine(r, address), ...to, updatedAt: Date.now() }));
 
-/** The user's own wallet app connected as `address`: it holds the key, so the copy here is deleted. */
-export async function forgetWords(pool: string, address: string): Promise<Kept | null> {
-  const r = await row(pool);
-  if (!r || r.address !== address) return r ? plain(r) : null;
-  const next: Kept = { ...plain(r), backedUp: true, updatedAt: Date.now() };
-  await put(next);
-  return next;
-}
+/** The user's own wallet app signed as `address` (prove.ts): it holds the key, so the copy here is deleted. */
+export const forgetWords = (pool: string, address: string): Promise<Kept> =>
+  change(pool, (r) => ({ ...plain(mine(r, address)), backedUp: true, updatedAt: Date.now() }));

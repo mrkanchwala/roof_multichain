@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ChainAdapter, PoolTab } from "../../chains/types";
 import { SiteHeader } from "../components/SiteHeader";
-import { T } from "./hq";
+import { fill, T } from "./hq";
 import { linked, withLink } from "./phoneLink";
 import type { Return } from "./phoneLink";
 import type { QuickPool } from "./pool";
@@ -24,6 +24,7 @@ function Manage({ adapter }: { adapter: ChainAdapter }) {
   const Panel = adapter.panels[tab];
   return (
     <>
+      <adapter.Unfinished />
       <div className="tabs">
         {TABS.map((t) => (
           <button key={t.id} className={`tab${tab === t.id ? " active" : ""}`} onClick={() => setTab(t.id)}>{t.label}</button>
@@ -56,6 +57,14 @@ export function StakePage({ adapter, pool, back }: { adapter: ChainAdapter; pool
         <>
           {!kept.backedUp && q.local ? <WalletCard kept={kept} readWords={q.readWords} onConnect={() => setConnecting(true)} /> : null}
           {connecting && q.local ? <div className="step active"><div className="step-hint">{T.back.body}</div>{wallet}</div> : null}
+          {q.unproven ? (
+            <div className="step active">
+              <div className="step-h">{T.prove.title}</div>
+              <div className="step-hint">{fill(T.prove.body, { wallet: payer.name })}</div>
+              <button className="primary-action" disabled={q.busy} onClick={() => void q.prove()}>{T.prove.button}</button>
+              {q.problem ? <div className="step-warn-box">{q.problem}</div> : null}
+            </div>
+          ) : null}
           <Manage adapter={adapter} />
         </>
       );

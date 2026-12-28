@@ -723,6 +723,10 @@ header .social {
   border-radius: 8px;
   cursor: pointer;
 }
+/* The dapp's own buttons are thumb-sized; the header menu and Real or fake keep theirs. */
+.dapp-shell .secondary-action {
+  min-height: 44px;
+}
 .secondary-action:disabled {
   opacity: 0.5;
   cursor: default;
@@ -1510,6 +1514,13 @@ body {
     font-size: 12px;
     padding: 9px 10px;
   }
+  /* A connected wallet on /stake was 3px too wide at 320px (B66 final run). */
+  header .wrap {
+    gap: 8px;
+  }
+  .header-right {
+    gap: 6px;
+  }
 }
 
 /* B19 (2026-10-28, mock v4): numbered steps in the stake panel. 1 Stake folds to one line once
@@ -1834,10 +1845,10 @@ body::after {
   border-color: var(--brand-success);
   color: var(--bg);
 }
+/* Wraps in a narrow box, never cut off (B66 Run 1). */
 .cover-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  line-height: 1.25;
 }
 .cover-line {
   font-size: var(--fs-12);

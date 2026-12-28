@@ -7,6 +7,7 @@ import type { Hex } from "viem";
 import type { LocalKind, LocalWallet } from "../../chains/shared/local-wallet";
 import { evmClientFor } from "../../chains/shared/evm-cctp";
 import type { EvmNet } from "../../chains/shared/evm-cctp";
+import { whileBehind } from "./retry";
 import { ed25519Secret, evmAccount } from "./words";
 
 const hex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -50,11 +51,12 @@ type EvmTx = { from: string; to: Hex; data?: Hex; value?: Hex };
 async function evmSendSigned(account: ReturnType<typeof evmAccount>, net: EvmNet, tx: EvmTx): Promise<Hex> {
   const client = evmClientFor(net);
   const call = { to: tx.to, data: tx.data, value: tx.value ? BigInt(tx.value) : 0n };
-  const [nonce, fees, gas] = await Promise.all([
+  // Nothing is sent yet, so any failure may be asked again: the approval before this one may not be seen everywhere.
+  const [nonce, fees, gas] = await whileBehind(() => Promise.all([
     client.getTransactionCount({ address: account.address, blockTag: "pending" }),
     client.estimateFeesPerGas(),
     client.estimateGas({ account: account.address, ...call }),
-  ]);
+  ]), () => true);
   const signed = await account.signTransaction({
     type: "eip1559", chainId: net.chainId, nonce, gas: (gas * 12n) / 10n,
     maxFeePerGas: fees.maxFeePerGas, maxPriorityFeePerGas: fees.maxPriorityFeePerGas, ...call,

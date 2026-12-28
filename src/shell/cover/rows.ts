@@ -5,6 +5,7 @@
 //   needs_proof | checking ──past expiry──▶ expired ──Send again──▶ (a new batch row)
 //
 // "Checking" appears only after a send exists (MM wording 16 Dec). Pure functions: no React, no fetch.
+import { Q, T, fill } from "../quickstake/hq";
 import { type CoverChain, type EvmKey, detectChain } from "./detectChain";
 
 export type RowStatus = "not_added" | "awaiting_approval" | "needs_proof" | "checking" | "covered" | "expired" | "error";
@@ -20,6 +21,8 @@ export type Row = {
   expiresAt?: number | null;
   error?: string | null;
   proofTx?: string | null;
+  /** Unix seconds it was added; missing when this browser did not see it happen. */
+  coveredAt?: number | null;
 };
 
 /** One row of the backend's batch answer (covered_add.py BatchRowResult). */
@@ -46,15 +49,23 @@ export const holdsSlot = (r: Row) => r.status !== "error" && r.status !== "expir
  * Pasted addresses as new rows, after the ones already listed. Bad addresses come back as `error`
  * rows here (never sent); duplicates are dropped; at most `max` rows hold a slot in total.
  * `staking` lists the wallets that stake: a covered wallet never is one (founder 9 Dec).
+ * `elsewhere` = wallets the pool counts as covered that this list doesn't show (added in another browser).
+ * `note` says why something pasted was not added: a dropped address is never silent (B66 Run 1).
  */
 export function draftRows(
   pasted: string[], evm: EvmKey, current: Row[], max: number, staking: readonly (string | null | undefined)[],
-): { rows: Row[]; tooMany: boolean } {
+  elsewhere = 0,
+): { rows: Row[]; tooMany: boolean; note: string | null } {
   const out = [...current];
   let tooMany = false;
+  let repeat: Row | undefined;
   for (const raw of pasted) {
     const wallet = raw.trim();
-    if (out.some((r) => same(r.wallet, wallet) && r.status !== "expired")) continue;
+    const listed = out.find((r) => same(r.wallet, wallet) && r.status !== "expired");
+    if (listed) {
+      repeat = listed;
+      continue;
+    }
     const chain = detectChain(wallet, evm);
     if (chain === null) {
       out.push({ wallet, chain, status: "error", error: "That isn't an Ethereum, Solana or Stellar address." });
@@ -64,7 +75,7 @@ export function draftRows(
       out.push({ wallet, chain, status: "error", error: "That's your staking wallet. Add the wallets that hold your funds." });
       continue;
     }
-    if (out.filter(holdsSlot).length >= max) {
+    if (out.filter(holdsSlot).length + elsewhere >= max) {
       tooMany = true;
       continue;
     }
@@ -72,7 +83,9 @@ export function draftRows(
     if (expired >= 0) out.splice(expired, 1);
     out.push({ wallet, chain, status: "not_added" });
   }
-  return { rows: out, tooMany };
+  const note = tooMany ? `A stake covers at most ${max} wallets.`
+    : !repeat ? null : repeat.status === "covered" ? "This wallet is already covered." : "This wallet is already in your list.";
+  return { rows: out, tooMany, note };
 }
 
 /** Rows the Approve button sends. */
@@ -87,12 +100,17 @@ export function approvalFailed(rows: Row[]): Row[] {
   return rows.map((r) => (r.status === "awaiting_approval" ? { ...r, status: "not_added" } : r));
 }
 
+const nowSecs = () => Math.floor(Date.now() / 1000);
+
+/** When a wallet the server just answered "covered" was added. "existing" = earlier, on a day we don't know. */
+export const addedAt = (method?: string | null, nowS = nowSecs()): number | null => (method === "existing" ? null : nowS);
+
 export function applyBatch(rows: Row[], results: BatchRowResult[]): Row[] {
   return rows.map((r) => {
     if (r.status !== "awaiting_approval") return r;
     const res = results.find((x) => same(x.wallet, r.wallet));
     if (!res) return { ...r, status: "not_added" };
-    if (res.status === "covered") return { ...r, status: "covered", method: res.method ?? null };
+    if (res.status === "covered") return { ...r, status: "covered", method: res.method ?? null, coveredAt: addedAt(res.method) };
     if (res.status === "error") return { ...r, status: "error", error: res.detail ?? "Couldn't add this wallet." };
     return {
       ...r, status: "needs_proof", code: res.code ?? null, asset: res.asset ?? null, amount: res.amount ?? null,
@@ -106,7 +124,7 @@ export function sendSeen(rows: Row[], wallet: string, proofTx: string | null): R
 }
 
 export function confirmed(rows: Row[], wallet: string): Row[] {
-  return rows.map((r) => (same(r.wallet, wallet) ? { ...r, status: "covered", method: "self_transfer" } : r));
+  return rows.map((r) => (same(r.wallet, wallet) ? { ...r, status: "covered", method: "self_transfer", coveredAt: addedAt() } : r));
 }
 
 export function expireDue(rows: Row[], nowS: number): Row[] {
@@ -118,14 +136,23 @@ export function removeRow(rows: Row[], wallet: string): Row[] {
   return rows.filter((r) => !(same(r.wallet, wallet) && (r.status === "not_added" || r.status === "error" || r.status === "expired")));
 }
 
+const DAY_SECS = 86_400;
+
+/** "Cover starts 3 Jan" until thefts count (B66 approved design): "Covered" on day one would mislead. */
+function startsText(r: Row, nowS: number): string | null {
+  const at = r.coveredAt ? r.coveredAt + Q.cover.starts_after_days * DAY_SECS : 0;
+  if (at <= nowS) return null;
+  return fill(T.done.starts, { date: new Date(at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) });
+}
+
 /** The row's words (MM wording, 16 Dec). */
-export function rowText(r: Row): string {
+export function rowText(r: Row, nowS = nowSecs()): string {
   switch (r.status) {
     case "not_added": return "Not added yet";
     case "awaiting_approval": return "Waiting for your approval";
     case "needs_proof": return "Needs one send";
     case "checking": return "Checking your send…";
-    case "covered": return r.method === "link" ? "Covered ✓ · linked to your staking wallet" : "Covered ✓";
+    case "covered": return startsText(r, nowS) ?? (r.method === "link" ? "Covered ✓ · linked to your staking wallet" : "Covered ✓");
     case "expired": return "Expired";
     case "error": return r.error ?? "Couldn't add this wallet";
   }

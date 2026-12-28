@@ -157,6 +157,7 @@ function Dapp({ adapter, tab, setTab }: { adapter: ChainAdapter; tab: PoolTab; s
             ))}
           </div>
           <UnsavedLine pool={adapter.id} />
+          <adapter.Unfinished />
           <Panel />
         </div>
       </div>

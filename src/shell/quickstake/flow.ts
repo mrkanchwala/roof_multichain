@@ -9,6 +9,7 @@ import { buildSolanaFunding, solanaBalances, submitSolanaFunding } from "./fund/
 import { buildStellarFunding, stellarBalances, submitStellarFunding } from "./fund/stellar";
 import type { FundNet, FundOrder, Purse } from "./fund/types";
 import type { Payer, QuickPool } from "./pool";
+import { whileBehind } from "./retry";
 import { walletFromWords } from "./signer";
 import * as vault from "./vault";
 import type { Kept } from "./vault";
@@ -39,19 +40,19 @@ export async function makeWallet(pool: QuickPool, kind: LocalKind, covered: stri
   const words = newWords();
   const wallet = await walletFromWords(kind, words, pool.net.evm);
   const kept = await vault.keep({ pool: pool.id, kind, address: wallet.address, covered, amount6: amount6.toString() }, words);
-  if ((await vault.readWords(pool.id)) !== words) throw new Error("STORAGE_BLOCKED");
+  if ((await vault.readWords(pool.id, wallet.address)) !== words) throw new Error("STORAGE_BLOCKED");
   return kept;
 }
 
-/** The kept wallet, able to sign; null once its words were deleted. */
+/** The kept wallet, able to sign; null once its words were deleted. Refuses when they are another wallet's. */
 export async function openKept(pool: QuickPool, k: Kept): Promise<LocalWallet | null> {
-  const words = await vault.readWords(pool.id);
+  const words = await vault.readWords(pool.id, k.address);
   return words ? walletFromWords(k.kind, words, pool.net.evm) : null;
 }
 
 /** Sends a signed Solana funding. "Slow" is not "failed": the caller looks for the money before anything else. */
-export async function sendSigned(pool: QuickPool, signed: Uint8Array): Promise<void> {
-  await vault.update(pool.id, { stage: "funding", sentAt: Date.now() });
+export async function sendSigned(pool: QuickPool, k: Kept, signed: Uint8Array): Promise<void> {
+  await vault.update(pool.id, k.address, { stage: "funding", sentAt: Date.now() });
   await submitSolanaFunding(pool.net.solana, signed).catch((e: unknown) => {
     if (!(e instanceof Error && e.message.includes("FUNDING_SLOW"))) throw e;
   });
@@ -60,13 +61,13 @@ export async function sendSigned(pool: QuickPool, signed: Uint8Array): Promise<v
 async function sendFunding(pool: QuickPool, payer: Payer, wallet: LocalWallet, k: Kept, o: FundOrder): Promise<void> {
   if (k.kind === "solana") {
     const signed = await payer.solanaSignTransaction(await buildSolanaFunding(pool.net.solana, o));
-    await sendSigned(pool, signed);
+    await sendSigned(pool, k, signed);
   } else if (k.kind === "stellar") {
     const xdr = await buildStellarFunding(pool.net.stellar, o);
     await submitStellarFunding(pool.net.stellar, xdr, await payer.stellarSign(xdr, o.from), wallet);
   } else {
     const sender = { address: o.from, request: payer.evmRequest };
-    if (!k.feeTx) await vault.update(pool.id, { feeTx: await sendEth(pool.net.evm, sender, o) });
+    if (!k.feeTx) await vault.update(pool.id, k.address, { feeTx: await sendEth(pool.net.evm, sender, o) });
     await sendEthUsdc(pool.net.evm, sender, o);
   }
 }
@@ -84,7 +85,7 @@ async function arrived(pool: QuickPool, k: Kept, usdc6: bigint, tries: number): 
 export async function landed(pool: QuickPool, k: Kept, tries = Q.funding.tries): Promise<Kept> {
   const usdc6 = await pool.toSend({ kind: k.kind, address: k.covered }, BigInt(k.amount6));
   if (!(await arrived(pool, k, usdc6, tries))) throw new Error("FUNDING_SLOW");
-  return vault.update(pool.id, { stage: "funded" });
+  return vault.update(pool.id, k.address, { stage: "funded" });
 }
 
 /** An earlier send may still land after the page gave up on it. Its money, or null once it can't any more. */
@@ -97,7 +98,9 @@ async function earlier(pool: QuickPool, k: Kept): Promise<Kept | null> {
 }
 
 /** Moves the stake and the fee money to the new wallet. The covered wallet must be the one that pays (B57). */
-export async function fund(pool: QuickPool, payer: Payer, k: Kept): Promise<Kept> {
+export async function fund(pool: QuickPool, payer: Payer, seen: Kept): Promise<Kept> {
+  const k = await vault.current(pool.id, seen.address); // another tab may have sent it already
+  if (k.stage !== "made" && k.stage !== "funding") return k;
   if (payer.address !== k.covered) throw new Error("WRONG_PAYER");
   const wallet = await openKept(pool, k);
   if (!wallet) throw new Error("STAKING_WALLET_MISSING");
@@ -106,19 +109,23 @@ export async function fund(pool: QuickPool, payer: Payer, k: Kept): Promise<Kept
   if (found) return found;
   const has = await purse(pool.net, k.kind, k.covered);
   if (has.usdc6 < usdc6 || (!k.feeTx && has.coin < has.coinNeeded)) throw new Error("NOT_ENOUGH");
-  const now = await vault.update(pool.id, { stage: "funding" });
+  const now = await vault.update(pool.id, k.address, { stage: "funding" });
   await sendFunding(pool, payer, wallet, now, { from: k.covered, to: k.address, usdc6, fee: has.fee });
   return landed(pool, k);
 }
 
+/** The pool's own check before anything is signed: the money landed (`landed` saw it), so the answer was an old one. */
+const notSeenYet = (e: unknown): boolean => e instanceof Error && e.message.startsWith("insufficient USDC in this wallet");
+
 /** Stakes what arrived. A stake that is already there (a reload mid-way) counts as done. */
-export async function stakeKept(pool: QuickPool, wallet: LocalWallet, k: Kept, onStep: (m: string) => void): Promise<Kept> {
+export async function stakeKept(pool: QuickPool, wallet: LocalWallet, seen: Kept, onStep: (m: string) => void): Promise<Kept> {
+  const k = await vault.current(pool.id, seen.address); // with the burn another tab may have sent
   if (!(await pool.isStaked(k.kind, k.address))) {
-    await pool.stake(wallet, {
-      amount6: BigInt(k.amount6), burnTx: k.burnTx, onStep, onBurn: (burnTx) => vault.update(pool.id, { burnTx }),
-    });
+    await whileBehind(() => pool.stake(wallet, {
+      amount6: BigInt(k.amount6), burnTx: k.burnTx, onStep, onBurn: (burnTx) => vault.update(pool.id, k.address, { burnTx }),
+    }), notSeenYet);
   }
-  return vault.update(pool.id, { stage: "staked" });
+  return vault.update(pool.id, k.address, { stage: "staked" });
 }
 
 /** Adds the paying wallet as covered wallet 1. The server needs a final block to see who paid, so ask again; false =
@@ -126,7 +133,7 @@ export async function stakeKept(pool: QuickPool, wallet: LocalWallet, k: Kept, o
 export async function coverPayer(pool: QuickPool, wallet: LocalWallet, k: Kept): Promise<{ kept: Kept; covered: boolean }> {
   for (let i = 0; i < Q.cover.tries; i++) {
     if (i) await sleep(Q.cover.poll_secs * 1000);
-    if (await pool.addCovered(wallet, k.covered)) return { kept: await vault.update(pool.id, { stage: "added" }), covered: true };
+    if (await pool.addCovered(wallet, k.covered)) return { kept: await vault.update(pool.id, k.address, { stage: "added" }), covered: true };
   }
   return { kept: k, covered: false };
 }

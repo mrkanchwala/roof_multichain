@@ -35,8 +35,9 @@ import {
 import type { Address as SolAddress, SignatureBytes, Transaction } from "@solana/kit";
 
 import { pollJson, postJson } from "../../../shell/lib/http";
+import { finishing } from "../../../shell/lib/pendingHome";
 import { burnForStake, CCTP_FAST_FEE_BPS, maxFeeFor } from "../../shared/cctp-amount";
-import { evmBurn, evmReceive, evmUsdcBalance as sharedEvmUsdcBalance } from "../../shared/evm-cctp";
+import { evmBurn, evmReceive, evmUsdcBalance as sharedEvmUsdcBalance, needEthToReceive } from "../../shared/evm-cctp";
 import type { EvmNet } from "../../shared/evm-cctp";
 import { confirmSolana } from "../../shared/solana-confirm";
 import { SYSTEM_PROGRAM_ID } from "../../shared/solana-ids";
@@ -423,7 +424,10 @@ async function solanaReceive(client: AppClient, messageHex: string, attestationH
 }
 
 /** Finish a Stellar -> home transfer in the connected wallet (it pays the gas). */
-export async function finishHome(client: AppClient, stellarTx: string, onWait?: (msg: string) => void): Promise<string> {
+export const finishHome = (client: AppClient, stellarTx: string, onWait?: (msg: string) => void): Promise<string> =>
+  finishing("stellar", client.address ?? "", stellarTx, () => receiveHome(client, stellarTx, onWait));
+
+async function receiveHome(client: AppClient, stellarTx: string, onWait?: (msg: string) => void): Promise<string> {
   const m = await waitHomeMessage(stellarTx, onWait);
   onWait?.("Signature 2 of 2: approve receiving the USDC in your wallet (it pays a small network fee).");
   if (m.destination_domain === CCTP_DOMAIN.evm) {
@@ -439,6 +443,7 @@ export async function relayHomeAction(
   client: AppClient, account: string, action: HomeAction, extra: { claim_id?: string; amount?: string } = {},
   onWait?: (msg: string) => void,
 ): Promise<string> {
+  if (client.kind === "evm" && client.address) await needEthToReceive(EVM_NET, client.address);
   // Say up front how many signatures this takes (founder 18 Dec): the request, then the receive at home.
   onWait?.("Signature 1 of 2: sign the request in your wallet.");
   const stellarTx = await relayAction(client, account, action, extra);

@@ -10,18 +10,21 @@ export type QuickSettings = {
   };
   cover: { poll_secs: number; tries: number; starts_after_days: number };
   funding: { poll_secs: number; tries: number; resend_after_secs: number };
+  lag: { poll_secs: number; tries: number };
+  start: { poll_secs: number };
   phone: { link_minutes: number; return_wait_secs: number };
 };
 type Lines<K extends string> = Record<K, string>;
 export type QuickText = {
-  steps: string[]; close: string; approval: string; approvals: string;
-  start: Lines<"title" | "connect" | "stake" | "under" | "phone" | "already" | "low" | "taken" | "another" | "of" | "overflow">;
-  fund: Lines<"title" | "trust" | "stake" | "bridge" | "fees" | "send" | "send_eth" | "send_usdc" | "sent" | "under" | "busy" | "reconnect">;
-  work: Lines<"title" | "funded" | "staking" | "moving" | "adding" | "retry" | "ready" | "finish_title" | "finish">;
-  done: Lines<"staked" | "wallet" | "not_backed" | "backed" | "backup" | "cover_title" | "count" | "starts" | "add" | "optional" | "one_left" | "yours">;
-  backup: Lines<"title" | "not_yet" | "why" | "trust" | "copy" | "copied" | "import" | "connect" | "later" | "done">;
-  back: Lines<"title" | "body" | "button">;
-  withdraw: Lines<"landed" | "ends">;
+  close: string; approval: string; approvals: string;
+  start: Lines<"title" | "stake" | "under" | "phone" | "low" | "taken" | "of" | "unread" | "no_pool">;
+  fund: Lines<"title" | "trust" | "stake" | "bridge" | "send" | "send_eth" | "send_usdc" | "busy" | "reconnect" | "no_fee">;
+  work: Lines<"title" | "staking" | "moving" | "adding" | "retry" | "finish_title" | "finish">;
+  done: Lines<"wallet" | "not_backed" | "backup" | "starts" | "yours">;
+  backup: Lines<"title" | "not_yet" | "why" | "trust" | "copy" | "copied" | "import" | "connect" | "later">;
+  back: Lines<"body" | "button">;
+  prove: Lines<"title" | "body" | "button" | "message">;
+  withdraw: Lines<"ends">;
   errors: Record<string, string>;
 };
 

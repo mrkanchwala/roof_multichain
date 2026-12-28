@@ -11,6 +11,10 @@ export type Payer = {
   evmRequest: (method: string, params?: unknown[]) => Promise<unknown>;
   solanaSignTransaction: (tx: Uint8Array) => Promise<Uint8Array>;
   stellarSign: (xdr: string, address: string) => Promise<string>;
+  /** Hex, no 0x (Solana signMessage / Ethereum personal_sign). */
+  signMessage: (message: string) => Promise<string>;
+  /** Signing opens a wallet app and leaves this page (phoneLink.ts). */
+  leavesPage?: boolean;
   adopt: (w: LocalWallet) => void;
 };
 

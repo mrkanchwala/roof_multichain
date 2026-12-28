@@ -1,6 +1,7 @@
 // The /stake page's state: which step the kept wallet is at, and what runs next (B66).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LOCAL_NAME } from "../../chains/shared/local-wallet";
+import { alone } from "./alone";
 import { sayError } from "./errors";
 import { coverPayer, fund, landed, makeWallet, openKept, sendSigned, stakeKept } from "./flow";
 import { fill, T } from "./hq";
@@ -8,6 +9,7 @@ import { noteUnsaved } from "./link";
 import { clearLink } from "./phoneLink";
 import type { Return } from "./phoneLink";
 import type { Payer, QuickPool } from "./pool";
+import { holdsKey } from "./prove";
 import { sameWallet } from "./same";
 import * as vault from "./vault";
 import type { Kept } from "./vault";
@@ -52,13 +54,16 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     }
   }, [pool]);
 
-  const start = (amount6: bigint) => run(async () => {
+  /** The same, and in this tab only: for everything that moves money. */
+  const runAlone = useCallback((job: () => Promise<void>) => run(() => alone(pool.id, job)), [pool, run]);
+
+  const start = (amount6: bigint) => runAlone(async () => {
     if (!kind || !address) return;
     if (!(await pool.canAdd(address))) return setProblem(T.start.taken);
     setKept(await makeWallet(pool, kind, address, amount6));
   });
 
-  const finish = useCallback((from: Kept) => run(async () => {
+  const finish = useCallback((from: Kept) => runAlone(async () => {
     const wallet = await openKept(pool, from);
     if (!wallet) throw new Error("STAKING_WALLET_MISSING");
     let now = from;
@@ -72,9 +77,10 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     adopt(wallet);
     setKept(added.kept);
     tellOpener(pool.id, wallet.address, added.kept.stage === "added");
-  }), [pool, run, adopt]);
+  }), [pool, runAlone, adopt]);
 
-  const send = () => kept && run(async () => {
+  // A phone's wallet app takes over the page, and its answer may open in a new tab: this one must not hold the lock.
+  const send = () => kept && (payer.leavesPage ? run : runAlone)(async () => {
     setKept(await fund(pool, { ...payer, address: sameWallet(address, kept.covered) ? kept.covered : address }, kept));
   });
 
@@ -84,14 +90,14 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     const r = returned.current;
     if (!ready || !r) return;
     returned.current = null;
-    void run(async () => {
+    void runAlone(async () => {
       if (r.error) throw new Error(r.error);
       if (!r.signed || !kept || (kept.stage !== "made" && kept.stage !== "funding")) return;
-      await sendSigned(pool, r.signed);
+      await sendSigned(pool, kept, r.signed);
       setKept(await landed(pool, kept));
       clearLink();
     });
-  }, [ready, kept, pool, run]);
+  }, [ready, kept, pool, runAlone]);
 
   // Money that arrived is staked without another click, also after a reload.
   const stage = kept?.stage;
@@ -106,13 +112,15 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     if (wallet) adopt(wallet);
   }), [kept, pool, run, adopt]);
 
-  // The user's own app connected as the new wallet: it holds the key now, so our copy goes for good.
-  useEffect(() => {
-    if (!kept || kept.backedUp || local || !sameWallet(address, kept.address)) return;
-    void vault.forgetWords(pool.id, kept.address).then(setKept);
-  }, [kept, local, address, pool]);
+  // The user's own app connected as the new wallet: once it has signed, it holds the key and our copy goes for good.
+  const unproven = !!kept && !kept.backedUp && !local && sameWallet(address, kept.address);
+  const prove = () => kept && run(async () => {
+    if (!(await holdsKey(payer, kept.address, pool.net.stellar.passphrase))) throw new Error("KEY_NOT_HELD");
+    setKept(await vault.forgetWords(pool.id, kept.address));
+  });
 
   const again = () => run(async () => setKept(null));
-  const readWords = useCallback(() => vault.readWords(pool.id), [pool]);
-  return { kept, ready, busy, step, problem, local, start, send, finish, reopen, again, readWords };
+  const own = kept?.address;
+  const readWords = useCallback(async () => (own ? vault.readWords(pool.id, own) : null), [pool, own]);
+  return { kept, ready, busy, step, problem, local, unproven, start, send, finish, reopen, prove, again, readWords };
 }

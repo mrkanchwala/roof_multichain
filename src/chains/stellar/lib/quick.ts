@@ -2,6 +2,7 @@
 import type { LocalKind, LocalWallet } from "../../shared/local-wallet";
 import { signStellar } from "../../shared/stellar-sign";
 import { SITE } from "../../../shell/lib/site";
+import { rememberCovered } from "../../../shell/cover/pendingStore";
 import { askCanAdd, localClient } from "../../../shell/quickstake/localClient";
 import { fromUnits, units, USDC_DECIMALS } from "../../../shell/quickstake/amounts";
 import type { QuickPool, StakeRun } from "../../../shell/quickstake/pool";
@@ -27,8 +28,11 @@ async function stake(w: LocalWallet, run: StakeRun): Promise<void> {
 
 async function addCovered(w: LocalWallet, wallet: string): Promise<boolean> {
   const chain = w.kind === "evm" ? POOL.evm.chain_key : w.kind;
-  const rows = await addCoveredWallets(localClient(w, NETWORK_PASSPHRASE), await stakerOf(w.kind, w.address), [{ chain, wallet }]);
-  return rows[0]?.status === "covered";
+  const staker = await stakerOf(w.kind, w.address);
+  const [row] = await addCoveredWallets(localClient(w, NETWORK_PASSPHRASE), staker, [{ chain, wallet }]);
+  if (row?.status !== "covered") return false;
+  rememberCovered("stellar", staker, row);
+  return true;
 }
 
 export const quick: QuickPool = {
@@ -41,7 +45,7 @@ export const quick: QuickPool = {
   usePayer: () => {
     const c = useClient<AppClient>();
     return {
-      kind: c.kind, address: c.address, name: c.walletName ?? "your wallet", evmRequest: c.evmRequest, adopt: c.adopt,
+      kind: c.kind, address: c.address, name: c.walletName ?? "your wallet", evmRequest: c.evmRequest, signMessage: c.signMessage, adopt: c.adopt,
       solanaSignTransaction: c.solanaSignTransaction, stellarSign: (xdr, address) => signStellar(xdr, NETWORK_PASSPHRASE, address),
     };
   },

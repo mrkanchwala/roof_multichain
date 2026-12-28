@@ -99,4 +99,4 @@ export function askToSign(tx: Uint8Array, open: Open = go): Promise<never> {
 
 /** The connected wallet, or the one linked from a phone when none is connected. */
 export const withLink = (payer: Payer, l: Linked | null): Payer =>
-  payer.address || !l ? payer : { ...payer, kind: "solana", address: l.address, name: l.name, solanaSignTransaction: (tx) => askToSign(tx) };
+  payer.address || !l ? payer : { ...payer, kind: "solana", address: l.address, name: l.name, leavesPage: true, solanaSignTransaction: (tx) => askToSign(tx) };

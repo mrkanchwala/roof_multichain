@@ -28,6 +28,7 @@ vi.mock("./relay", () => ({
 }));
 vi.mock("./home", () => ({
   sendHome: (_o: unknown, _e: unknown, mode: string) => log("home")(mode),
+  canReceive: async () => {}, // the ETH check: claimJourney.test.tsx
   HOME_SIGNATURES: 2,
   signatureOf: (n: number, total: number) => `Signature ${n} of ${total}`,
 }));

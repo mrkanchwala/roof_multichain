@@ -17,6 +17,7 @@ export interface SiteConfig {
     max_claim_txs: string;
     proof_window: string;
   };
+  ethereum: { receive_gas: number };
   /** The covered wallet's send-to-yourself (hq/site.toml [proof], B52). */
   proof: { poll_secs: number; poll_secs_manual: number; path: string };
   /** The covered wallet's send options, in order (hq/site.toml [[wallets]], B52 locked v2 list). */

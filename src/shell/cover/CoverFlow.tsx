@@ -13,7 +13,7 @@ import type { ProofNet } from "../proof/types";
 import { CHAIN_NAME, type CoverChain, type EvmKey, splitPasted } from "./detectChain";
 import { loadRows, saveRows } from "./pendingStore";
 import {
-  type BatchRowResult, type Row, applyBatch, approvalFailed, approving, confirmed, draftRows, expireDue, holdsSlot,
+  type BatchRowResult, type Row, addedAt, applyBatch, approvalFailed, approving, confirmed, draftRows, expireDue, holdsSlot,
   nextToProve, removeRow, rowText, sendSeen, toSend,
 } from "./rows";
 
@@ -73,7 +73,7 @@ export function CoverFlow(p: Props) {
       if ((r.status !== "needs_proof" && r.status !== "checking") || !r.code) return r;
       const live = await p.adapters.checkCode(r.code).catch(() => true);
       if (live) return r;
-      return r.expiresAt && r.expiresAt <= nowS() ? { ...r, status: "expired" } : { ...r, status: "covered", method: "self_transfer" };
+      return r.expiresAt && r.expiresAt <= nowS() ? { ...r, status: "expired" } : { ...r, status: "covered", method: "self_transfer", coveredAt: addedAt() };
     })).then((checked) => !cancelled && setRows(checked));
     return () => {
       cancelled = true;
@@ -88,7 +88,9 @@ export function CoverFlow(p: Props) {
 
   const counted = p.coveredCount ?? rows.filter((r) => r.status === "covered").length;
   const status = p.staker && !p.stakeRead ? { text: "Checking…", cls: "" } : coverStatus(p.staked, p.coveredCount, p.max);
-  const free = Math.max(0, p.max - Math.max(counted, rows.filter(holdsSlot).length));
+  // Covered wallets this browser never listed (added elsewhere) hold a slot too.
+  const elsewhere = Math.max(0, counted - rows.filter((r) => r.status === "covered").length);
+  const free = Math.max(0, p.max - elsewhere - rows.filter(holdsSlot).length);
   const pending = toSend(rows);
   const proving = nextToProve(rows);
   const passLive = p.passUntil !== null && p.passUntil > nowS();
@@ -100,22 +102,24 @@ export function CoverFlow(p: Props) {
     setMsg(null);
   }
 
+  const draft = () => draftRows(splitPasted(text), p.evm, rows, p.max, p.stakingWallets, elsewhere);
+
   function addToList() {
-    const out = draftRows(splitPasted(text), p.evm, rows, p.max, p.stakingWallets);
+    const out = draft();
     setRows(out.rows);
     setText("");
-    setMsg(out.tooMany ? `A stake covers at most ${p.max} wallets.` : null);
+    setMsg(out.note);
   }
 
   async function approve() {
     // Anything still in the box goes in with this batch: one approval for all of it.
-    const draft = text.trim() ? draftRows(splitPasted(text), p.evm, rows, p.max, p.stakingWallets).rows : rows;
+    const out = text.trim() ? draft() : { rows, note: null };
     setText("");
-    const batch = toSend(draft);
-    if (batch.length === 0) return;
-    setRows(approving(draft));
+    setMsg(out.note);
+    const batch = toSend(out.rows);
+    if (batch.length === 0) return setRows(out.rows);
+    setRows(approving(out.rows));
     setBusy(true);
-    setMsg(null);
     try {
       const results = await p.adapters.addBatch(batch.map((r) => ({ chain: r.chain as CoverChain, wallet: r.wallet })));
       setRows((cur) => applyBatch(cur, results));
@@ -141,7 +145,7 @@ export function CoverFlow(p: Props) {
   }
 
   function sendAgain(row: Row) {
-    setRows((cur) => draftRows([row.wallet], p.evm, cur, p.max, p.stakingWallets).rows);
+    setRows((cur) => draftRows([row.wallet], p.evm, cur, p.max, p.stakingWallets, elsewhere).rows);
   }
 
   return (
@@ -180,7 +184,8 @@ export function CoverFlow(p: Props) {
               </>
             ) : null}
             {pending.length > 0 || text.trim() ? (
-              <button className="primary-action cover-main" disabled={busy} onClick={approve}>
+              // Keeps the focus in the box: leaving it adds a row, which moved this button from under the click (B66 Run 1).
+              <button className="primary-action cover-main" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={approve}>
                 {busy ? `Waiting for ${p.walletName}…` : passLive ? "Add covered wallets" : `Approve in ${p.walletName}`}
               </button>
             ) : null}
