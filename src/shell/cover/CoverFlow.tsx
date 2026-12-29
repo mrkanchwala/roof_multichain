@@ -87,7 +87,7 @@ export function CoverFlow(p: Props) {
   }, [rows, p.pool, p.staker]);
 
   const counted = p.coveredCount ?? rows.filter((r) => r.status === "covered").length;
-  const status = p.staker && !p.stakeRead ? { text: "Checking…", cls: "" } : coverStatus(p.staked, p.coveredCount, p.max);
+  const status = p.staker && (!p.stakeRead || p.coveredCount === null) ? { text: "Checking…", cls: "" } : coverStatus(p.staked, p.coveredCount, p.max);
   // Covered wallets this browser never listed (added elsewhere) hold a slot too.
   const elsewhere = Math.max(0, counted - rows.filter((r) => r.status === "covered").length);
   const free = Math.max(0, p.max - elsewhere - rows.filter(holdsSlot).length);

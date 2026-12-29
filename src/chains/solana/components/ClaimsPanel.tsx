@@ -196,7 +196,7 @@ export function ClaimsPanel() {
             <div className="k">How this works</div>
             <div className="v good">
               After you approve, the payout builds up over time. Each time you press Collect, whatever has built
-              up so far is sent to your staking wallet, in USDC (an Ethereum or Stellar wallet gets it back at home).
+              up so far is sent to your payout wallet, in USDC (an Ethereum or Stellar wallet gets it back at home).
             </div>
           </div>
         )}

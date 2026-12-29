@@ -69,7 +69,7 @@ const ACTION_HINTS: Record<string, string> = {
   // Kamino refused a deposit or withdrawal the pool made (lib/program.ts explain).
   VENUE_REFUSED: "The pool's lending venue couldn't move the money for this right now. Nothing was lost. Try again later, or try a smaller amount.",
   NO_USDC_ACCOUNT: "This wallet has no USDC account yet. Receive any amount of USDC to it first, then try again.",
-  STAKER_WALLET: "A covered wallet can't be your staking wallet. Stake from a separate wallet and cover the ones that hold your money.",
+  STAKER_WALLET: "A covered wallet can't be your payout wallet. Stake from a separate wallet and cover the ones that hold your money.",
   WALLET_INVALID: "That isn't a valid address for the chain you picked. Check it and try again.",
   CHAIN_UNSUPPORTED: "Covered wallets can be on Solana, Ethereum or Stellar only.",
   WALLET_NOT_COVERED:
@@ -83,7 +83,7 @@ const ACTION_HINTS: Record<string, string> = {
   TIER_UNASSESSABLE: "We couldn't check this wallet's history right now. Try again shortly.",
   WALLET_INELIGIBLE: "This wallet didn't have enough history before the theft to be covered, so this loss can't be paid.",
   "Signature expired": "The request took too long, or your device's clock is off. Try again.",
-  "Signature does not match": "That signature doesn't match your staking wallet. Connect the wallet you staked with.",
+  "Signature does not match": "That signature doesn't match your payout wallet. Connect that wallet and try again.",
   TooManyWallets: "You've already added the most wallets you can cover.",
   WalletTaken: "This wallet is already covered by someone else.",
   NoActiveStake: "Stake first, then add the wallets you want covered.",

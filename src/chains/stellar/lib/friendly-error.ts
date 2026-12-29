@@ -115,14 +115,14 @@ const ACTION_HINTS: Record<string, string> = {
     "Your wallet doesn't support this test network. Turn on test networks in its settings, or use a browser wallet.",
   "Unsupported chain": "That chain isn't supported yet.",
   "Signature expired": "The request took too long, or your device's clock is off. Try again.",
-  "Signature does not match": "That signature doesn't match your staking wallet. Connect the wallet you staked with.",
+  "Signature does not match": "That signature doesn't match your payout wallet. Connect that wallet and try again.",
   "owner_chain": OUR_SIDE,
   // Covered wallets (registry)
   CHALLENGE_EXPIRED: "This check expired. Add the wallet again to get a new amount.",
   TooManyWallets: "You've already added the most wallets you can cover.",
   WalletTaken: "This wallet is already covered by someone else.",
   STAKER_WALLET:
-    "A covered wallet can't be your staking wallet. Stake from a separate wallet and cover the ones that hold your money.",
+    "A covered wallet can't be your payout wallet. Stake from a separate wallet and cover the ones that hold your money.",
   WRONG_CHAIN: "That address doesn't match the chain you picked, so check the chain above.",
   "already covered by another staker": "This wallet is already covered by someone else.",
   "one of your covered wallets": "That address is one of your covered wallets, so choose a different one.",

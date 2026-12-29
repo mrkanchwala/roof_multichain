@@ -72,7 +72,7 @@ export function draftRows(
       continue;
     }
     if (staking.some((s) => !!s && same(s, wallet))) {
-      out.push({ wallet, chain, status: "error", error: "That's your staking wallet. Add the wallets that hold your funds." });
+      out.push({ wallet, chain, status: "error", error: "That's your payout wallet. Add the wallets that hold your funds." });
       continue;
     }
     if (out.filter(holdsSlot).length + elsewhere >= max) {
@@ -152,7 +152,7 @@ export function rowText(r: Row, nowS = nowSecs()): string {
     case "awaiting_approval": return "Waiting for your approval";
     case "needs_proof": return "Needs one send";
     case "checking": return "Checking your send…";
-    case "covered": return startsText(r, nowS) ?? (r.method === "link" ? "Covered ✓ · linked to your staking wallet" : "Covered ✓");
+    case "covered": return startsText(r, nowS) ?? (r.method === "link" ? "Covered ✓ · linked to your payout wallet" : "Covered ✓");
     case "expired": return "Expired";
     case "error": return r.error ?? "Couldn't add this wallet";
   }

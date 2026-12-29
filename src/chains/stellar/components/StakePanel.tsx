@@ -26,6 +26,7 @@ import { isPhone } from "../../../shell/proof/phoneLinks";
 import { LOCAL_NAME } from "../../shared/local-wallet";
 import { useOpenTab } from "../../../shell/lib/poolTab";
 import { useStakeElsewhere } from "../../../shell/components/StakeElsewhere";
+import { useCoveredCount, useJustStaked } from "../../../shell/lib/stakeReads";
 import { TxStatus } from "./TxStatus";
 import { fill, stakeHint, T } from "../../../shell/quickstake/hq";
 
@@ -55,8 +56,6 @@ export function StakePanel() {
   const [stakeUsed, setStakeUsed] = useState<boolean | null>(null);
   /** The first read failed: said, never shown as "no stake". */
   const [readFailed, setReadFailed] = useState(false);
-  /** Without the count, a returning staking wallet can't be told from a new one, so nothing may be staked. */
-  const [countFailed, setCountFailed] = useState(false);
   const [claimWaits, setClaimWaits] = useState(false);
   const openTab = useOpenTab();
   const [yieldIndex, setYieldIndex] = useState<bigint>(BigInt(YIELD_INDEX_PRECISION));
@@ -68,24 +67,12 @@ export function StakePanel() {
   const [progress, setProgress] = useState<string | null>(null);
   // B19: the count comes from the server (any browser); null = still checking or the read failed,
   // which never shows green.
-  const [coveredCount, setCoveredCount] = useState<number | null>(null);
+  /** Without the count, a returning staking wallet can't be told from a new one, so nothing may be staked. */
+  const { count: coveredCount, failed: countFailed } = useCoveredCount(staker, refreshKey, countCoveredWallets);
+  const { settling, sent } = useJustStaked(staker, !!myStake || !!stakeUsed);
   const [manageOpen, setManageOpen] = useState(false);
   /** What the last withdrawal paid out to this wallet, in USDC. */
   const [took, setTook] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setCoveredCount(null);
-    setCountFailed(false);
-    if (staker) {
-      countCoveredWallets(staker)
-        .then((count) => !cancelled && setCoveredCount(count))
-        .catch(() => !cancelled && setCountFailed(true));
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [staker, refreshKey]);
 
   // Another wallet: forget the last one's stake.
   useEffect(() => {
@@ -141,7 +128,9 @@ export function StakePanel() {
     if (!client.address) throw new Error("Connect a wallet first.");
     if (!staker) throw new Error("Still loading your account. Try again in a moment.");
     try {
-      return await stakeFrom(client, staker, stakeAmount, { onStep: setProgress, signal });
+      const tx = await stakeFrom(client, staker, stakeAmount, { onStep: setProgress, signal });
+      sent();
+      return tx;
     } finally {
       setProgress(null);
       setStakeAmount("");
@@ -198,12 +187,12 @@ export function StakePanel() {
       <div>
         {claimWaits ? <ClaimWaiting onOpen={() => openTab("collect")} /> : null}
         <CoverFlow
-          pool="stellar" staker={staker} staked={staked} stakeRead={stakeUsed !== null} walletName={client.walletName ?? "your wallet"}
+          pool="stellar" staker={staker} staked={staked} stakeRead={stakeUsed !== null && !settling} walletName={client.walletName ?? "your wallet"}
           stakingWallets={[staker, client.address]} evm={POOL.evm.chain_key} max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
-          payer={quick ? client.address : null} net={PROOF_NET} poolParam={poolParam()} adapters={adapters}
+          payer={quick && known ? client.address : null} net={PROOF_NET} poolParam={poolParam()} adapters={adapters}
           onCovered={() => setRefreshKey((k) => k + 1)} error={(e) => toFriendlyError(e).message}
           lockedHint={stakeUsed ? T.claim.ended : undefined}
-          stakeStep={quickStep.step(failed ? <StakeFailedStep onRetry={() => setRefreshKey((k) => k + 1)} /> : !staked && stakeUsed ? (
+          stakeStep={quickStep.step(failed ? <StakeFailedStep onRetry={() => setRefreshKey((k) => k + 1)} /> : settling ? <StakeDoneStep title={T.start.reading} /> : !staked && stakeUsed ? (
             <StakeDoneStep title={T.claim.used} />
           ) : !staked ? (
             <StakeOpenStep
@@ -211,7 +200,7 @@ export function StakePanel() {
               range={bounds ? `${bounds.min}–${bounds.max.toLocaleString()} USDC` : " "}
               amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
               canStake={amountValid && known && (!!client.address || isPhone())} running={stakeAction.isRunning}
-              hint={stakeHint(quick, client.kind)} label={T.start.stake} onStake={() => (quick ? quickStep.open(stakeAmount) : stakeAction.dispatch())}
+              hint={stakeHint(quick && known, client.kind)} label={T.start.stake} onStake={() => (quick ? quickStep.open(stakeAmount) : stakeAction.dispatch())}
               status={<>{progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}<TxStatus action={stakeAction} /></>}
             >
               {homeUsdc !== null ? <div className="step-hint">{fill(T.start.of, { balance: (Number(homeUsdc) / 1e6).toFixed(2) })}</div> : null}
@@ -244,7 +233,7 @@ export function StakePanel() {
               <TxStatus action={withdrawAction} />
               <div className="step-warn">{blocked ?? fill(T.withdraw.ends, { gate: `${TIME_GATE_DAYS} days` })}</div>
             </StakeManageStep>
-          ), failed ? "failed" : staked || stakeUsed ? "there" : client.address && stakeUsed === null ? "reading" : "none")}
+          ), failed ? "failed" : staked || stakeUsed ? "there" : settling || (client.address && stakeUsed === null) ? "reading" : "none")}
         />
         {took ? <div className="step-hint" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
       </div>

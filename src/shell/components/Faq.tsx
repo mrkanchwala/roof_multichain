@@ -71,18 +71,18 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
         id: FAQ_ANSWER.whichWallet,
         key: "whichWallet",
         q: "Which wallet should I stake from?",
-        a: "The wallet you want covered. Your stake goes into a new staking wallet, made in your browser, and payouts and withdrawals land there. A thief who gets into your covered wallet can't touch it. Save its 12 words right after staking and add them to your wallet app: ROOF never sees them, so if you lose them, nobody can recover the stake or a payout.",
+        a: "The wallet you want covered. Your stake goes into a new payout wallet, made in your browser, and payouts and withdrawals land there. A thief who gets into your covered wallet can't touch it. Save its 12 words right after staking and add them to your wallet app: ROOF never sees them, so if you lose them, nobody can recover the stake or a payout.",
       },
       {
         id: FAQ_ANSWER.addCovered,
         key: "addCovered",
         q: "How do I add the wallets I want covered?",
-        a: "The wallet you paid from is added for you. To add more, paste their addresses after staking and approve once with your staking wallet, up to 3 wallets in all; the chain is read from each address. To show a wallet is yours, it sends a tiny amount to itself and we look for that transaction, or it needs no send if it has sent funds to your staking wallet before. You never sign a message with the covered wallet. Your staking wallet can't be one of its own covered wallets.",
+        a: "The wallet you paid from is added for you. To add more, paste their addresses after staking and approve once with your payout wallet, up to 3 wallets in all; the chain is read from each address. To show a wallet is yours, it sends a tiny amount to itself and we look for that transaction, or it needs no send if it has sent funds to your payout wallet before. You never sign a message with the covered wallet. Your payout wallet can't be one of its own covered wallets.",
       },
       {
         key: "withdraw",
         q: "Can I withdraw my stake?",
-        a: "Yes, whenever there's no claim open or waiting on it. Connect your staking wallet, not the covered one, and the money lands there. Withdrawing everything ends your cover. If you stake again, the waiting time before a claim can pay out starts over.",
+        a: "Yes, whenever there's no claim open or waiting on it. Connect your payout wallet, not the covered one, and the money lands there. Withdrawing everything ends your cover. If you stake again, the waiting time before a claim can pay out starts over.",
       },
       {
         key: "yield",
@@ -118,12 +118,12 @@ const GROUPS: { id: string; title: string; items: Item[] }[] = [
       {
         key: "payoutWhere",
         q: "Where does the payout go?",
-        a: "To your staking wallet, the one that holds your stake. Connect it to file the claim and to collect. If that wallet is on a different chain from the pool, the last step is a receive transaction you approve in your own wallet.",
+        a: "To your payout wallet, the one that holds your stake. Connect it to file the claim and to collect. If that wallet is on a different chain from the pool, the last step is a receive transaction you approve in your own wallet.",
       },
       {
         key: "afterPaid",
         q: "What happens to my stake after a claim is paid?",
-        a: "One stake covers one claim, so it's used up, even if the payout came in under the ceiling. A staking wallet that has had a claim paid can't stake again.",
+        a: "One stake covers one claim, so it's used up, even if the payout came in under the ceiling. A payout wallet that has had a claim paid can't stake again.",
       },
     ],
   },

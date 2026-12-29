@@ -52,7 +52,7 @@ describe("the flow", () => {
     ]);
     expect(rows.map((r) => r.status)).toEqual(["needs_proof", "covered", "error"]);
     expect(rowText(rows[1])).toMatch(/^Cover starts \d{1,2} \w+$/);
-    expect(rowText(rows[1], Date.now() / 1000 + 8 * 86_400)).toContain("linked to your staking wallet");
+    expect(rowText(rows[1], Date.now() / 1000 + 8 * 86_400)).toContain("linked to your payout wallet");
     expect(rowText({ ...rows[1], coveredAt: null })).toContain("Covered ✓"); // added earlier: the day isn't known
     expect(nextToProve(rows)?.wallet).toBe(EVM);
     rows = sendSeen(rows, EVM, "0xtx");
