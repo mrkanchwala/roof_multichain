@@ -99,7 +99,7 @@
   padding: 18px 20px;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   font-size: 12.5px;
   line-height: 1.65;
   overflow-x: auto;

@@ -13,10 +13,10 @@ walletconnect_project_id = "6e490c449b8bb9174ea5e04bc167f089"
 # Locked positioning lines (2026-11-16). tagline also feeds the wallet-connect description.
 [hero]
 headline = "Stake once."
-accent = "Crypto stolen? Code pays up to 15x."
+accent = "Crypto stolen? ROOF pays up to 15x automatically."
 # The ceiling the copy names (canonical blurb, founder 5 Nov: every pitch says "up to 15x").
 max_multiple = "15x"
-tagline = "Protect and earn."
+tagline = "Protect & earn"
 
 # Public scan bar (M34, B47 item 8), on the last screen of /real-or-fake since B64 (founder 23 Dec).
 # One box, the tx hash; the backend reads the chain and finds the wallet that lost. No stake button.
