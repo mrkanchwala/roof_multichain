@@ -1,7 +1,6 @@
 // Liquidity tab (F20, founder 19 Nov): "How the pool pays". One sentence with tap-to-change words,
 // the live result, a revenue line, a chart, and Settings / The math as side panels.
 import { useEffect, useRef, useState } from "react";
-import { defaults } from "../../../sim/engine/settings";
 import { HOME_PATH, LIQUIDITY_STATE_PREFIX as HASH_PREFIX } from "../lib/links";
 import { SITE } from "../lib/site";
 import { LIQ } from "./config";
@@ -30,7 +29,6 @@ import { failureBoundPct } from "./summary";
 import "./liquidity.css";
 
 const DEBOUNCE_MS = 250;
-const HEADLINE_MULTIPLE = defaults().tierA;
 
 type Menu = "rate" | "what" | "yield" | "split";
 
@@ -166,7 +164,7 @@ export default function Liquidity() {
         <div className="wrap">
           <h1>{LIQ.copy.title}</h1>
           <p className="liq-lede">
-            {SITE.hero.headline} Crypto stolen? Payouts are automatic, up to {HEADLINE_MULTIPLE}x their stake.
+            {SITE.hero.headline} {SITE.hero.accent}
           </p>
 
           <div className="liq-hero">

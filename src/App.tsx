@@ -6,6 +6,7 @@ import { PartnersSection } from "./shell/components/PartnersSection";
 import { Whitepaper } from "./shell/components/Whitepaper";
 import { Protocols } from "./shell/components/Protocols";
 import { Faq } from "./shell/components/Faq";
+import { HeroAccent } from "./shell/components/HeroAccent";
 import { SITE } from "./shell/lib/site";
 import { HOME_PATH, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
 import type { View } from "./shell/lib/links";
@@ -230,9 +231,8 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
       <section className="hero">
         <div className="wrap">
           <h1>
-            {SITE.hero.headline} <em>{SITE.hero.accent}</em>
+            {SITE.hero.headline} <em><HeroAccent /></em>
           </h1>
-          <p className="hero-tagline">{SITE.hero.tagline}</p>
         </div>
       </section>
 

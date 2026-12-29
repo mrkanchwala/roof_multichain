@@ -92,7 +92,7 @@ function Hero() {
       <h1>Theft cover inside your app</h1>
       <div className="sub-line">
         Your users stake once and cover up to {RULES.max_covered} wallets on {COVERED_CHAINS}. If crypto is
-        stolen from one of them, code pays up to {pool.max_multiple} their stake, and they collect the payout in
+        stolen from one of them, ROOF pays up to {pool.max_multiple} their stake automatically, and they collect the payout in
         your app.
       </div>
       <div className="in-cta-row">

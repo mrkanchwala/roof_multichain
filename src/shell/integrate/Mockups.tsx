@@ -17,7 +17,7 @@ function StakeScreen() {
       </div>
       <ul className="mk-list">
         <li>Covers up to {RULES.max_covered} wallets</li>
-        <li>Code pays up to {pool.max_multiple} your stake if crypto is stolen</li>
+        <li>ROOF pays up to {pool.max_multiple} your stake automatically if crypto is stolen</li>
       </ul>
       <div className="mk-btn">Stake and cover</div>
     </div>
