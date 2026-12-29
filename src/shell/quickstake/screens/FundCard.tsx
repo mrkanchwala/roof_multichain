@@ -36,7 +36,7 @@ export function FundCard({ pool, payer, phone, kept, onSend, onBack, busy, ask, 
       <div className="step-hint">{T.fund.trust}</div>
       {right ? (
         <button className="primary-action" disabled={busy || send6 === null} onClick={onSend}>
-          {fill(busy ? doing : label, { wallet: payer.name, n: ask?.n ?? 1, count, address: shortAddr(kept.covered) })}
+          {fill(busy ? doing : label, { n: ask?.n ?? 1, count, address: shortAddr(kept.covered) })}
         </button>
       ) : <><div className="step-hint">{fill(T.fund.reconnect, { address: shortAddr(kept.covered) })}</div>{phone}</>}
       {noFee ? <div className="step-warn-box">{T.fund.no_fee}</div> : null}

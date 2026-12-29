@@ -22,8 +22,8 @@ import { useTick } from "../../../shell/lib/useTick";
 import { toFriendlyError } from "../lib/friendly-error";
 import { makesNewWallet } from "../../../shell/quickstake/link";
 import { useQuickStep } from "../../../shell/quickstake/open";
-import { useWalletUsdc } from "../../../shell/quickstake/walletUsdc";
-import { isPhone } from "../../../shell/proof/phoneLinks";
+import { lowFee } from "../../../shell/quickstake/coin";
+import { useWalletPurse } from "../../../shell/quickstake/walletUsdc";
 import { LOCAL_NAME } from "../../shared/local-wallet";
 import { useOpenTab } from "../../../shell/lib/poolTab";
 import { useStakeElsewhere } from "../../../shell/components/StakeElsewhere";
@@ -65,6 +65,8 @@ export function StakePanel() {
 
   const [stakeAmount, setStakeAmount] = useState("");
   const [progress, setProgress] = useState<string | null>(null);
+  /** A withdrawal's step. Apart from the stake's: it goes on after the stake, and its box, are gone. */
+  const [homeStep, setHomeStep] = useState<string | null>(null);
   // B19: the count comes from the server (any browser); null = still checking or the read failed,
   // which never shows green.
   /** Without the count, a returning staking wallet can't be told from a new one, so nothing may be staked. */
@@ -142,9 +144,12 @@ export function StakePanel() {
         return tx;
       }
       // withdraw_home: unstake and send the USDC back over CCTP to the wallet's own chain.
-      return await relayHomeAction(client, staker, "withdraw_home", {}, setProgress);
+      const pays = myStake?.withdrawable;
+      const tx = await relayHomeAction(client, staker, "withdraw_home", {}, setHomeStep);
+      if (pays) setTook(fmtUsdc(pays));
+      return tx;
     } finally {
-      setProgress(null);
+      setHomeStep(null);
       setRefreshKey((k) => k + 1);
     }
   });
@@ -155,9 +160,9 @@ export function StakePanel() {
     if (!client.address || !staker) throw new Error("Connect a wallet first.");
     try {
       if (client.kind === "stellar") return await claimStakerYield(client, client.address);
-      return await relayHomeAction(client, staker, "claim_yield_home", {}, setProgress);
+      return await relayHomeAction(client, staker, "claim_yield_home", {}, setHomeStep);
     } finally {
-      setProgress(null);
+      setHomeStep(null);
       setRefreshKey((k) => k + 1);
     }
   });
@@ -171,7 +176,7 @@ export function StakePanel() {
   const failed = noAccount || (stakeUsed === null ? readFailed : countFailed && !staked && !stakeUsed);
   const elsewhere = useStakeElsewhere("stellar", PROOF_API_BASE,
     client.kind && client.address && client.walletName !== LOCAL_NAME && stakeUsed === false && !staked && coveredCount === 0 ? { kind: client.kind, address: client.address } : null);
-  const walletUsdc = useWalletUsdc("stellar", client.kind, myStake ? null : client.address, `${refreshKey}:${tick}`);
+  const purse = useWalletPurse("stellar", client.kind, myStake ? null : client.address, `${refreshKey}:${tick}`);
   const blocked = myStake ? withdrawBlock(myStake.claimOpen, myStake.lockedUntil) : null;
   const adapters = coverAdapters(client, staker,
     crossChain ? "Stake first: your ROOF account covers the wallets." : "Connect a wallet first.");
@@ -181,7 +186,7 @@ export function StakePanel() {
       <div>
         {claimWaits ? <ClaimWaiting onOpen={() => openTab("collect")} /> : null}
         <CoverFlow
-          pool="stellar" staker={staker} staked={staked} stakeRead={stakeUsed !== null && !settling} walletName={client.walletName ?? "your wallet"}
+          pool="stellar" staker={staker} staked={staked} stakeRead={stakeUsed !== null && !settling}
           stakingWallets={[staker, client.address]} evm={POOL.evm.chain_key} max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
           payer={quick && known ? client.address : null} net={PROOF_NET} poolParam={poolParam()} adapters={adapters}
           onCovered={() => setRefreshKey((k) => k + 1)} error={(e) => toFriendlyError(e).message}
@@ -190,10 +195,10 @@ export function StakePanel() {
             <StakeDoneStep title={T.claim.used} />
           ) : !staked ? (
             <StakeOpenStep
-              pool="stellar" connected={!!client.address} reading={!!client.address && !(stakeUsed !== null && known)} silent={client.walletName === LOCAL_NAME} elsewhere={elsewhere} has={walletUsdc}
+              pool="stellar" connected={!!client.address} reading={!!client.address && !(stakeUsed !== null && known)} silent={client.walletName === LOCAL_NAME} elsewhere={elsewhere} has={purse && purse.usdc6} low={quick && known ? lowFee(client.kind, purse) : null}
               range={bounds ? `${bounds.min}–${bounds.max.toLocaleString()} USDC` : " "}
               amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
-              canStake={amountValid && known && (!!client.address || isPhone())} running={stakeAction.isRunning}
+              canStake={amountValid && known && !!client.address} running={stakeAction.isRunning}
               hint={stakeHint(quick && known, client.kind)} label={T.start.stake} onStake={() => (quick ? quickStep.open(stakeAmount) : stakeAction.dispatch())}
               status={<>{progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}<TxStatus action={stakeAction} /></>}
             />
@@ -216,17 +221,18 @@ export function StakePanel() {
                   {takeYieldAction.isRunning ? "Sending..." : T.withdraw.yield_only}
                 </button>
               ) : null}
-              <TxStatus action={takeYieldAction} />
               <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={!!blocked || withdrawAction.isRunning}
                 onClick={() => withdrawAction.dispatch()}>
                 {withdrawAction.isRunning ? "Withdrawing..." : T.withdraw.all}
               </button>
-              {progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}
-              <TxStatus action={withdrawAction} />
               <div className="step-warn">{blocked ?? fill(T.withdraw.ends, { gate: `${TIME_GATE_DAYS} days` })}</div>
             </StakeManageStep>
           ), failed ? "failed" : staked || stakeUsed ? "there" : settling || (client.address && stakeUsed === null) ? "reading" : "none")}
         />
+        {/* Outside the stake's box: that closes as soon as the pool has paid out, and a signature may still be due. */}
+        {homeStep ? <div className="step-warn-box" role="status">{homeStep}</div> : null}
+        <TxStatus action={takeYieldAction} />
+        <TxStatus action={withdrawAction} />
         {took ? <div className="step-hint" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
       </div>
 

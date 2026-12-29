@@ -3,32 +3,18 @@
 import type { LocalKind, LocalWallet } from "../../chains/shared/local-wallet";
 import { needAccount } from "../../chains/shared/evm-wallet";
 import { sleep } from "../../chains/shared/poll";
-import { units } from "./amounts";
 import { Q } from "./hq";
 import { balances } from "./fund/balances";
-import { ethereumFees, hasPending, sendEth, sendEthUsdc } from "./fund/ethereum";
+import { hasPending, sendEth, sendEthUsdc } from "./fund/ethereum";
 import { buildSolanaFunding, submitSolanaFunding } from "./fund/solana";
 import { buildStellarFunding, needSignatureOf, submitStellarFunding } from "./fund/stellar";
-import type { FundNet, FundOrder, Purse } from "./fund/types";
+import { purse } from "./fund/purse";
+import type { FundOrder } from "./fund/types";
 import type { Payer, QuickPool } from "./pool";
 import { whileBehind } from "./retry";
 import { walletOf } from "./signer";
 import * as keys from "./keys";
 import type { Kept } from "./keys";
-
-const COIN_DECIMALS = { solana: 9, stellar: 7 } as const;
-
-/** The fee money sent along, and what the paying wallet must keep for its own fee. */
-export async function fees(net: FundNet, kind: LocalKind): Promise<{ fee: bigint; keep: bigint }> {
-  if (kind === "evm") return ethereumFees(net.evm);
-  const [fee, keep] = kind === "solana" ? [Q.fees.solana_sol, Q.fees.keep_solana_sol] : [Q.fees.stellar_xlm, Q.fees.keep_stellar_xlm];
-  return { fee: units(fee, COIN_DECIMALS[kind]), keep: units(keep, COIN_DECIMALS[kind]) };
-}
-
-export async function purse(net: FundNet, kind: LocalKind, address: string): Promise<Purse> {
-  const [has, f] = await Promise.all([balances(net, kind, address), fees(net, kind)]);
-  return { ...has, fee: f.fee, coinNeeded: f.fee + f.keep };
-}
 
 /** Has the new wallet made and kept in this browser, BEFORE any money may move. A browser that can't keep it stops
  *  here, with nothing sent. */

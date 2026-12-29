@@ -93,6 +93,10 @@ const ACTION_HINTS: Record<string, string> = {
   // The pool refused the relayer's send (B52, 18 Dec): never "network busy". A named program error
   // is matched in special(); anything else is our fault, not the network's.
   BROADCAST_FAILED: OUR_SIDE,
+  DEPOSIT_HELD: "Your USDC crossed the bridge, but the pool didn't take it. It's safe in your ROOF account: send it home from this page.",
+  DEPOSIT_FAILED: "Your USDC crossed the bridge but couldn't be added to the pool. It's safe. Message the ROOF team and we'll finish it.",
+  DEPOSIT_EXPIRED: "Circle never confirmed this transfer. If the USDC left your wallet, message the ROOF team.",
+  DEPOSIT_SLOW: "Your transfer is taking longer than usual. It carries on by itself. Check back in a few minutes and don't send it again.",
   "Pool not available": `The pool is being updated. ${TRY_LATER}`,
   "another cluster": OUR_SIDE,
 };

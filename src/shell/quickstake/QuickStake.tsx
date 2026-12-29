@@ -1,6 +1,6 @@
 // Quick stake (B66) inside step 1 of the Stake tab: amount → payout wallet in the user's app → approve → staked, then
 // the pool's own step 1 with the new wallet already open. It holds a new wallet's key, so the main page loads it only when a stake starts (load.ts).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { fill, T } from "./hq";
 import { linked, withLink } from "./phoneLink";
@@ -51,7 +51,7 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
   const waiting = stake === "reading" || (stake === "none" && justStaked);
   useEffect(() => { if (stake === "there") stakeSeen(); }, [stake, stakeSeen]);
   useEffect(() => { if (justStaked) setAmount(""); }, [justStaked]); // staked: the next stake starts from an empty box
-  const phone = phoneWalletsShown() ? <PhoneWallets pool={pool} amount={amount} /> : null;
+  const phone = phoneWalletsShown(pool) ? <PhoneWallets pool={pool} amount={amount} /> : null;
   const staked = kept?.stage === "staked" || kept?.stage === "added";
   /** The user's own app has it and the stake is in: a new stake may start. */
   const settled = !!kept && inUsersApp(kept);
@@ -73,11 +73,11 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
     // A wallet made for an earlier try that never got money: the amount just typed counts, not the old one. A
     // wallet already saved in the user's own app is finished with: this is a new stake.
     const free = !kept || kept.stage === "made" || settled;
-    if (kept && q.uncovered && !mine) return <WorkCard bridged={kept.kind !== pool.native} step={T.work.adding} problem={q.problem} onRetry={() => void q.finish(kept)} />;
+    if (kept && q.uncovered && !mine) return <WorkCard bridged={kept.kind !== pool.native} sent={false} step={T.work.adding} problem={q.problem} onRetry={() => void q.finish(kept)} />;
     if (another && free) return own;
     if (fresh && free) return start(!q.problem); // a start that failed waits for the user: never again by itself
     if (kept && !staked) {
-      if (kept.stage === "funded") return <WorkCard bridged={kept.kind !== pool.native} step={q.step} problem={q.problem} onRetry={() => void q.finish(kept)} />;
+      if (kept.stage === "funded") return <WorkCard bridged={kept.kind !== pool.native} sent={!!kept.burnTx} step={q.step} problem={q.problem} onRetry={() => void q.finish(kept)} />;
       if (kept.stage === "made" && !kept.imported) return <ImportCard kept={kept} busy={q.busy} problem={q.problem} onImported={() => void q.imported()} onBack={() => void q.again()} />;
       return <FundCard pool={pool} payer={payer} phone={phone} kept={kept} busy={q.busy} ask={q.ask} problem={q.problem} onSend={() => void q.send()} onBack={() => void q.again()} />;
     }
@@ -111,5 +111,14 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
     return start(false);
   };
 
-  return <div className="quick-page">{body()}</div>;
+  // The import screen is long and the approve screen short: on a phone the page would stay below the new one.
+  const top = useRef<HTMLDivElement>(null);
+  const approving = !!kept?.imported && kept.stage === "made";
+  const was = useRef(approving);
+  useEffect(() => {
+    if (approving && !was.current) top.current?.scrollIntoView({ block: "center" });
+    was.current = approving;
+  }, [approving]);
+
+  return <div className="quick-page" ref={top}>{body()}</div>;
 }

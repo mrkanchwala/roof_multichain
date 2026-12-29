@@ -14,7 +14,8 @@ import { usePool } from "../lib/usePool";
 import { toFriendlyError } from "../lib/friendly-error";
 import { makesNewWallet } from "../../../shell/quickstake/link";
 import { useQuickStep } from "../../../shell/quickstake/open";
-import { useWalletUsdc } from "../../../shell/quickstake/walletUsdc";
+import { lowFee } from "../../../shell/quickstake/coin";
+import { useWalletPurse } from "../../../shell/quickstake/walletUsdc";
 import { isPhone } from "../../../shell/proof/phoneLinks";
 import { LOCAL_NAME } from "../../shared/local-wallet";
 import { useOpenTab } from "../../../shell/lib/poolTab";
@@ -99,7 +100,7 @@ export function StakePanel() {
   const failed = !!staker && (stakeRead ? countFailed && !myStake : readFailed || (poolDown && !pool));
   const elsewhere = useStakeElsewhere("solana", POOL.apiBase,
     client.kind && client.address && client.walletName !== LOCAL_NAME && stakeRead && !myStake && coveredCount === 0 ? { kind: client.kind, address: client.address } : null);
-  const walletUsdc = useWalletUsdc("solana", client.kind, myStake ? null : client.address, refreshKey);
+  const purse = useWalletPurse("solana", client.kind, myStake ? null : client.address, refreshKey);
   const lockedTo = Number(myStake?.penalty_locked_until ?? 0n);
   const blocked = myStake
     ? withdrawBlock(!!(myStake.active_claim ?? myStake.reserved_claim), lockedTo > now ? new Date(lockedTo * 1000) : null) : null;
@@ -135,11 +136,10 @@ export function StakePanel() {
     const pays = (withdrawUnits ?? 0n) + (myStake?.yieldOwed ?? 0n);
     const r = await quiet(withdraw(act(), withdrawUnits ?? 0n)).finally(done);
     setWithdrawAmount("");
-    if (!home) setTook(fmtUsdc(pays));
+    setTook(fmtUsdc(pays));
     return r;
   });
   const takeYieldAction = useAction(() => quiet(claimYield(act())).finally(done));
-  const running = (label: string) => (home && step ? step : label);
 
   const ratios = pool ? tierRatios(pool, myStake) : null;
 
@@ -148,14 +148,14 @@ export function StakePanel() {
       <div>
         {claimWaits ? <ClaimWaiting onOpen={() => openTab("collect")} /> : null}
         <CoverFlow
-          pool="solana" staker={staker} staked={live} stakeRead={stakeRead && !settling} walletName={client.walletName ?? "your wallet"}
+          pool="solana" staker={staker} staked={live} stakeRead={stakeRead && !settling}
           stakingWallets={[...new Set([client.address, staker])]} evm="sepolia" max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
           payer={quick && known ? client.address : null} net={PROOF_NET} poolParam={poolParam()}
           adapters={coverAdapters(client, staker)} onCovered={done} error={(e) => toFriendlyError(e).message}
           lockedHint={myStake?.forfeited ? T.claim.ended : undefined}
           stakeStep={quickStep.step(failed ? <StakeFailedStep onRetry={() => setRefreshKey((k) => k + 1)} /> : settling ? <StakeReadingStep /> : !myStake ? (
             <StakeOpenStep
-              pool="solana" connected={!!client.address} reading={!!client.address && !(stakeRead && known)} silent={client.walletName === LOCAL_NAME} elsewhere={elsewhere} has={walletUsdc}
+              pool="solana" connected={!!client.address} reading={!!client.address && !(stakeRead && known)} silent={client.walletName === LOCAL_NAME} elsewhere={elsewhere} has={purse && purse.usdc6} low={quick && known ? lowFee(client.kind, purse) : null}
               range={bounds ? `${fromUnits(bounds.min, USDC_DECIMALS)}–${fromUnits(bounds.max, USDC_DECIMALS)} USDC` : " "}
               amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
               canStake={amountValid && known && (!!client.address || isPhone()) && !(quick && overflow > 0n)} running={stakeAction.isRunning}
@@ -191,20 +191,22 @@ export function StakePanel() {
               </div>
               {myStake.yieldOwed > 0n ? (
                 <button className="secondary-action cover-main" disabled={takeYieldAction.isRunning} onClick={() => takeYieldAction.dispatch()}>
-                  {takeYieldAction.isRunning ? running("Sending...") : T.withdraw.yield_only}
+                  {takeYieldAction.isRunning ? "Sending..." : T.withdraw.yield_only}
                 </button>
               ) : null}
-              <TxStatus action={takeYieldAction} />
               <button className="secondary-action cover-main" disabled={!!blocked || !!withdrawProblem || withdrawAction.isRunning} onClick={() => withdrawAction.dispatch()}>
-                {withdrawAction.isRunning ? running("Withdrawing...") : T.withdraw.button}
+                {withdrawAction.isRunning ? "Withdrawing..." : T.withdraw.button}
               </button>
-              <TxStatus action={withdrawAction} />
               <div className="step-warn">
                 {blocked ? `${blocked} ` : ""}{fill(T.withdraw.ends, { gate: pool ? fmtDuration(timeGateSecs(pool, null)) : "" })}
               </div>
             </StakeManageStep>
           ), failed ? "failed" : myStake ? "there" : settling || (client.address && !stakeRead) ? "reading" : "none")}
         />
+        {/* Outside the stake's box: that closes as soon as the pool has paid out, and a signature may still be due. */}
+        {home && step && (withdrawAction.isRunning || takeYieldAction.isRunning) ? <div className="step-warn-box" role="status">{step}</div> : null}
+        <TxStatus action={takeYieldAction} />
+        <TxStatus action={withdrawAction} />
         {took ? <div className="step-hint" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
         <HeldHome client={client} owner={owner} pool={pool} mode="stake" refreshKey={refreshKey} onDone={done} />
       </div>

@@ -103,12 +103,17 @@ export async function needEthToReceive(net: EvmNet, owner: string): Promise<void
   throw new Error(`Your wallet needs about ${feeText(need, ETH_DECIMALS)} ETH for the network fee to receive this. Nothing was sent. Add ETH to ${owner} on Ethereum, then try again.`);
 }
 
+/** Circle's id of one transfer, from its v2 message header: each can be received once. */
+export const messageNonce = (message: string): Hex => `0x${message.replace(/^0x/, "").slice(12 * 2, 44 * 2)}`;
+
+/** Whether a transfer home already reached Ethereum. */
+export const evmReceived = async (net: EvmNet, message: string): Promise<boolean> =>
+  (await evmClientFor(net).readContract({
+    address: net.messageTransmitter, abi: TRANSMITTER, functionName: "usedNonces", args: [messageNonce(message)] })) !== 0n;
+
 /** Finish a transfer home on Ethereum in the connected wallet (it pays the gas). */
 export async function evmReceive(net: EvmNet, sender: EvmSender, message: string, attestation: string): Promise<string> {
-  const nonce = ("0x" + message.slice(2 + 12 * 2, 2 + 44 * 2)) as Hex;
-  const used = await evmClientFor(net).readContract({
-    address: net.messageTransmitter, abi: TRANSMITTER, functionName: "usedNonces", args: [nonce] });
-  if (used !== 0n) return "Done. Your USDC was already delivered to your wallet.";
+  if (await evmReceived(net, message)) return "Done. Your USDC was already delivered to your wallet.";
   return evmSend(net, sender, net.messageTransmitter, encodeFunctionData({
     abi: TRANSMITTER, functionName: "receiveMessage", args: [message as Hex, attestation as Hex] }));
 }

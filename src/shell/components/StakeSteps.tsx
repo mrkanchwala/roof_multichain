@@ -36,7 +36,7 @@ export function coverStatus(staked: boolean, count: number | null, max: number):
   return { text: fill(T.cover.added, { n: String(count), max: String(max) }), cls: "ok" };
 }
 
-export function StakeOpenStep({ pool, range, amount, setAmount, unit, canStake, running, label, onStake, status, hint, connected, reading, silent, elsewhere, has, children }: {
+export function StakeOpenStep({ pool, range, amount, setAmount, unit, canStake, running, label, onStake, status, hint, connected, reading, silent, elsewhere, has, low, children }: {
   /** The pool's id: the box says which pool this is. */
   pool: string;
   range: string; amount: string; setAmount: (v: string) => void; unit: string; canStake: boolean; running: boolean;
@@ -51,9 +51,11 @@ export function StakeOpenStep({ pool, range, amount, setAmount, unit, canStake, 
   elsewhere: Elsewhere;
   /** USDC in the connected wallet (6 decimals); null = not known. */
   has: bigint | null;
+  /** Too little fee money in this wallet, in words; null = enough, or not known. */
+  low: string | null;
 }) {
   const covered = !!elsewhere && "covered" in elsewhere;
-  const guide = !connected ? T.guide.connect : running ? (silent ? null : T.guide.approve) : reading || elsewhere ? null : T.guide.stake;
+  const guide = !connected ? T.guide.connect : running ? (silent ? null : T.guide.approve) : reading || elsewhere || low ? null : T.guide.stake;
   return (
     <div className="step active">
       <div className="step-h">
@@ -67,7 +69,8 @@ export function StakeOpenStep({ pool, range, amount, setAmount, unit, canStake, 
         <span className="unit">{unit}</span>
       </div>
       {has !== null ? <div className="step-hint">{fill(T.start.of, { balance: fromUnits(has, USDC_DECIMALS) })}</div> : null}
-      <button className="primary-action" disabled={!canStake || reading || covered || running} onClick={onStake}>
+      {low ? <div className="step-warn-box">{low}</div> : null}
+      <button className="primary-action" disabled={!canStake || !!low || reading || covered || running} onClick={onStake}>
         {running ? "Staking..." : label}
       </button>
       {status}

@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import { fill, T } from "../quickstake/hq";
+import { T } from "../quickstake/hq";
 import { useTick } from "../lib/useTick";
 import { Guide, useGuideHeld, useSaveMark } from "../components/Guide";
 import { coverStatus, shortAddr } from "../components/StakeSteps";
@@ -36,7 +36,6 @@ type Props = {
   /** Step 1's body: each pool's own stake / manage screens. */
   stakeStep: ReactNode;
   /** The staking wallet's name, for "Approve in Freighter". */
-  walletName: string;
   stakingWallets: readonly (string | null | undefined)[];
   evm: EvmKey;
   max: number;
@@ -185,7 +184,7 @@ export function CoverFlow(p: Props) {
             {pending.length > 0 || text.trim() ? (
               // Keeps the focus in the box: leaving it adds a row, which moved this button from under the click (B66 Run 1).
               <button className="primary-action cover-main" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={approve}>
-                {busy ? fill(T.cover.approve, { wallet: p.walletName }) : T.cover.add}
+                {busy ? T.cover.approve : T.cover.add}
               </button>
             ) : null}
             {msg ? <div className="tx-status msg cover-msg"><div>{msg}</div></div> : null}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { privateKeyOf, addressOf } from "./sign";
-import { compare } from "./imported";
+import { compare, enough } from "./imported";
 import { newWords } from "./words";
 
 const MIN = 4;
@@ -23,4 +23,12 @@ describe.each(["solana", "stellar", "evm"] as const)("the end of a %s address", 
     const a = await addressOf(kind, words);
     for (const typed of [words, words.replaceAll(" ", "\n"), words.split(" ").slice(0, 2).join(" "), await privateKeyOf(kind, words)]) expect(compare(typed, a, MIN)).toBe("secret");
   });
+});
+
+it("a whole address of another wallet is wrong, never a secret, whatever its length", () => {
+  const [short, long] = ["7".repeat(43), "8".repeat(44)];
+  expect([compare(long, short, MIN), compare(short, long, MIN), compare("0x" + "a".repeat(64), short, MIN)]).toEqual(["wrong", "wrong", "secret"]);
+});
+it("Check waits for enough characters", () => {
+  expect(["", "abc", "7xKX…gAs", "abcd", "7xKX…gAsU"].map((t) => enough(t, MIN))).toEqual([false, false, false, true, true]);
 });

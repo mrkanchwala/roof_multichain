@@ -1,0 +1,45 @@
+// @vitest-environment happy-dom
+// The panel asks the server for transfers on connect, and only offers one the chain says hasn't arrived.
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { UnfinishedHome } from "./UnfinishedHome";
+
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+let root: Root;
+const page = () => document.body.textContent ?? "";
+const finish = vi.fn(async () => "ok");
+const arrived = { here: true, ready: false, early: null } as Record<string, boolean | null>;
+const look = async (tx: string) => arrived[tx];
+
+async function show(txs: string[], address = "0xA") {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ txs }))));
+  await act(async () => {
+    root.render(<UnfinishedHome pool="stellar" address={address} api="" arrived={look} finish={finish} say={String} />);
+    await new Promise((r) => setTimeout(r, 30));
+  });
+}
+beforeEach(() => {
+  localStorage.clear();
+  document.body.innerHTML = "<div id=r></div>";
+  root = createRoot(document.getElementById("r")!);
+});
+afterEach(() => act(() => root.unmount()));
+
+it("offers one that is ready, receives it, and never offers it again", async () => {
+  await show(["ready"], "0x1");
+  expect(page()).toContain("Receive my USDC");
+  await act(async () => { document.querySelector("button")!.click(); await new Promise((r) => setTimeout(r, 10)); });
+  expect(finish).toHaveBeenCalledWith("ready", expect.anything());
+});
+it("says nothing about one that arrived, or that Circle hasn't confirmed", async () => {
+  await show(["here", "early"], "0x2");
+  expect(page()).toBe("");
+});
+it("a hidden one stays hidden", async () => {
+  await show(["ready"], "0x3");
+  await act(async () => [...document.querySelectorAll("button")].at(-1)!.click());
+  await show(["ready"], "0x3");
+  expect(page()).toBe("");
+});

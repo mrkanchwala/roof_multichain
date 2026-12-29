@@ -21,6 +21,12 @@ export function units(text: string, decimals: number): bigint {
   return n;
 }
 
+/** What a wallet holds, short enough to read (3 digits that count), rounded DOWN: never more than is there. */
+export function heldText(n: bigint, decimals: number): string {
+  const step = 10n ** BigInt(Math.max(0, n.toString().length - 3));
+  return fromUnits((n / step) * step, decimals);
+}
+
 /** A fee amount short enough to read (3 digits that count), rounded UP: never less than what is needed, never "0.000000". */
 export function feeText(n: bigint, decimals: number): string {
   const step = 10n ** BigInt(Math.max(0, n.toString().length - 3));

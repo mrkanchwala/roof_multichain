@@ -11,7 +11,7 @@ import type { SaveMark } from "../components/Guide";
 import { CoverFlow } from "./CoverFlow";
 
 const flow = (o: object) => <CoverFlow {...({
-  pool: "stellar", staker: "G", staked: true, stakeRead: true, stakeStep: null, walletName: "W", stakingWallets: [], evm: "eth", max: 3,
+  pool: "stellar", staker: "G", staked: true, stakeRead: true, stakeStep: null, stakingWallets: [], evm: "eth", max: 3,
   coveredCount: 3, net: {}, poolParam: null, adapters: {}, onCovered: () => {}, error: String, ...o,
 } as unknown as Parameters<typeof CoverFlow>[0])} />;
 const show = (o: object) => renderToStaticMarkup(flow(o));

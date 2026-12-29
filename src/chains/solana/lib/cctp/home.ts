@@ -6,11 +6,11 @@
 import { POOL } from "../pool";
 import { fetchAccount } from "../program";
 import { pollJson } from "../../../../shell/lib/http";
-import { finishing } from "../../../../shell/lib/pendingHome";
-import { evmReceive, needEthToReceive } from "../../../shared/evm-cctp";
+import { finishing, sentHome } from "../../../../shell/lib/pendingHome";
+import { evmReceive, evmReceived, messageNonce, needEthToReceive } from "../../../shared/evm-cctp";
 import type { EvmSender } from "../../../shared/evm-cctp";
 import { sleep } from "../../../shared/poll";
-import { EVM_NET, receiveOnStellar } from "./burn";
+import { EVM_NET, receiveOnStellar, receivedOnStellar } from "./burn";
 import type { StellarSender } from "./burn";
 import { DOMAIN, heldAddress } from "./addresses";
 import { relayAction } from "./relay";
@@ -36,11 +36,23 @@ export type HomeSender = { evm: EvmSender } | { stellar: StellarSender };
 
 type HomeMessage = { status: string; destination_domain?: number; message?: string; attestation?: string };
 
+async function homeMessage(homeTx: string): Promise<Required<HomeMessage> | null> {
+  const r = await pollJson<HomeMessage>(`${POOL.apiBase}/relay/home`, { tx_signature: homeTx });
+  return r?.status === "ready" && r.message && r.attestation ? (r as Required<HomeMessage>) : null;
+}
+
+/** Whether a transfer home is in the owner's wallet; null while Circle hasn't confirmed it. */
+export async function homeArrived(homeTx: string): Promise<boolean | null> {
+  const m = await homeMessage(homeTx);
+  if (!m) return null;
+  return m.destination_domain === DOMAIN.stellar ? receivedOnStellar(messageNonce(m.message)) : evmReceived(EVM_NET, m.message);
+}
+
 async function waitHomeMessage(homeTx: string, onWait?: (m: string) => void): Promise<Required<HomeMessage>> {
   const deadline = Date.now() + HOME_WAIT_MS;
   while (Date.now() < deadline) {
-    const r = await pollJson<HomeMessage>(`${POOL.apiBase}/relay/home`, { tx_signature: homeTx });
-    if (r?.status === "ready" && r.message && r.attestation) return r as Required<HomeMessage>;
+    const m = await homeMessage(homeTx);
+    if (m) return m;
     onWait?.(WAIT_TEXT);
     await sleep(HOME_POLL_MS);
   }
@@ -77,7 +89,8 @@ export async function sendHome(owner: HomeSigner, sender: HomeSender, mode: Mode
   first = 1): Promise<string> {
   const total = first - 1 + HOME_SIGNATURES;
   if (first === 1) onWait?.(`${signatureOf(1, total)}: sign to send the USDC home.`);
-  const r = await relayAction(owner, "send_home", mode);
+  const around = await sentHome({ pool: "solana", address: owner.address, api: POOL.apiBase });
+  const r = await relayAction(owner, "send_home", mode, {}, around);
   if (!r.home_tx) throw new Error("The transfer home didn't start. Your money is safe in your pool account. Try again.");
   return finishHome(sender, r.home_tx, onWait, total, total);
 }

@@ -28,8 +28,8 @@ beforeEach(async () => {
 });
 
 it("says what is wrong and marks nothing, then takes the right one and tells roof.money only", async () => {
-  await press("abc");
-  expect(document.body.textContent).toContain(`last ${Q.import.min_chars}`);
+  await press("a".repeat(Q.import.min_chars - 1));
+  expect([document.querySelector("button")!.disabled, said.mock.calls.length]).toEqual([true, 0]);
   await press("zzzzz");
   expect(document.body.textContent).toContain(T.import.wrong);
   expect([await imported(), said.mock.calls.length]).toEqual([undefined, 0]);

@@ -79,6 +79,12 @@ export const receiveOnStellar = (sender: StellarSender, message: string, attesta
   STELLAR_NET.invokeContract(POOL.stellarForwarder, "mint_and_forward", [bytes(fromHex(message)), bytes(fromHex(attestation))],
     sender.address, sender.sign);
 
+/** Whether a transfer home already reached Stellar. */
+export async function receivedOnStellar(nonce: string): Promise<boolean> {
+  const transmitter = await STELLAR_NET.readContract<string>(POOL.stellarForwarder, "get_message_transmitter", []);
+  return STELLAR_NET.readContract<boolean>(String(transmitter), "is_nonce_used", [bytes(fromHex(nonce))]);
+}
+
 /** Circle's minimum fee on a Stellar burn, in 6-decimal USDC (rounded up). */
 async function stellarFee6(burn6: bigint, from: string): Promise<bigint> {
   const fee = BigInt(await STELLAR_NET.readContract<bigint>(POOL.stellarTokenMessenger, "get_min_fee_amount",

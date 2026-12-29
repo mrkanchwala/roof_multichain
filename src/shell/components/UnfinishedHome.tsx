@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { forgetHome, useWaitingHome } from "../lib/pendingHome";
+import { forgetHome, useHomeWatch, useWaitingHome } from "../lib/pendingHome";
 
 /** Money on its way home that still needs the wallet's last signature (B66 review F9). Nothing when there is none. */
-export function UnfinishedHome({ pool, address, finish, say }: {
-  pool: string; address: string | null;
+export function UnfinishedHome({ pool, address, api, arrived, finish, say }: {
+  pool: string; address: string | null; api: string; arrived: (tx: string) => Promise<boolean | null>;
   finish: (tx: string, onStep: (m: string) => void) => Promise<unknown>; say: (e: unknown) => string;
 }) {
+  useHomeWatch({ pool, address: address ?? "", api }, arrived);
   const tx = useWaitingHome(pool, address);
   const [step, setStep] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

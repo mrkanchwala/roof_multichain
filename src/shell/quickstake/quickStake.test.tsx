@@ -16,9 +16,10 @@ vi.mock("./keys", () => import("../../keys/testkit"));
 vi.mock("../../chains/otherStake", () => ({ otherPoolWithStake: async () => null }));
 
 const purse = vi.hoisted(() => vi.fn());
+vi.mock("./fund/purse", () => ({ purse }));
 vi.mock("./flow", async (real) => {
   const flow = await real<typeof import("./flow")>();
-  return { ...flow, purse, fund: vi.fn(flow.fund) };
+  return { ...flow, fund: vi.fn(flow.fund) };
 });
 
 import { LOCAL_NAME } from "../../chains/shared/local-wallet";
@@ -291,7 +292,7 @@ describe("the payout wallet goes into the user's app before any money moves", ()
     await until(() => page().includes(T.fund.checking));
     expect(page()).not.toMatch(/approve in/i);
     await act(async () => step());
-    await until(() => page().includes("Approve in Phantom"));
+    await until(() => page().includes(T.fund.busy));
     expect(page()).toContain(T.guide.approve);
     await act(async () => answer());
     await until(() => page().includes(T.fund.sending));

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { LOCAL_NAME } from "../../../chains/shared/local-wallet";
-import type { LocalKind } from "../../../chains/shared/local-wallet";
 import { Guide } from "../../components/Guide";
 import { ElsewhereLine, useStakeElsewhere } from "../../components/StakeElsewhere";
-import { feeText, fromUnits, toUnits, USDC_DECIMALS } from "../amounts";
-import { purse } from "../flow";
+import { fromUnits, toUnits, USDC_DECIMALS } from "../amounts";
+import { coinWords } from "../coin";
+import { purse } from "../fund/purse";
 import type { Purse } from "../fund/types";
 import { fill, Q, stakeHint, T } from "../hq";
 import type { Payer, QuickPool } from "../pool";
@@ -13,9 +13,6 @@ import { useUntilRead } from "../useUntilRead";
 import { OpenCard } from "./OpenCard";
 import { StepOne } from "./StepOne";
 
-const COIN: Record<LocalKind, { name: string; decimals: number }> = {
-  solana: { name: "SOL", decimals: 9 }, stellar: { name: "XLM", decimals: 7 }, evm: { name: "ETH", decimals: 18 },
-};
 const usd = (n: bigint) => fromUnits(n, USDC_DECIMALS);
 
 /** Screen 1: the amount. Everything that could stop the stake is checked here, before a wallet is made. */
@@ -48,7 +45,6 @@ export function StartCard({ pool, payer, phone, amount, setAmount, onStart, busy
 
   const amount6 = toUnits(amount, USDC_DECIMALS);
   const inRange = !!bounds && amount6 !== null && amount6 >= bounds.min6 && amount6 <= bounds.max6;
-  const coin = kind ? COIN[kind] : null;
   // What really leaves this wallet: Circle's bridge fee on top when it stakes from another chain.
   const { value: send6, failed: noFee } = useUntilRead(useCallback(
     async () => (kind && address && inRange && amount6 !== null ? pool.toSend({ kind, address }, amount6) : null), [pool, kind, address, inRange, amount6]));
@@ -78,8 +74,8 @@ export function StartCard({ pool, payer, phone, amount, setAmount, onStart, busy
       {noPool ? <div className="step-warn-box">{T.start.no_pool}</div> : null}
       {address && !has && unread ? <div className="step-warn-box">{T.start.unread}</div> : null}
       {noFee ? <div className="step-warn-box">{T.fund.no_fee}</div> : null}
-      {low && has && coin ? (
-        <div className="step-warn-box">{fill(need6 > (amount6 ?? 0n) ? T.start.low_bridge : T.start.low, { usdc: usd(need6), fee: feeText(has.coinNeeded, coin.decimals), coin: coin.name })}</div>
+      {low && has && kind ? (
+        <div className="step-warn-box">{fill(need6 > (amount6 ?? 0n) ? T.start.low_bridge : T.start.low, { usdc: usd(need6), has_usdc: usd(has.usdc6), ...coinWords(kind, has) })}</div>
       ) : null}
       {address ? (
         <button className="primary-action" disabled={!ok} onClick={() => onStart(amount6 ?? 0n)}>{T.start.stake}</button>
