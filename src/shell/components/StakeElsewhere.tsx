@@ -14,10 +14,21 @@ export type Elsewhere = { covered: true } | { pool: string } | null;
 // over a reload. Not for long, as a wallet becomes covered by the stake it just paid for. Staking itself always asks again.
 const KEEP_MS = 10 * 60_000;
 const FREE = "roof-not-covered:";
+/** An Ethereum address comes in two spellings, one per visit: the same wallet. */
+const freeKey = (apiBase: string, address: string) => `${FREE}${apiBase}:${address.startsWith("0x") ? address.toLowerCase() : address}`;
+
+/** `address` just paid for a stake, which covers it: the kept "not covered" is over. */
+export function forgetFree(apiBase: string, address: string): void {
+  try {
+    sessionStorage.removeItem(freeKey(apiBase, address));
+  } catch {
+    // no storage: nothing was kept
+  }
+}
 
 /** True when `address` may still be covered by someone (so: not covered now). A failed check counts as true. */
 export async function askFree(apiBase: string, address: string, now = Date.now()): Promise<boolean> {
-  const key = `${FREE}${apiBase}:${address}`;
+  const key = freeKey(apiBase, address);
   try {
     if (now - Number(sessionStorage.getItem(key) ?? 0) < KEEP_MS) return true;
   } catch {

@@ -16,7 +16,10 @@ vi.mock("./keys", () => import("../../keys/testkit"));
 vi.mock("../../chains/otherStake", () => ({ otherPoolWithStake: async () => null }));
 
 const purse = vi.hoisted(() => vi.fn());
-vi.mock("./flow", async (real) => ({ ...(await real<object>()), purse }));
+vi.mock("./flow", async (real) => {
+  const flow = await real<typeof import("./flow")>();
+  return { ...flow, purse, fund: vi.fn(flow.fund) };
+});
 
 import { LOCAL_NAME } from "../../chains/shared/local-wallet";
 import type { LocalWallet } from "../../chains/shared/local-wallet";
@@ -43,7 +46,7 @@ const walletFromWords = async (_: "solana", words: string) => {
 const as = (w: LocalWallet, address = w.address) => ({ kind: "solana", address, name: "Phantom", adopt: () => {},
   signMessage: (m: string) => w.signMessage(new TextEncoder().encode(m)) }) as unknown as Payer;
 const pool = (payer: Payer, more: Partial<QuickPool> = {}) => ({ id: "solana", net: { stellar: { passphrase: "x" } },
-  usePayer: () => payer, bounds: async () => ({ min6: 1n, max6: 2n, gateDays: 90 }), friendly: (e: Error) => ({ message: e.message }), ...more }) as unknown as QuickPool;
+  usePayer: () => payer, toSend: async (_: unknown, n: bigint) => n, bounds: async () => ({ min6: 1n, max6: 2n, gateDays: 90 }), friendly: (e: Error) => ({ message: e.message }), ...more }) as unknown as QuickPool;
 
 let root: Root;
 const page = () => document.body.textContent ?? "";
@@ -187,6 +190,7 @@ it("right after staking, a network that still says 'no stake' never brings the e
   const p = pool({ ...as(own), name: LOCAL_NAME }, { native: "solana", isStaked: async () => true, addCovered: async () => true });
   await show(p, "", "none");
   await until(() => page().includes(T.start.reading));
+  expect(page()).not.toContain("✓"); // not known yet
   expect(page()).not.toContain("the pool's step");
   await show(p, "", "there");
   await until(() => page().includes("the pool's step"));
@@ -249,6 +253,51 @@ describe("the payout wallet goes into the user's app before any money moves", ()
     await show(pool({ kind: null, address: null, name: null } as unknown as Payer, START), "", "none");
     await until(() => page().includes(T.guide.connect));
     expect(document.querySelector<HTMLButtonElement>(".primary-action")).toMatchObject({ textContent: T.start.stake, disabled: true });
+  });
+  it("the bridge fee counts before anything is made: 20 of 20 USDC is not enough for a stake that sends 20.002", async () => {
+    purse.mockResolvedValue({ usdc6: 20_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
+    const canAdd = vi.fn(async () => true);
+    await show(pool(payer(), { ...START, canAdd, toSend: async () => 20_002_000n }), "20", "none");
+    await until(() => page().includes("You need 20.002 USDC (bridge fee included)"));
+    expect(document.querySelector<HTMLButtonElement>(".primary-action")!.disabled).toBe(true);
+    expect([canAdd.mock.calls.length, await vault.kept("solana")]).toEqual([0, null]);
+    purse.mockResolvedValue({ usdc6: 20_002_000n, coin: 10n ** 12n, coinNeeded: 1n }); // the fee was added: goes on by itself
+    await until(() => page().includes(T.import.title));
+  });
+  it("a bridge fee that can't be read stops the start aloud", async () => {
+    purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
+    await show(pool(payer(), { ...START, toSend: async () => { throw new Error("down"); } }), "20", "none");
+    await until(() => page().includes(T.fund.no_fee));
+    expect(document.querySelector<HTMLButtonElement>(".primary-action")!.disabled).toBe(true);
+  });
+  it("says 'approve' only while the wallet is asking", async () => {
+    purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
+    const own = await keep();
+    await vault.markImported("solana", own.address);
+    const { fund } = await import("./flow");
+    let step: () => void = () => undefined;
+    const wait = () => new Promise<void>((ok) => { step = ok; });
+    let answer: () => void = () => undefined;
+    vi.mocked(fund).mockImplementationOnce(async (_p, from, k) => {
+      await wait();
+      await from.solanaSignTransaction(new Uint8Array());
+      await wait();
+      return k;
+    });
+    const p = payer({ solanaSignTransaction: () => new Promise<Uint8Array>((ok) => { answer = () => ok(new Uint8Array()); }) });
+    await show(pool(p, START), "", "none");
+    await until(() => page().includes("Send from PAYER"));
+    await press("Send from PAYER");
+    await until(() => page().includes(T.fund.checking));
+    expect(page()).not.toMatch(/approve in/i);
+    await act(async () => step());
+    await until(() => page().includes("Approve in Phantom"));
+    expect(page()).toContain(T.guide.approve);
+    await act(async () => answer());
+    await until(() => page().includes(T.fund.sending));
+    expect(page()).toContain(T.guide.wait);
+    expect(page()).not.toMatch(/approve in/i);
+    await act(async () => step());
   });
   it("a failed send says so and keeps Back", async () => {
     purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });

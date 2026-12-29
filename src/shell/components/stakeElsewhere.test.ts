@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const canAdd = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("../quickstake/localClient", () => ({ askCanAdd: canAdd }));
 vi.mock("../../chains/otherStake", () => ({ otherPoolWithStake: async () => null }));
-import { askFree } from "./StakeElsewhere";
+import { askFree, forgetFree } from "./StakeElsewhere";
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -26,4 +26,10 @@ it("a covered wallet is told so, and a failed check is no answer", async () => {
   expect(await askFree("", "W")).toBe(true);
   expect(await askFree("", "W")).toBe(true);
   expect(canAdd).toHaveBeenCalledTimes(3); // the failed one wasn't kept
+});
+it("a wallet that just paid for a stake is asked about again at once, however its address is written", async () => {
+  await askFree("", "0xAbC");
+  forgetFree("", "0xabc");
+  canAdd.mockResolvedValueOnce(false);
+  expect(await askFree("", "0xAbC")).toBe(false);
 });

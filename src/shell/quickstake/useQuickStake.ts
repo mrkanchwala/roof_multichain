@@ -2,9 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LOCAL_NAME } from "../../chains/shared/local-wallet";
 import { alone } from "./alone";
+import { tellAsks } from "./asking";
+import type { Ask } from "./asking";
 import { sayError } from "./errors";
 import { coverPayer, fund, landed, makeWallet, openKept, sendSigned, stakeKept } from "./flow";
 import { fill, Q, T } from "./hq";
+import { forgetFree } from "../components/StakeElsewhere";
 import { noteFor, noteWallet } from "./link";
 import { clearLink, dropUnsigned } from "./phoneLink";
 import type { Return } from "./phoneLink";
@@ -25,6 +28,8 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState("");
+  /** The approval of the running send; null = the wallet wasn't asked yet. */
+  const [ask, setAsk] = useState<Ask | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** Staked in this visit, and the pool's own step hasn't shown it yet. */
   const [justStaked, setJustStaked] = useState(false);
@@ -92,6 +97,7 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     setStep(T.work.adding);
     // The stake is in: a slow or failed "add" must never look like a failed stake. The panel's own step 2 takes over.
     const added = await coverPayer(pool, wallet, now, back ? 1 : Q.cover.tries).catch(() => ({ kept: now }));
+    forgetFree(pool.apiBase, now.covered);
     if (!back) setJustStaked(true);
     adopt(wallet);
     setKept(added.kept);
@@ -100,7 +106,9 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
 
   // A phone's wallet app takes over the page, and its answer may open in a new tab: this one must not hold the lock.
   const send = () => kept && (payer.leavesPage ? run : runAlone)(async () => {
-    setKept(await fund(pool, { ...payer, address: sameWallet(address, kept.covered) ? kept.covered : address }, kept));
+    setAsk(null);
+    const from = { ...payer, address: sameWallet(address, kept.covered) ? kept.covered : address };
+    setKept(await fund(pool, tellAsks(from, kept.feeTx ? 1 : 0, setAsk), kept));
   });
 
   // Back from Phantom or Solflare on a phone: send what was signed there. Once, whatever renders again.
@@ -112,6 +120,7 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     void runAlone(async () => {
       if (r.error) throw new Error(r.error);
       if (!r.signed || !kept || (kept.stage !== "made" && kept.stage !== "funding")) return;
+      setAsk({ n: 1, open: false }); // approved in the wallet's app
       await sendSigned(pool, kept, r.signed);
       setKept(await landed(pool, kept));
       clearLink();
@@ -146,5 +155,5 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     noteWallet(pool.id, null);
     setKept(null);
   });
-  return { kept, uncovered, imported, justStaked, stakeSeen, ready, unopened, load, busy, step, problem, local, unproven, saved, start, send, finish, reopen, prove, again };
+  return { kept, uncovered, imported, justStaked, stakeSeen, ready, unopened, load, busy, ask, step, problem, local, unproven, saved, start, send, finish, reopen, prove, again };
 }

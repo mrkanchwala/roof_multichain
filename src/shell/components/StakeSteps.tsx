@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { FAQ_ANSWER, faqAnswerHref } from "../lib/links";
 import { SITE } from "../lib/site";
+import { fromUnits, USDC_DECIMALS } from "../quickstake/amounts";
 import { fill, T } from "../quickstake/hq";
 import { Guide } from "./Guide";
 import { ElsewhereLine } from "./StakeElsewhere";
@@ -35,7 +36,7 @@ export function coverStatus(staked: boolean, count: number | null, max: number):
   return { text: fill(T.cover.added, { n: String(count), max: String(max) }), cls: "ok" };
 }
 
-export function StakeOpenStep({ pool, range, amount, setAmount, unit, canStake, running, label, onStake, status, hint, connected, reading, silent, elsewhere, children }: {
+export function StakeOpenStep({ pool, range, amount, setAmount, unit, canStake, running, label, onStake, status, hint, connected, reading, silent, elsewhere, has, children }: {
   /** The pool's id: the box says which pool this is. */
   pool: string;
   range: string; amount: string; setAmount: (v: string) => void; unit: string; canStake: boolean; running: boolean;
@@ -48,6 +49,8 @@ export function StakeOpenStep({ pool, range, amount, setAmount, unit, canStake, 
   /** This wallet signs without asking (made here), so nothing has to be approved. */
   silent: boolean;
   elsewhere: Elsewhere;
+  /** USDC in the connected wallet (6 decimals); null = not known. */
+  has: bigint | null;
 }) {
   const covered = !!elsewhere && "covered" in elsewhere;
   const guide = !connected ? T.guide.connect : running ? (silent ? null : T.guide.approve) : reading || elsewhere ? null : T.guide.stake;
@@ -63,12 +66,22 @@ export function StakeOpenStep({ pool, range, amount, setAmount, unit, canStake, 
         <input placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" aria-label={`Stake amount in ${unit}`} />
         <span className="unit">{unit}</span>
       </div>
+      {has !== null ? <div className="step-hint">{fill(T.start.of, { balance: fromUnits(has, USDC_DECIMALS) })}</div> : null}
       <button className="primary-action" disabled={!canStake || reading || covered || running} onClick={onStake}>
         {running ? "Staking..." : label}
       </button>
       {status}
       <div className="step-hint">{hint}</div>
       {children}
+    </div>
+  );
+}
+
+/** Not known yet, so no tick. */
+export function StakeReadingStep() {
+  return (
+    <div className="step active">
+      <div className="step-h" role="status"><span className="step-n">1</span>{T.start.reading}</div>
     </div>
   );
 }

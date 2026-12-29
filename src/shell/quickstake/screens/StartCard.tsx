@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { LOCAL_NAME } from "../../../chains/shared/local-wallet";
 import type { LocalKind } from "../../../chains/shared/local-wallet";
@@ -49,9 +49,13 @@ export function StartCard({ pool, payer, phone, amount, setAmount, onStart, busy
   const amount6 = toUnits(amount, USDC_DECIMALS);
   const inRange = !!bounds && amount6 !== null && amount6 >= bounds.min6 && amount6 <= bounds.max6;
   const coin = kind ? COIN[kind] : null;
-  const low = !!has && inRange && (has.usdc6 < (amount6 ?? 0n) || has.coin < has.coinNeeded);
+  // What really leaves this wallet: Circle's bridge fee on top when it stakes from another chain.
+  const { value: send6, failed: noFee } = useUntilRead(useCallback(
+    async () => (kind && address && inRange && amount6 !== null ? pool.toSend({ kind, address }, amount6) : null), [pool, kind, address, inRange, amount6]));
+  const need6 = send6 ?? amount6 ?? 0n;
+  const low = !!has && inRange && (has.usdc6 < need6 || has.coin < has.coinNeeded);
   const elsewhere = useStakeElsewhere(pool.id, pool.apiBase, kind && address && payer.name !== LOCAL_NAME ? { kind, address } : null);
-  const ok = !!address && inRange && !low && !!has && !busy && !(elsewhere && "covered" in elsewhere);
+  const ok = !!address && inRange && !low && send6 !== null && !!has && !busy && !(elsewhere && "covered" in elsewhere);
   const pressed = useRef(auto && !!address);
   useEffect(() => {
     if (!pressed.current || !ok) return;
@@ -59,7 +63,7 @@ export function StartCard({ pool, payer, phone, amount, setAmount, onStart, busy
     onStart(amount6 ?? 0n);
   });
   // Stake was pressed already and nothing is in the way: say so, never flash the form again.
-  const blocked = noPool || unread || low || !!problem || !!elsewhere || (!!bounds && !inRange);
+  const blocked = noPool || noFee || unread || low || !!problem || !!elsewhere || (!!bounds && !inRange);
   if (pressed.current && !blocked) return <OpenCard pool={pool} problem={null} onRetry={() => undefined} />;
   return (
     <div className="step active">
@@ -73,8 +77,9 @@ export function StartCard({ pool, payer, phone, amount, setAmount, onStart, busy
       {has ? <div className="step-hint">{fill(T.start.of, { balance: usd(has.usdc6) })}</div> : null}
       {noPool ? <div className="step-warn-box">{T.start.no_pool}</div> : null}
       {address && !has && unread ? <div className="step-warn-box">{T.start.unread}</div> : null}
+      {noFee ? <div className="step-warn-box">{T.fund.no_fee}</div> : null}
       {low && has && coin ? (
-        <div className="step-warn-box">{fill(T.start.low, { usdc: amount, fee: feeText(has.coinNeeded, coin.decimals), coin: coin.name })}</div>
+        <div className="step-warn-box">{fill(need6 > (amount6 ?? 0n) ? T.start.low_bridge : T.start.low, { usdc: usd(need6), fee: feeText(has.coinNeeded, coin.decimals), coin: coin.name })}</div>
       ) : null}
       {address ? (
         <button className="primary-action" disabled={!ok} onClick={() => onStart(amount6 ?? 0n)}>{T.start.stake}</button>

@@ -5,7 +5,7 @@ import type { QuickStakeProps } from "./QuickStake";
 
 declare const __CHAIN_SOLANA__: boolean;
 
-const POOLS: Record<string, () => Promise<{ quick: QuickStakeProps["pool"] }>> = {
+export const POOLS: Record<string, () => Promise<{ quick: QuickStakeProps["pool"] }>> = {
   stellar: () => import("../../chains/stellar/lib/quick"),
   ...(__CHAIN_SOLANA__ ? { solana: () => import("../../chains/solana/lib/quick") } : {}),
 };

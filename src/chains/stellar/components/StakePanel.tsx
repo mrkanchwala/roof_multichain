@@ -8,8 +8,8 @@ import { poolParam } from "../../../shell/proof/target";
 import { PROOF_API_BASE, PROOF_NET } from "../lib/proofNet";
 import { countCoveredWallets, coverAdapters } from "../lib/claimApi";
 import { CoverFlow } from "../../../shell/cover/CoverFlow";
-import { ClaimWaiting, CopyButton, StakeDoneStep, StakeFailedStep, StakeManageStep, StakeOpenStep, StepStats, shortAddr, withdrawBlock } from "../../../shell/components/StakeSteps";
-import { evmUsdcBalance, relayHomeAction, solanaUsdcBalance } from "../lib/crosschain";
+import { ClaimWaiting, CopyButton, StakeDoneStep, StakeFailedStep, StakeManageStep, StakeOpenStep, StakeReadingStep, StepStats, shortAddr, withdrawBlock } from "../../../shell/components/StakeSteps";
+import { relayHomeAction } from "../lib/crosschain";
 import {
   ClaimStatus, fmtExact, fmtUsdc, fmtYield, readActiveClaim, readMyStake, readPoolStats, readStakeUsed, readYieldIndex,
 } from "../lib/reads";
@@ -22,6 +22,7 @@ import { useTick } from "../../../shell/lib/useTick";
 import { toFriendlyError } from "../lib/friendly-error";
 import { makesNewWallet } from "../../../shell/quickstake/link";
 import { useQuickStep } from "../../../shell/quickstake/open";
+import { useWalletUsdc } from "../../../shell/quickstake/walletUsdc";
 import { isPhone } from "../../../shell/proof/phoneLinks";
 import { LOCAL_NAME } from "../../shared/local-wallet";
 import { useOpenTab } from "../../../shell/lib/poolTab";
@@ -59,7 +60,6 @@ export function StakePanel() {
   const [claimWaits, setClaimWaits] = useState(false);
   const openTab = useOpenTab();
   const [yieldIndex, setYieldIndex] = useState<bigint>(BigInt(YIELD_INDEX_PRECISION));
-  const [homeUsdc, setHomeUsdc] = useState<bigint | null>(null);
   const tick = useTick();
   const bounds = useStakeBounds();
 
@@ -107,13 +107,6 @@ export function StakePanel() {
       } else if (!cancelled) {
         setMyStake(null);
       }
-      if (client.address && client.kind === "evm") {
-        const b = await evmUsdcBalance(client.address).catch(() => null);
-        if (!cancelled) setHomeUsdc(b);
-      } else if (client.address && client.kind === "solana") {
-        const b = await solanaUsdcBalance(client.address).catch(() => null);
-        if (!cancelled) setHomeUsdc(b);
-      } else if (!cancelled) setHomeUsdc(null);
     })();
     return () => {
       cancelled = true;
@@ -178,6 +171,7 @@ export function StakePanel() {
   const failed = noAccount || (stakeUsed === null ? readFailed : countFailed && !staked && !stakeUsed);
   const elsewhere = useStakeElsewhere("stellar", PROOF_API_BASE,
     client.kind && client.address && client.walletName !== LOCAL_NAME && stakeUsed === false && !staked && coveredCount === 0 ? { kind: client.kind, address: client.address } : null);
+  const walletUsdc = useWalletUsdc("stellar", client.kind, myStake ? null : client.address, `${refreshKey}:${tick}`);
   const blocked = myStake ? withdrawBlock(myStake.claimOpen, myStake.lockedUntil) : null;
   const adapters = coverAdapters(client, staker,
     crossChain ? "Stake first: your ROOF account covers the wallets." : "Connect a wallet first.");
@@ -192,19 +186,17 @@ export function StakePanel() {
           payer={quick && known ? client.address : null} net={PROOF_NET} poolParam={poolParam()} adapters={adapters}
           onCovered={() => setRefreshKey((k) => k + 1)} error={(e) => toFriendlyError(e).message}
           lockedHint={stakeUsed ? T.claim.ended : undefined}
-          stakeStep={quickStep.step(failed ? <StakeFailedStep onRetry={() => setRefreshKey((k) => k + 1)} /> : settling ? <StakeDoneStep title={T.start.reading} /> : !staked && stakeUsed ? (
+          stakeStep={quickStep.step(failed ? <StakeFailedStep onRetry={() => setRefreshKey((k) => k + 1)} /> : settling ? <StakeReadingStep /> : !staked && stakeUsed ? (
             <StakeDoneStep title={T.claim.used} />
           ) : !staked ? (
             <StakeOpenStep
-              pool="stellar" connected={!!client.address} reading={!!client.address && !(stakeUsed !== null && known)} silent={client.walletName === LOCAL_NAME} elsewhere={elsewhere}
+              pool="stellar" connected={!!client.address} reading={!!client.address && !(stakeUsed !== null && known)} silent={client.walletName === LOCAL_NAME} elsewhere={elsewhere} has={walletUsdc}
               range={bounds ? `${bounds.min}–${bounds.max.toLocaleString()} USDC` : " "}
               amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
               canStake={amountValid && known && (!!client.address || isPhone())} running={stakeAction.isRunning}
               hint={stakeHint(quick && known, client.kind)} label={T.start.stake} onStake={() => (quick ? quickStep.open(stakeAmount) : stakeAction.dispatch())}
               status={<>{progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}<TxStatus action={stakeAction} /></>}
-            >
-              {homeUsdc !== null ? <div className="step-hint">{fill(T.start.of, { balance: (Number(homeUsdc) / 1e6).toFixed(2) })}</div> : null}
-            </StakeOpenStep>
+            />
           ) : !manageOpen ? (
             <StakeDoneStep title={`Staked ${fmtUsdc(myStake.amount)} USDC${myStake.yieldOwed > 0n ? ` · ${fmtYield(myStake.yieldOwed)} USDC yield` : ""}`} onWithdraw={() => setManageOpen(true)} />
           ) : (

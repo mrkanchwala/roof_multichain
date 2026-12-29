@@ -17,7 +17,7 @@ import { OpenCard } from "./screens/OpenCard";
 import { PhoneWallets, phoneWalletsShown } from "./screens/PhoneWallets";
 import { useSaveWallet } from "./useSaveWallet";
 import { useSetSaveMark } from "../components/Guide";
-import { shortAddr, StakeDoneStep } from "../components/StakeSteps";
+import { shortAddr, StakeDoneStep, StakeReadingStep } from "../components/StakeSteps";
 import { CopyWords } from "./screens/CopyWords";
 import { SaveCard } from "./screens/SaveCard";
 import { StartCard } from "./screens/StartCard";
@@ -79,12 +79,12 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
     if (kept && !staked) {
       if (kept.stage === "funded") return <WorkCard bridged={kept.kind !== pool.native} step={q.step} problem={q.problem} onRetry={() => void q.finish(kept)} />;
       if (kept.stage === "made" && !kept.imported) return <ImportCard kept={kept} busy={q.busy} problem={q.problem} onImported={() => void q.imported()} onBack={() => void q.again()} />;
-      return <FundCard pool={pool} payer={payer} phone={phone} kept={kept} busy={q.busy} problem={q.problem} onSend={() => void q.send()} onBack={() => void q.again()} />;
+      return <FundCard pool={pool} payer={payer} phone={phone} kept={kept} busy={q.busy} ask={q.ask} problem={q.problem} onSend={() => void q.send()} onBack={() => void q.again()} />;
     }
     if (kept && staked && mine) {
       return (
         <>
-          {waiting ? <StakeDoneStep title={T.start.reading} /> : own}
+          {waiting ? <StakeReadingStep /> : own}
           {settled && kept.imported && q.local ? <div className="step-hint quick-later">{kept.stage === "added" ? `${T.import.done} ` : ""}{fill(T.import.later, { address: shortAddr(kept.address) })}</div> : null}
           {!settled && (q.local || q.unproven) ? (
             <SaveCard kept={kept} unproven={q.unproven} copied={copied} state={save.state} words={<CopyWords kept={kept} onCopied={onCopied} />}

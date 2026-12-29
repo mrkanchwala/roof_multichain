@@ -14,6 +14,7 @@ import { usePool } from "../lib/usePool";
 import { toFriendlyError } from "../lib/friendly-error";
 import { makesNewWallet } from "../../../shell/quickstake/link";
 import { useQuickStep } from "../../../shell/quickstake/open";
+import { useWalletUsdc } from "../../../shell/quickstake/walletUsdc";
 import { isPhone } from "../../../shell/proof/phoneLinks";
 import { LOCAL_NAME } from "../../shared/local-wallet";
 import { useOpenTab } from "../../../shell/lib/poolTab";
@@ -23,7 +24,7 @@ import { TxStatus } from "./TxStatus";
 import { fill, stakeHint, T } from "../../../shell/quickstake/hq";
 import { fromUnits, USDC_DECIMALS } from "../../../shell/quickstake/amounts";
 import { CoverFlow } from "../../../shell/cover/CoverFlow";
-import { ClaimWaiting, StakeDoneStep, StakeFailedStep, StakeManageStep, StakeOpenStep, StepStats, withdrawBlock } from "../../../shell/components/StakeSteps";
+import { ClaimWaiting, StakeDoneStep, StakeFailedStep, StakeManageStep, StakeOpenStep, StakeReadingStep, StepStats, withdrawBlock } from "../../../shell/components/StakeSteps";
 
 // Stake tab of the Solana USDC pool (roof_solana tag audit-freeze-2026-11-18, B10 + B54 live values).
 // USDC goes into the pool, which lends most of it on Kamino for yield. Above the max stake, the rest of a
@@ -98,6 +99,7 @@ export function StakePanel() {
   const failed = !!staker && (stakeRead ? countFailed && !myStake : readFailed || (poolDown && !pool));
   const elsewhere = useStakeElsewhere("solana", POOL.apiBase,
     client.kind && client.address && client.walletName !== LOCAL_NAME && stakeRead && !myStake && coveredCount === 0 ? { kind: client.kind, address: client.address } : null);
+  const walletUsdc = useWalletUsdc("solana", client.kind, myStake ? null : client.address, refreshKey);
   const lockedTo = Number(myStake?.penalty_locked_until ?? 0n);
   const blocked = myStake
     ? withdrawBlock(!!(myStake.active_claim ?? myStake.reserved_claim), lockedTo > now ? new Date(lockedTo * 1000) : null) : null;
@@ -151,9 +153,9 @@ export function StakePanel() {
           payer={quick && known ? client.address : null} net={PROOF_NET} poolParam={poolParam()}
           adapters={coverAdapters(client, staker)} onCovered={done} error={(e) => toFriendlyError(e).message}
           lockedHint={myStake?.forfeited ? T.claim.ended : undefined}
-          stakeStep={quickStep.step(failed ? <StakeFailedStep onRetry={() => setRefreshKey((k) => k + 1)} /> : settling ? <StakeDoneStep title={T.start.reading} /> : !myStake ? (
+          stakeStep={quickStep.step(failed ? <StakeFailedStep onRetry={() => setRefreshKey((k) => k + 1)} /> : settling ? <StakeReadingStep /> : !myStake ? (
             <StakeOpenStep
-              pool="solana" connected={!!client.address} reading={!!client.address && !(stakeRead && known)} silent={client.walletName === LOCAL_NAME} elsewhere={elsewhere}
+              pool="solana" connected={!!client.address} reading={!!client.address && !(stakeRead && known)} silent={client.walletName === LOCAL_NAME} elsewhere={elsewhere} has={walletUsdc}
               range={bounds ? `${fromUnits(bounds.min, USDC_DECIMALS)}–${fromUnits(bounds.max, USDC_DECIMALS)} USDC` : " "}
               amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
               canStake={amountValid && known && (!!client.address || isPhone()) && !(quick && overflow > 0n)} running={stakeAction.isRunning}

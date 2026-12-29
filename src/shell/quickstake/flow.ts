@@ -5,9 +5,10 @@ import { needAccount } from "../../chains/shared/evm-wallet";
 import { sleep } from "../../chains/shared/poll";
 import { units } from "./amounts";
 import { Q } from "./hq";
-import { ethereumBalances, ethereumFees, hasPending, sendEth, sendEthUsdc } from "./fund/ethereum";
-import { buildSolanaFunding, solanaBalances, submitSolanaFunding } from "./fund/solana";
-import { buildStellarFunding, needSignatureOf, stellarBalances, submitStellarFunding } from "./fund/stellar";
+import { balances } from "./fund/balances";
+import { ethereumFees, hasPending, sendEth, sendEthUsdc } from "./fund/ethereum";
+import { buildSolanaFunding, submitSolanaFunding } from "./fund/solana";
+import { buildStellarFunding, needSignatureOf, submitStellarFunding } from "./fund/stellar";
 import type { FundNet, FundOrder, Purse } from "./fund/types";
 import type { Payer, QuickPool } from "./pool";
 import { whileBehind } from "./retry";
@@ -22,11 +23,6 @@ export async function fees(net: FundNet, kind: LocalKind): Promise<{ fee: bigint
   if (kind === "evm") return ethereumFees(net.evm);
   const [fee, keep] = kind === "solana" ? [Q.fees.solana_sol, Q.fees.keep_solana_sol] : [Q.fees.stellar_xlm, Q.fees.keep_stellar_xlm];
   return { fee: units(fee, COIN_DECIMALS[kind]), keep: units(keep, COIN_DECIMALS[kind]) };
-}
-
-export function balances(net: FundNet, kind: LocalKind, address: string): Promise<{ coin: bigint; usdc6: bigint }> {
-  if (kind === "evm") return ethereumBalances(net.evm, address);
-  return kind === "solana" ? solanaBalances(net.solana, address) : stellarBalances(net.stellar, address);
 }
 
 export async function purse(net: FundNet, kind: LocalKind, address: string): Promise<Purse> {
