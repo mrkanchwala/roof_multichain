@@ -1,6 +1,8 @@
 // The key page (keys.html): loaded by roof.money in a frame, at its own address, so the browser keeps its storage and
-// memory apart from the main page. Hidden it answers requests; with ?copy it is the Copy button in the Stake box.
+// memory apart from the main page. Hidden it answers requests; in the Stake box, ?copy is the Copy buttons and ?check the
+// box for the end of the address.
 import "./keys.css";
+import { showCheck } from "./checkBox";
 import { maskedWords } from "./words";
 import { Q, T } from "../shell/quickstake/hq";
 import { COPIED, HELLO } from "./protocol";
@@ -70,4 +72,5 @@ async function showCopy(pool: string, address: string): Promise<void> {
 const q = new URLSearchParams(window.location.search);
 if (window.parent === window) document.body.textContent = "";
 else if (q.has("copy")) void showCopy(q.get("pool") ?? "", q.get("address") ?? "");
+else if (q.has("check")) showCheck(q.get("pool") ?? "", q.get("address") ?? "", PARENT);
 else answerRequests();

@@ -21,9 +21,22 @@ of = "of {balance} USDC"
 unread = "Can't read your balance right now. Trying again."
 no_pool = "Can't read the pool right now. Trying again."
 
+# Before any money moves. This screen never shows the new address: it must be read from the user's own wallet app.
+[import]
+title = "Save your payout wallet first"
+guide = "In your wallet app: Add wallet, Import. Paste the 12 words or the private key, whichever it takes."
+why = "Your stake and any payout go to this new wallet. Nothing is sent until it's in your app. ROOF never sees its 12 words and can't recover them."
+ask = "Then type the end of its address, as your wallet app shows it."
+placeholder = "Last {n} characters or more"
+button = "Check"
+short = "Type at least the last {n} characters."
+wrong = "That's not the new wallet. Open the one you just imported and look again. Still different? Import it with the private key instead."
+secret = "That looks like your 12 words or private key, so we cleared it. Only the end of the address goes here."
+later = "To withdraw or claim later, connect your payout wallet {address}. It controls this stake."
+
 [fund]
 title = "Approve your stake"
-trust = "Your stake goes to a new wallet, so a thief in this one can't reach your payout. ROOF never sees its 12 words."
+trust = "Your stake goes to your payout wallet, so a thief in this one can't reach your payout."
 stake = "Stake"
 bridge = "Circle bridge fee"
 send = "Send from {wallet}"
@@ -143,6 +156,7 @@ bridge = "Your USDC crosses on Circle's bridge and comes home the same way."
 
 # Plain sentences for the codes this flow raises (localClient, vault, fund/*).
 [errors]
+NOT_IMPORTED = "Save your payout wallet in your wallet app first. Nothing was sent."
 STORAGE_BLOCKED = "This browser can't save your new wallet, so nothing was sent. Turn off private browsing or use another browser."
 STAKING_WALLET_EXISTS = "Finish your last stake first. Its USDC is still in the wallet you made here."
 STAKING_WALLET_MISSING = "The words for this wallet are no longer in this browser. Connect it from your wallet app."

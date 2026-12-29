@@ -17,7 +17,11 @@ export type Kept = {
   /** What the user typed, 6-decimal USDC (string: bigint does not survive every store). */
   amount6: string;
   stage: Stage;
+  /** The user's own app signed as this wallet, or it was imported and its stake is done: our copy is gone. */
   backedUp: boolean;
+  /** The user typed the end of its address from their own app, before any money moved. Only the key page's own box
+   *  (checkBox.ts) sets it. Wallets from before this check don't have it. */
+  imported?: boolean;
   /** Solana: when the signed send went out. It can still land for a while, so it is not sent again before that. */
   sentAt?: number;
   /** Ethereum: the ETH send that already landed. */
@@ -27,7 +31,10 @@ export type Kept = {
   updatedAt: number;
 };
 
-/** The only facts the main page may write. `backedUp` is not one: only a checked signature sets it. */
+/** Finished with here: the user's own app has the wallet and the stake is in, so a new stake may take its place. */
+export const inUsersApp = (k: Kept): boolean => k.backedUp || (!!k.imported && STAGES.indexOf(k.stage) >= STAGES.indexOf("staked"));
+
+/** The only facts the main page may write. `backedUp` and `imported` are not among them: the key page checks those itself. */
 export type Progress = Partial<Pick<Kept, "stage" | "sentAt" | "feeTx" | "burnTx">>;
 
 export type EvmCall = {
@@ -43,6 +50,8 @@ type One = { pool: string; address: string };
 export type Ops = {
   make: { ask: Pick<Kept, "pool" | "kind" | "covered" | "amount6">; got: Kept };
   kept: { ask: { pool: string }; got: Kept | null };
+  /** The same, once per page load: an imported wallet that is staked and covered loses its copy here first. */
+  open: { ask: { pool: string }; got: Kept | null };
   current: { ask: One; got: Kept };
   update: { ask: One & { to: Progress }; got: Kept };
   /** Are its words still here? */
@@ -60,5 +69,6 @@ export type Op = keyof Ops;
 
 export const HELLO = "roof-keys-hello/v1";
 export const COPIED = "roof-keys-copied/v1";
+export const IMPORTED = "roof-keys-imported/v1";
 export type Request = { id: number; op: Op; ask: unknown };
 export type Reply = { id: number; ok: true; got: unknown } | { id: number; ok: false; code: string };

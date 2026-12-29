@@ -90,10 +90,17 @@ async function earlier(pool: QuickPool, k: Kept): Promise<Kept | null> {
   return found;
 }
 
+/** The wallet is used again for a new amount or payer (vault.reuse): a tab still showing the old ones must not send. */
+function sameOrder(seen: Kept, now: Kept): void {
+  if (seen.amount6 !== now.amount6 || seen.covered !== now.covered) throw new Error("STAKING_WALLET_CHANGED");
+}
+
 /** Moves the stake and the fee money to the new wallet. The covered wallet must be the one that pays (B57). */
 export async function fund(pool: QuickPool, payer: Payer, seen: Kept): Promise<Kept> {
   const k = await keys.current(pool.id, seen.address); // another tab may have sent it already
   if (k.stage !== "made" && k.stage !== "funding") return k;
+  sameOrder(seen, k);
+  if (k.stage === "made" && !k.imported) throw new Error("NOT_IMPORTED"); // the key page refuses it too
   if (payer.address !== k.covered) throw new Error("WRONG_PAYER");
   const wallet = await openKept(pool, k);
   if (!wallet) throw new Error("STAKING_WALLET_MISSING");
@@ -103,6 +110,7 @@ export async function fund(pool: QuickPool, payer: Payer, seen: Kept): Promise<K
   const has = await purse(pool.net, k.kind, k.covered);
   if (has.usdc6 < usdc6 || (!k.feeTx && has.coin < has.coinNeeded)) throw new Error("NOT_ENOUGH");
   const now = await keys.update(pool.id, k.address, { stage: "funding" });
+  sameOrder(k, now);
   await sendFunding(pool, payer, wallet, now, { from: k.covered, to: k.address, usdc6, fee: has.fee });
   return landed(pool, k);
 }
@@ -123,8 +131,8 @@ export async function stakeKept(pool: QuickPool, wallet: LocalWallet, seen: Kept
 
 /** Adds the paying wallet as covered wallet 1. The server needs a final block to see who paid, so ask again; false =
  *  not yet, and the normal "Prove it's yours" step takes over. */
-export async function coverPayer(pool: QuickPool, wallet: LocalWallet, k: Kept): Promise<{ kept: Kept; covered: boolean }> {
-  for (let i = 0; i < Q.cover.tries; i++) {
+export async function coverPayer(pool: QuickPool, wallet: LocalWallet, k: Kept, tries = Q.cover.tries): Promise<{ kept: Kept; covered: boolean }> {
+  for (let i = 0; i < tries; i++) {
     if (i) await sleep(Q.cover.poll_secs * 1000);
     if (await pool.addCovered(wallet, k.covered)) return { kept: await keys.update(pool.id, k.address, { stage: "added" }), covered: true };
   }

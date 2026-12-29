@@ -4,13 +4,14 @@ import { LOCAL_NAME } from "../../chains/shared/local-wallet";
 import { alone } from "./alone";
 import { sayError } from "./errors";
 import { coverPayer, fund, landed, makeWallet, openKept, sendSigned, stakeKept } from "./flow";
-import { fill, T } from "./hq";
-import { noteUnsaved } from "./link";
-import { clearLink } from "./phoneLink";
+import { fill, Q, T } from "./hq";
+import { noteFor, noteWallet } from "./link";
+import { clearLink, dropUnsigned } from "./phoneLink";
 import type { Return } from "./phoneLink";
 import type { Payer, QuickPool } from "./pool";
 import { proveHeld } from "./prove";
 import { sameWallet } from "./same";
+import { inUsersApp } from "../../keys/protocol";
 import * as keys from "./keys";
 import type { Kept } from "./keys";
 
@@ -35,14 +36,12 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   const [unopened, setUnopened] = useState<string | null>(null);
   const load = useCallback(() => {
     setUnopened(null);
-    keys.kept(pool.id).then((k) => { setKept(k); setReady(true); }).catch((e) => setUnopened(sayError(pool, e) ?? T.errors.KEYS_DOWN));
+    keys.open(pool.id).then((k) => { setKept(k); setReady(true); }).catch((e) => setUnopened(sayError(pool, e) ?? T.errors.KEYS_DOWN));
   }, [pool]);
   useEffect(load, [load]);
 
-  // The home page's reminder: from the first send until the user's own app holds the wallet.
-  useEffect(() => {
-    if (kept && kept.stage !== "made") noteUnsaved(pool.id, kept.backedUp ? null : kept.address);
-  }, [kept, pool]);
+  // What the home page says, and whether it opens quick stake, while this wallet isn't finished with.
+  useEffect(() => { if (kept) noteWallet(pool.id, noteFor(kept)); }, [kept, pool]);
 
   /** One thing at a time: a double click never starts a second send. */
   const run = useCallback(async (job: () => Promise<void>) => {
@@ -68,11 +67,21 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   const start = (amount6: bigint, made: () => void) => runAlone(async () => {
     if (!kind || !address) return;
     if (!(await pool.canAdd(address))) return setProblem(T.start.taken);
+    dropUnsigned();
     setKept(await makeWallet(pool, kind, address, amount6));
     made();
   });
 
+  /** The key page's box found the right address: read what it wrote. */
+  const imported = useCallback(() => run(async () => {
+    if (kept) setKept(await keys.current(pool.id, kept.address));
+  }), [kept, pool, run]);
+
+  /** The wallet whose cover was tried in this visit: a reload tries once more, never in a loop. */
+  const tried = useRef<string | null>(null);
   const finish = useCallback((from: Kept) => runAlone(async () => {
+    const back = from.stage === "staked"; // the stake went in earlier; only the covered wallet is missing
+    tried.current = from.address;
     const wallet = await openKept(pool, from);
     if (!wallet) throw new Error("STAKING_WALLET_MISSING");
     let now = from;
@@ -82,8 +91,8 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     }
     setStep(T.work.adding);
     // The stake is in: a slow or failed "add" must never look like a failed stake. The panel's own step 2 takes over.
-    const added = await coverPayer(pool, wallet, now).catch(() => ({ kept: now }));
-    setJustStaked(true);
+    const added = await coverPayer(pool, wallet, now, back ? 1 : Q.cover.tries).catch(() => ({ kept: now }));
+    if (!back) setJustStaked(true);
     adopt(wallet);
     setKept(added.kept);
     tellOpener(pool.id, wallet.address, added.kept.stage === "added");
@@ -109,11 +118,13 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     });
   }, [ready, kept, pool, runAlone]);
 
-  // Money that arrived is staked without another click, also after a reload.
+  // Money that arrived is staked without another click, also after a reload. An imported wallet that is staked but whose
+  // payer isn't covered yet is taken up again too: the user has nothing left to save.
   const stage = kept?.stage;
+  const uncovered = stage === "staked" && !!kept?.imported && !kept.backedUp && tried.current !== kept.address;
   useEffect(() => {
-    if (kept && stage === "funded" && !problem) void finish(kept);
-  }, [kept, stage, problem, finish]);
+    if (kept && (stage === "funded" || uncovered) && !problem) void finish(kept);
+  }, [kept, stage, uncovered, problem, finish]);
 
   // Coming back in the same browser: open the kept wallet, so its stake, claims and payouts are there at once.
   const local = name === LOCAL_NAME;
@@ -123,7 +134,7 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
   }), [kept, pool, run, adopt]);
 
   // The user's own app connected as the new wallet: once it has signed, it holds the key and our copy goes for good.
-  const unproven = !!kept && !kept.backedUp && !local && sameWallet(address, kept.address);
+  const unproven = !!kept && !inUsersApp(kept) && !local && sameWallet(address, kept.address);
   const [saved, setSaved] = useState(false);
   const prove = async () => {
     if (!kept) return;
@@ -131,6 +142,9 @@ export function useQuickStake(pool: QuickPool, payer: Payer, back: Return | null
     setSaved(true);
   };
 
-  const again = () => run(async () => setKept(null));
-  return { kept, justStaked, stakeSeen, ready, unopened, load, busy, step, problem, local, unproven, saved, start, send, finish, reopen, prove, again };
+  const again = () => run(async () => {
+    noteWallet(pool.id, null);
+    setKept(null);
+  });
+  return { kept, uncovered, imported, justStaked, stakeSeen, ready, unopened, load, busy, step, problem, local, unproven, saved, start, send, finish, reopen, prove, again };
 }

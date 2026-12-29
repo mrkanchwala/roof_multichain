@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = resolve(__dirname, "../..");
 /** Everything that makes, opens or reads the 12 words. It is in the key page's own build only. */
-const KEY_CODE = ["keys/words.ts", "keys/vault.ts", "keys/sign.ts", "keys/serve.ts", "keys/main.ts"];
+const KEY_CODE = ["keys/words.ts", "keys/vault.ts", "keys/sign.ts", "keys/serve.ts", "keys/checkBox.ts", "keys/main.ts"];
 
 const STATIC = /(?:from|import)\s*["'](\.[^"']+)["']/g;
 const ALL = /(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g;

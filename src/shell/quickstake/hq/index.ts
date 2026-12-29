@@ -15,6 +15,7 @@ export type QuickSettings = {
   lag: { poll_secs: number; tries: number };
   start: { poll_secs: number };
   keys: { answer_secs: number };
+  import: { min_chars: number };
   save: { answer_secs: number };
   phone: { link_minutes: number; return_wait_secs: number };
 };
@@ -22,6 +23,7 @@ type Lines<K extends string> = Record<K, string>;
 export type QuickText = {
   close: string; approval: string; approvals: string;
   start: Lines<"title" | "stake" | "under" | "claim" | "reading" | "phone" | "low" | "taken" | "other" | "other_open" | "failed" | "failed_again" | "of" | "unread" | "no_pool">;
+  import: Lines<"title" | "guide" | "why" | "ask" | "placeholder" | "button" | "short" | "wrong" | "secret" | "later">;
   fund: Lines<"title" | "trust" | "stake" | "bridge" | "send" | "send_eth" | "send_usdc" | "busy" | "reconnect" | "no_fee">;
   work: Lines<"opening" | "title" | "staking" | "moving" | "adding" | "retry" | "finish_title" | "finish">;
   done: Lines<"wallet" | "not_backed" | "backup" | "starts" | "yours">;

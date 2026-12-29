@@ -164,6 +164,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
           </p>
           <p>
             On our site, the wallet you want covered pays, and the stake goes into a new payout wallet made in your browser.
+            You import that wallet into your own wallet app before any money moves.
             A thief who gets into the covered wallet can't reach the stake or the payout. ROOF never sees the new wallet's 12 words
             and can't recover them.
           </p>

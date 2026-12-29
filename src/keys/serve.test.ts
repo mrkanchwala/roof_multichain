@@ -32,9 +32,9 @@ describe.each(["solana", "evm", "stellar"] as const)("%s", (kind) => {
     const k = await make(kind);
     const words = await wordsOf(k);
     const one = { pool: POOL, address: k.address };
-    const all: [Op, object][] = [["kept", one], ["current", one], ["holds", one], ["update", { ...one, to: { stage: "staked" } }],
+    const all: [Op, object][] = [["kept", one], ["open", one], ["current", one], ["holds", one], ["update", { ...one, to: { stage: "staked" } }],
       ["challenge", { ...one, passphrase: PASS }], ["prove", { ...one, answer: "00" }], ["make", { ...one, kind, covered: "P", amount6: "1" }],
-      ["sign", { ...one, sign: { what: "message", bytes: new Uint8Array(3) } }], ["readWords" as Op, one], ["constructor" as Op, one], ["sign", {}]];
+      ["sign", { ...one, sign: { what: "message", bytes: new Uint8Array(3) } }], ["readWords" as Op, one], ["markImported" as Op, one], ["constructor" as Op, one], ["sign", {}]];
     for (const [op, a] of all) said.push(await serve({ id: 1, op, ask: a }));
     const text = JSON.stringify([k, said], (_, v) => (typeof v === "bigint" ? String(v) : v));
     expect(text).not.toContain(words);
@@ -66,6 +66,14 @@ describe.each(["solana", "evm", "stellar"] as const)("%s", (kind) => {
     expect(await vault.readWords(POOL, k.address)).toBeNull();
   });
 
+  it("pressing Stake again gives the same wallet with the new amount: the one the user may have imported", async () => {
+    const k = await make(kind);
+    const words = await wordsOf(k);
+    const again = (await ask("make", { pool: POOL, kind, covered: "PAYER2", amount6: "7" })) as Kept;
+    expect(again).toMatchObject({ address: k.address, covered: "PAYER2", amount6: "7" });
+    expect(await wordsOf(again)).toBe(words);
+  });
+
   it("never answers its own question, so a page can't have unsaved words deleted", async () => {
     const k = await make(kind);
     const one = { pool: POOL, address: k.address };
@@ -77,8 +85,7 @@ describe.each(["solana", "evm", "stellar"] as const)("%s", (kind) => {
 
 describe("a wallet kept by the old site", () => {
   const old = async (words: string, address: string) => {
-    await vault.keep({ pool: POOL, kind: "solana", address, covered: "P", amount6: "1" }, words);
-    await vault.update(POOL, address, { stage: "staked" });
+    await vault.moveIn({ pool: POOL, kind: "solana", address, covered: "P", amount6: "1", stage: "staked", backedUp: false, updatedAt: 1 }, words);
   };
   it("moves in whole, and the old copy goes only after that", async () => {
     const words = newWords();

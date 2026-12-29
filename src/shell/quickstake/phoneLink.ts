@@ -70,6 +70,12 @@ export function readReturn(search: string): Return | null {
   }
 }
 
+/** A new amount was typed: what the wallet app may still sign for the old one is refused when it comes back. */
+export function dropUnsigned(): void {
+  const l = load();
+  if (l?.unsigned) save({ ...l, unsigned: undefined });
+}
+
 export function linked(): Linked | null {
   const l = load();
   const w = l && walletOf(l);

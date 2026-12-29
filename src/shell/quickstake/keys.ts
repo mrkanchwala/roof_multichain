@@ -18,7 +18,7 @@ const within = <T>(p: Promise<T>): Promise<T> => {
 };
 
 /** Opens the hidden frame and waits until the key page answers. */
-function open(): Promise<Line> {
+function connect(): Promise<Line> {
   const frame = document.createElement("iframe");
   frame.hidden = true;
   frame.title = "ROOF keys";
@@ -45,7 +45,7 @@ function open(): Promise<Line> {
 }
 
 async function send<K extends Op>(op: K, ask: Ops[K]["ask"]): Promise<Ops[K]["got"]> {
-  line ??= open();
+  line ??= connect();
   const { port, waiting } = await line;
   const id = ++ids;
   const reply = await within(new Promise<Reply>((ok) => {
@@ -70,6 +70,14 @@ async function ask<K extends Op>(op: K, a: Ops[K]["ask"] & { pool: string }): Pr
 
 export const make = (a: Ops["make"]["ask"]): Promise<Kept> => ask("make", a);
 export const kept = (pool: string): Promise<Kept | null> => ask("kept", { pool });
+/** The same at page load, once: later in the visit our copy still signs for the wallets the user adds. */
+const opened = new Set<string>();
+export async function open(pool: string): Promise<Kept | null> {
+  if (opened.has(pool)) return kept(pool);
+  const k = await ask("open", { pool });
+  opened.add(pool);
+  return k;
+}
 /** How far `address` is now, whatever this tab remembers. */
 export const current = (pool: string, address: string): Promise<Kept> => ask("current", { pool, address });
 export const update = (pool: string, address: string, to: Progress): Promise<Kept> => ask("update", { pool, address, to });
@@ -80,5 +88,7 @@ export const challenge = (pool: string, address: string, passphrase: string): Pr
 export const prove = (pool: string, address: string, answer: string): Promise<Kept> => ask("prove", { pool, address, answer });
 export type { EvmCall };
 
-/** The Copy button's own frame. */
-export const copyUrl = (k: Kept): string => `${__KEYS__.url}/?${new URLSearchParams({ copy: "1", pool: k.pool, address: k.address })}`;
+/** The Copy buttons' and the check box's own frames. */
+const frameUrl = (what: "copy" | "check", k: Kept): string => `${__KEYS__.url}/?${new URLSearchParams({ [what]: "1", pool: k.pool, address: k.address })}`;
+export const copyUrl = (k: Kept): string => frameUrl("copy", k);
+export const checkUrl = (k: Kept): string => frameUrl("check", k);

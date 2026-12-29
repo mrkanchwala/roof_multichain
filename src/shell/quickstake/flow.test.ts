@@ -14,7 +14,7 @@ vi.mock("./keys", () => { // the same refusals as the real one (src/keys/vault.t
   };
   let n = 0;
   return {
-    make: async (k: Kept) => ((db.row = { ...k, address: `NEW${++n}`, stage: "made", backedUp: false, updatedAt: 0 }), (db.words = true), db.row),
+    make: async (k: Kept) => ((db.row = { ...k, address: `NEW${++n}`, stage: "made", backedUp: false, imported: true, updatedAt: 0 }), (db.words = true), db.row),
     current: async (_: string, a: string) => mine(a),
     holds: async (_: string, a: string) => (mine(a), db.words),
     update: async (_: string, a: string, c: Partial<Kept>) => (db.row = { ...mine(a), ...c }),
@@ -108,6 +108,20 @@ describe("quick stake flow", () => {
     db.row = { ...db.row!, burnTx: "0xburn" };
     await stakeKept(pool, (await openKept(pool, k))!, k, () => undefined);
     expect(stake.mock.calls[0]).toMatchObject([{}, { burnTx: "0xburn" }]);
+  });
+  it("sends nothing before the new wallet is in the user's own app", async () => {
+    const k = await made();
+    db.row = { ...k, imported: undefined };
+    await expect(fund(pool, payer, db.row)).rejects.toThrow("NOT_IMPORTED");
+    expect([chain.sends, db.row.stage]).toEqual([0, "made"]);
+  });
+  it("two tabs: never sends an amount, or for a payer, other than the one on screen", async () => {
+    const k = await made();
+    for (const other of [{ amount6: "7" }, { covered: "OTHER" }]) {
+      db.row = { ...k, ...other };
+      await expect(fund(pool, payer, k)).rejects.toThrow("STAKING_WALLET_CHANGED");
+    }
+    expect([chain.sends, db.row!.stage]).toEqual([0, "made"]);
   });
   it("gives up when the money never shows", async () => {
     const k = await fund(pool, payer, await made());

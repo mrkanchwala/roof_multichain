@@ -3,7 +3,7 @@ import nacl from "tweetnacl";
 import { address, generateKeyPairSigner, getTransactionDecoder, getTransactionEncoder, partiallySignTransaction } from "@solana/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { b58 } from "../wallet/deeplinkWire";
-import { askToSign, clearLink, linked, linkWallets, openWallet, readReturn, withLink } from "./phoneLink";
+import { askToSign, clearLink, linked, linkWallets, openWallet, readReturn, withLink, dropUnsigned } from "./phoneLink";
 import type { Payer } from "./pool";
 
 vi.mock("@solana/kit", async (real) => ({ ...(await real<object>()) }));
@@ -63,6 +63,16 @@ describe("phone link", () => {
     expect(readReturn(answer({ transaction: b58.enc(message(me, 7)) }))).toEqual({ error: "LINK_REFUSED" });
     expect(readReturn("?dl=sign&errorCode=4001")).toEqual({ error: "LINK_REFUSED" });
     expect(readReturn("?dl=sign&data=abc&nonce=abc")).toEqual({ error: "LINK_REFUSED" });
+  });
+  it("a new amount typed meanwhile: what comes back signed for the old one is refused, the connection stays", async () => {
+    const me = await generateKeyPairSigner();
+    connect(me.address);
+    const tx = message(me.address);
+    void askToSign(tx, open);
+    const signed = new Uint8Array(getTransactionEncoder().encode(await partiallySignTransaction([me.keyPair], getTransactionDecoder().decode(tx))));
+    dropUnsigned();
+    expect(readReturn(answer({ transaction: b58.enc(signed) }))).toEqual({ error: "LINK_LOST" });
+    expect(linked()?.address).toBe(me.address);
   });
   it("says so in another browser, and after the time is up", () => {
     expect(readReturn("?dl=connect")).toEqual({ error: "LINK_LOST" });

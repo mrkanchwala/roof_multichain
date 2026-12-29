@@ -12,6 +12,8 @@ const asked = new Map<string, Challenge>();
 
 /** Keeps the new wallet BEFORE any money may move, and reads the copy back: a browser that can't keep it stops here. */
 async function make(a: Ops["make"]["ask"]): Promise<Kept> {
+  const again = await vault.reuse(a);
+  if (again && (await vault.readWords(a.pool, again.address).catch(() => null))) return again;
   const words = newWords();
   const address = await addressOf(a.kind, words);
   const kept = await vault.keep({ pool: a.pool, kind: a.kind, address, covered: a.covered, amount6: a.amount6 }, words);
@@ -30,6 +32,7 @@ async function move({ kept, words }: Ops["move"]["ask"]): Promise<Kept> {
 const HANDLERS: { [K in Op]: (a: Ops[K]["ask"]) => Promise<Ops[K]["got"]> } = {
   make, move,
   kept: (a) => vault.kept(a.pool),
+  open: (a) => vault.open(a.pool),
   current: (a) => vault.current(a.pool, a.address),
   update: async (a) => vault.update(a.pool, a.address, a.to),
   holds: async (a) => (await vault.readWords(a.pool, a.address)) !== null,

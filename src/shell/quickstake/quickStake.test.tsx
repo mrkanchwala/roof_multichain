@@ -22,9 +22,11 @@ import { LOCAL_NAME } from "../../chains/shared/local-wallet";
 import type { LocalWallet } from "../../chains/shared/local-wallet";
 import { shortAddr } from "../components/StakeSteps";
 import { fill, Q, T } from "./hq";
+import { walletNote } from "./link";
 import type { StakeSeen } from "./open";
 import type { Payer, QuickPool } from "./pool";
 import { QuickStake } from "./QuickStake";
+import { IMPORTED } from "../../keys/protocol";
 import { addressOf } from "../../keys/sign";
 import * as vault from "../../keys/vault";
 import { ed25519Secret, newWords } from "../../keys/words";
@@ -65,8 +67,7 @@ describe("the saved words", () => {
   const words = newWords();
   const staked = async () => {
     const own = await walletFromWords("solana", words);
-    await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1" }, words);
-    await vault.update("solana", own.address, { stage: "added" });
+    await vault.moveIn({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1", stage: "added", backedUp: false, updatedAt: 1 }, words); // from before the check of the address
     return own;
   };
   /** The page with the wallet made here open, then what the user's app does once Connect is pressed. */
@@ -155,7 +156,7 @@ it("a pool that can't be read says so and is asked again by itself", async () =>
 it("never an empty box: waits aloud for the key page, and after a failure Try again goes on", async () => {
   const keys = await import("./keys");
   let fail: (e: Error) => void = () => undefined;
-  const asked = vi.spyOn(keys, "kept").mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+  const asked = vi.spyOn(keys, "open").mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
   purse.mockResolvedValue({ usdc6: 0n, coin: 0n, coinNeeded: 1n, fee: 1n });
   await show(pool({ kind: "solana", address: "PAYER", name: "Phantom" } as unknown as Payer), "2", "none");
   expect(page()).toContain(T.work.opening);
@@ -170,6 +171,7 @@ it("never an empty box: waits aloud for the key page, and after a failure Try ag
 it("a pressed Stake goes on by itself, once, with the amount just typed", async () => {
   const own = await walletFromWords("solana", newWords());
   await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1000000" }, newWords());
+  await vault.markImported("solana", own.address);
   const canAdd = vi.fn(async () => true);
   purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
   await show(pool(as(own, "PAYER"), { canAdd, toSend: async () => 20_000_000n, bounds: async () => ({ min6: 5_000_000n, max6: 100_000_000n, gateDays: 90 }) }), "20", "none");
@@ -181,8 +183,7 @@ it("a pressed Stake goes on by itself, once, with the amount just typed", async 
 it("right after staking, a network that still says 'no stake' never brings the empty form back", async () => {
   const words = newWords();
   const own = await walletFromWords("solana", words);
-  await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1" }, words);
-  await vault.update("solana", own.address, { stage: "funded" });
+  await vault.moveIn({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1", stage: "funded", backedUp: false, updatedAt: 1 }, words); // from before the check of the address
   const p = pool({ ...as(own), name: LOCAL_NAME }, { native: "solana", isStaked: async () => true, addCovered: async () => true });
   await show(p, "", "none");
   await until(() => page().includes(T.start.reading));
@@ -196,8 +197,7 @@ it("another wallet while the last payout wallet isn't saved: says why it comes f
   const words = newWords();
   const own = await walletFromWords("solana", words);
   const payer = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
-  await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: payer, amount6: "1" }, words);
-  await vault.update("solana", own.address, { stage: "added" });
+  await vault.moveIn({ pool: "solana", kind: "solana", address: own.address, covered: payer, amount6: "1", stage: "added", backedUp: false, updatedAt: 1 }, words); // from before the check of the address
   await show(pool(as(own, "ANOTHER")), "", "none");
   await until(() => page().includes(T.back.first));
   expect(page()).toContain(fill(T.back.why, { payer: shortAddr(payer) }));
@@ -214,4 +214,76 @@ it("a start that failed waits for the user: it never tries again by itself", asy
   await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
   expect(canAdd).toHaveBeenCalledTimes(1);
   expect(document.querySelector("input")?.value).toBe("20");
+});
+
+describe("the payout wallet goes into the user's app before any money moves", () => {
+  const START = { bounds: async () => ({ min6: 5_000_000n, max6: 100_000_000n, gateDays: 90 }), canAdd: async () => true, toSend: async () => 20_000_000n };
+  const payer = (more: object = {}) => ({ kind: "solana", address: "PAYER", name: "Phantom", adopt: () => {}, ...more }) as unknown as Payer;
+  const checked = async (own: LocalWallet) => { // the key page's box found the right address and says so
+    await vault.markImported("solana", own.address);
+    const frame = document.querySelector<HTMLIFrameElement>(".quick-check")!;
+    await act(async () => { window.dispatchEvent(new MessageEvent("message", { origin: __KEYS__.url, source: frame.contentWindow, data: IMPORTED })); });
+  };
+  const keep = async (stage?: "funding" | "funded" | "staked" | "added") => {
+    const words = newWords();
+    const own = await walletFromWords("solana", words);
+    await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "20000000" }, words);
+    if (stage) { await vault.markImported("solana", own.address); await vault.update("solana", own.address, { stage }); }
+    return own;
+  };
+
+  it("Stake leads to the import, no Send and no address on screen; the right address leads to Send", async () => {
+    purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
+    await show(pool(payer(), START), "20", "none");
+    await until(() => page().includes(T.import.title));
+    const { address } = (await vault.kept("solana"))!;
+    expect(page()).not.toContain("Send from");
+    expect(page()).not.toMatch(new RegExp(`${address.slice(-4)}|${address.slice(0, 4)}`));
+    await checked({ address } as LocalWallet);
+    await until(() => page().includes(T.fund.title));
+    expect(page()).toContain("Send from Phantom");
+  });
+  it("a message from anywhere else changes nothing", async () => {
+    await keep();
+    await show(pool(payer(), START), "", "none");
+    await until(() => page().includes(T.import.title));
+    await act(async () => { window.dispatchEvent(new MessageEvent("message", { origin: "https://evil.example", data: IMPORTED })); });
+    expect(page()).toContain(T.import.title);
+  });
+  it("coming back from the wallet app after a reload: the import again, not an empty form", async () => {
+    await keep();
+    await show(pool(payer(), START), "", "none");
+    await until(() => page().includes(T.import.title));
+    expect(walletNote("solana")?.say).toBe("quiet");
+    await press(T.close);
+    await until(() => document.querySelector("input"));
+    expect(walletNote("solana")).toBeNull();
+  });
+  it("after staking nothing is left to save: no Save card, one line on what the payout wallet is for", async () => {
+    const own = await keep("funded");
+    const p = pool({ ...as(own), name: LOCAL_NAME }, { native: "solana", isStaked: async () => true, addCovered: async () => true });
+    await show(p, "", "there");
+    await until(() => page().includes(fill(T.import.later, { address: shortAddr(own.address) })));
+    expect(page()).toContain("the pool's step");
+    expect(page()).not.toContain(T.backup.title);
+    expect(await vault.readWords("solana", own.address)).toBeTruthy(); // still signs for wallets 2 and 3 in this visit
+  });
+  it("staked but not covered yet: the next visit tries once more, and never says 'save your last wallet first'", async () => {
+    const own = await keep("staked");
+    const addCovered = vi.fn(async () => false);
+    await show(pool(payer(), { ...START, addCovered }), "", "none");
+    await until(() => addCovered.mock.calls.length);
+    await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+    expect(addCovered).toHaveBeenCalledTimes(1);
+    expect(page()).not.toContain(T.back.first);
+    expect(page()).not.toContain(T.start.reading);
+    expect((await vault.kept("solana"))?.address).toBe(own.address);
+  });
+  it("covered, next visit: our copy is gone and a new stake may start", async () => {
+    const own = await keep("added");
+    await show(pool(payer(), START), "", "none");
+    await until(() => document.querySelector("input"));
+    expect(await vault.readWords("solana", own.address)).toBeNull();
+    expect(walletNote("solana")).toBeNull();
+  });
 });

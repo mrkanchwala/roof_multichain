@@ -5,8 +5,8 @@ import { parse } from 'smol-toml'
 
 const DIR = new URL('../src/shell/quickstake/hq/', import.meta.url)
 const SECTIONS = {
-  settings: ['page', 'fees', 'cover', 'funding', 'lag', 'start', 'keys', 'save', 'phone'],
-  text: ['close', 'approval', 'approvals', 'start', 'fund', 'work', 'done', 'backup', 'back', 'save', 'prove', 'cover', 'withdraw', 'guide', 'claim', 'backing', 'errors'],
+  settings: ['page', 'fees', 'cover', 'funding', 'lag', 'start', 'keys', 'import', 'save', 'phone'],
+  text: ['close', 'approval', 'approvals', 'start', 'import', 'fund', 'work', 'done', 'backup', 'back', 'save', 'prove', 'cover', 'withdraw', 'guide', 'claim', 'backing', 'errors'],
 } as const
 
 export function quickStake() {
