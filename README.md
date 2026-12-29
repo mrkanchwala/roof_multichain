@@ -2,7 +2,7 @@
 
 ROOF was formerly SAFU. Folder and package names in the code still say `safu`.
 
-**A stake that turns stolen crypto into payouts.** Stake once. Crypto stolen? Code pays up to 15x.
+**A stake that turns stolen crypto into payouts.** Stake once. Crypto stolen? ROOF pays up to 15x automatically.
 
 One USDC pool on Stellar that pays you back when crypto is stolen from a wallet you registered, or when a loan in one of those wallets is wrongfully liquidated. Covered wallets can sit on Ethereum, Solana or Stellar. Payouts follow rules set in advance, and nobody votes on a claim.
 
