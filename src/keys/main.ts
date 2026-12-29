@@ -48,7 +48,11 @@ async function showCopy(pool: string, address: string): Promise<void> {
   const words = await vault.readWords(pool, address).catch(() => null);
   const line = document.createElement("div");
   line.className = "mask";
-  line.textContent = words ? maskedWords(words, Q.page.mask_chars) : T.errors.STAKING_WALLET_MISSING;
+  if (words) {
+    const name = document.createElement("span");
+    name.textContent = T.backup.words;
+    line.append(name, maskedWords(words, Q.page.mask_chars));
+  } else line.textContent = T.errors.STAKING_WALLET_MISSING;
   const button = document.createElement("button");
   button.textContent = T.backup.copy;
   button.disabled = !words;

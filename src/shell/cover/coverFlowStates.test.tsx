@@ -1,14 +1,19 @@
+// @vitest-environment happy-dom
 // B63: what step 2 says in each state. Green only with a live stake and the pool's own count.
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 vi.mock("../proof/ProofBox", () => ({ ProofBox: () => null }));
 import { T } from "../quickstake/hq";
+import { useHoldGuide } from "../components/Guide";
 import { CoverFlow } from "./CoverFlow";
 
-const show = (o: object) => renderToStaticMarkup(<CoverFlow {...({
+const flow = (o: object) => <CoverFlow {...({
   pool: "stellar", staker: "G", staked: true, stakeRead: true, stakeStep: null, walletName: "W", stakingWallets: [], evm: "eth", max: 3,
   coveredCount: 3, net: {}, poolParam: null, adapters: {}, onCovered: () => {}, error: String, ...o,
-} as unknown as Parameters<typeof CoverFlow>[0])} />);
+} as unknown as Parameters<typeof CoverFlow>[0])} />;
+const show = (o: object) => renderToStaticMarkup(flow(o));
 
 it("after a full withdrawal: not covered, and why", () => {
   const html = show({ staked: false });
@@ -42,4 +47,20 @@ it("says what to paste while nothing is covered, and nothing about proving yet",
   const html = show({ coveredCount: 0 });
   expect(html).toContain(T.guide.first);
   expect(html).not.toContain(T.guide.prove);
+});
+it("a new wallet that isn't saved: a 4th step is open, ticked once saved", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const Card = () => { useHoldGuide(true); return null; };
+  const box = document.createElement("div");
+  const root = createRoot(box);
+  const draw = (open: boolean) => act(async () => root.render(flow({ coveredCount: 1, stakeStep: open ? <Card /> : null })));
+  const marks = () => [...box.querySelectorAll(".cover-marker")].map((m) => `${m.className.split(" ")[1]} ${m.textContent}`);
+  await draw(false);
+  expect(marks()).toHaveLength(3); // nothing to save: no 4th step
+  await draw(true);
+  expect(marks()[3]).toBe(`now 4${T.save.step}`);
+  expect(box.querySelectorAll("[aria-current]")).toHaveLength(1);
+  await draw(false);
+  expect(marks()[3]).toBe(`done ✓${T.save.step}`);
+  await act(async () => root.unmount());
 });

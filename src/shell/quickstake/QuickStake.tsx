@@ -79,7 +79,7 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
             <SaveCard kept={kept} unproven={q.unproven} copied={copied} state={save.state} words={<CopyWords kept={kept} onCopied={onCopied} />}
               onConnect={save.connect} onSign={() => void save.prove()} />
           ) : null}
-          {kept.backedUp && q.saved ? <div className="step-hint" role="status">{T.save.done}</div> : null}
+          {kept.backedUp && q.saved ? <div role="status"><StakeDoneStep title={T.save.done} /></div> : null}
         </>
       );
     }

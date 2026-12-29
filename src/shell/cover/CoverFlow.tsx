@@ -98,6 +98,9 @@ export function CoverFlow(p: Props) {
   const [sawNoStake, setSawNoStake] = useState(false);
   if (p.stakeRead && !p.staked && !sawNoStake) setSawNoStake(true);
   const held = useGuideHeld();
+  // A new wallet isn't saved yet: a 4th step, so three ticks never look finished. It stays, ticked, once saved.
+  const [sawSave, setSawSave] = useState(false);
+  if (held && !sawSave) setSawSave(true);
   const allDone = p.staked && counted > 0 && !proving && pending.length === 0;
 
   const ask = !p.staked || held || busy || free === 0 || pending.length > 0 || proving ? null
@@ -156,7 +159,7 @@ export function CoverFlow(p: Props) {
 
   return (
     <div className="cover-flow">
-      <Stepper step={step} allDone={allDone} staked={p.staked} />
+      <Stepper step={step} allDone={allDone} staked={p.staked} save={held ? "open" : sawSave ? "done" : null} />
 
       {/* Step 1 draws its own box (StakeSteps: open, done, manage). */}
       <section className="cover-stake" aria-label="Step 1: Stake">{p.stakeStep}</section>
@@ -222,13 +225,17 @@ function Locked({ hint, payer, evm }: { hint: string | null; payer: string | nul
 
 const STEPS = ["Stake", "Add covered wallets", "Prove it's yours"];
 
-function Stepper({ step, allDone, staked }: { step: number; allDone: boolean; staked: boolean }) {
+type Save = "open" | "done" | null;
+
+function Stepper({ step, allDone, staked, save }: { step: number; allDone: boolean; staked: boolean; save: Save }) {
+  const names = save ? [...STEPS, T.save.step] : STEPS;
+  const now = save === "open" && staked ? names.length : step;
   return (
     <ol className="cover-stepper" aria-label="Steps">
-      {STEPS.map((name, i) => {
+      {names.map((name, i) => {
         const n = i + 1;
-        const done = n === 1 ? staked : allDone || n < step;
-        const state = done ? "done" : n === step ? "now" : "todo";
+        const done = n > STEPS.length ? save === "done" : n === 1 ? staked : allDone || n < step;
+        const state = done ? "done" : n === now ? "now" : "todo";
         return (
           <li key={name} className={`cover-marker ${state}`} aria-current={state === "now" ? "step" : undefined}>
             <span className="cover-dot">{done ? "✓" : n}</span>

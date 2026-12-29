@@ -53,6 +53,7 @@ yours = "Your stake"
 [backup]
 title = "Your payout wallet"
 not_yet = "Not saved"
+words = "Your 12 words"
 trust = "Only this browser holds this wallet until your wallet app does. ROOF never sees its 12 words and can't recover them."
 copy = "Copy 12 words"
 copied = "Copied"
@@ -63,10 +64,11 @@ button = "Open payout wallet"
 
 # The user's own wallet app takes over the payout wallet. Never names an app: only the address counts.
 [save]
+step = "Save wallet"
 left = "{approvals} left"
-switch = "Switch to your payout wallet in your wallet app, then press Connect."
+switch = "In your wallet app: Add wallet, Import, Recovery phrase. Paste the 12 words, then press Connect."
 button = "Connect"
-wrong = "This is the wrong wallet. Switch and try again."
+wrong = "Wrong wallet. Switch to {address} in your wallet app. Not there? Import the 12 words first."
 got = "Your app gave"
 sign = "Sign once. Done."
 sign_button = "Sign"
@@ -75,7 +77,7 @@ silent = "Your wallet hasn't answered. Open your wallet app, or try again."
 refused = "Not approved in your wallet. Try again."
 again = "Try again"
 after = "Then the 12 words are deleted from this browser."
-done = "Saved. Your wallet app holds your payout wallet."
+done = "Payout wallet saved"
 
 [prove]
 message = "ROOF: this wallet app holds my payout wallet {address}. Code {code}"

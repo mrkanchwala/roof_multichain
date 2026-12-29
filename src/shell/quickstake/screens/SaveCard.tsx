@@ -11,10 +11,10 @@ import type { Kept } from "../keys";
 /** Connect + sign; once connected, only the signature is left. */
 const APPROVALS = { connect: 2, sign: 1 } as const;
 
-function Answer({ state }: { state: SaveState }) {
+function Answer({ state, address }: { state: SaveState; address: string }) {
   if (state.at === "waiting") return <div className="step-hint" role="status">{T.save.waiting}</div>;
   if (state.at === "idle") return null;
-  const line = { wrong: T.save.wrong, silent: T.save.silent, refused: T.save.refused, failed: state.at === "failed" ? state.message : "" }[state.at];
+  const line = { wrong: fill(T.save.wrong, { address: shortAddr(address) }), silent: T.save.silent, refused: T.save.refused, failed: state.at === "failed" ? state.message : "" }[state.at];
   return (
     <div className="step-warn-box" role="alert">
       {line}
@@ -51,10 +51,10 @@ export function SaveCard({ kept, unproven, copied, state, words, onConnect, onSi
   return (
     <div className="step active" ref={card}>
       <div className="step-h">{T.backup.title}<span className="step-r">{connecting ? left : T.backup.not_yet}</span></div>
-      <Guide text={state.at === "wrong" ? null : unproven ? T.save.sign : connecting ? T.save.switch : T.guide.save} />
+      <Guide text={state.at === "wrong" || (waiting && !unproven) ? null : unproven ? T.save.sign : connecting ? T.save.switch : T.guide.save} />
       <div className="step-rows"><div className="step-row"><span className="k">{T.done.wallet}</span><span className="v">{shortAddr(kept.address)}</span></div></div>
       {unproven ? null : words}
-      <Answer state={state} />
+      <Answer state={state} address={kept.address} />
       <button className={connecting ? "primary-action" : "secondary-action cover-main"} disabled={waiting} onClick={unproven ? onSign : onConnect}>{label}</button>
       <div className="step-hint">{unproven ? T.save.after : T.backup.trust}</div>
     </div>

@@ -20,7 +20,8 @@ vi.mock("./flow", async (real) => ({ ...(await real<object>()), purse }));
 
 import { LOCAL_NAME } from "../../chains/shared/local-wallet";
 import type { LocalWallet } from "../../chains/shared/local-wallet";
-import { Q, T } from "./hq";
+import { shortAddr } from "../components/StakeSteps";
+import { fill, Q, T } from "./hq";
 import type { StakeSeen } from "./open";
 import type { Payer, QuickPool } from "./pool";
 import { QuickStake } from "./QuickStake";
@@ -96,7 +97,7 @@ describe("the saved words", () => {
     const own = await staked();
     const ask = await connected(own);
     await act(async () => ask.heard({ type: "got", address: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU" }));
-    expect(page()).toContain(T.save.wrong);
+    expect(page()).toContain(fill(T.save.wrong, { address: shortAddr(own.address) }));
     expect(page()).toContain("2 approvals left");
     expect(await kept(own)).toBe(words);
     const again: Ask[] = [];
