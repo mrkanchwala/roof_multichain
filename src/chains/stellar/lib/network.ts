@@ -43,6 +43,9 @@ export const LEDGERS_PER_DAY = 17_280;
 /** Days a stake must be old before its claim can pay. Compiled into the live r3 pool (types.rs TIME_GATE_LEDGERS), which
  *  has no way to read it; the audited pool does (settings.ts TimeGateLedgers). */
 export const TIME_GATE_DAYS = 90;
+/** Two more rules compiled into the live r3 pool (types.rs TIER_A_RATIO, CLAIM_WINDOW_SECONDS) with no way to read them. */
+export const TOP_MULTIPLE = 15;
+export const CLAIM_WINDOW_DAYS = 30;
 
 export type StakeBounds = { cap: number; min: number; max: number };
 
