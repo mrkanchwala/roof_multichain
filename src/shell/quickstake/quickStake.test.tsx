@@ -241,7 +241,41 @@ describe("the payout wallet goes into the user's app before any money moves", ()
     expect(page()).not.toMatch(new RegExp(`${address.slice(-4)}|${address.slice(0, 4)}`));
     await checked({ address } as LocalWallet);
     await until(() => page().includes(T.fund.title));
-    expect(page()).toContain("Send from Phantom");
+    expect(page()).toContain(fill(T.fund.switch, { address: "PAYER" }));
+    expect(page()).toContain("Send from PAYER");
+  });
+  it("a failed send says so and keeps Back", async () => {
+    purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
+    const own = await keep();
+    await vault.markImported("solana", own.address);
+    await show(pool(payer(), START), "", "none");
+    await until(() => page().includes("Send from PAYER"));
+    await press("Send from PAYER");
+    await until(() => document.querySelector(".step-warn-box") && !document.querySelector(".step-link:disabled")); // Back unlocks right after the message
+    await press(T.close);
+    await until(() => document.querySelector("input"));
+  });
+  it("the box takes the height its frame says, within limits, and from the key page only", async () => {
+    await keep();
+    await show(pool(payer(), START), "", "none");
+    await until(() => document.querySelector(".quick-check"));
+    const frame = document.querySelector<HTMLIFrameElement>(".quick-check")!;
+    const say = (height: unknown, origin = __KEYS__.url) => act(async () => { window.dispatchEvent(new MessageEvent("message", { origin, source: frame.contentWindow, data: { height } })); });
+    await say(130.2);
+    expect(frame.style.height).toBe("131px");
+    await say(99, "https://evil.example");
+    await say("50px");
+    expect(frame.style.height).toBe("131px");
+    await say(99_999);
+    expect(frame.style.height).toBe("260px");
+  });
+  it("while the stake runs: how long it takes, longer from another chain", async () => {
+    await keep("funded");
+    const never = { isStaked: () => new Promise<boolean>(() => {}) };
+    await show(pool(payer(), { ...START, ...never, native: "solana" }), "", "none");
+    await until(() => page().includes(T.work.wait));
+    await show(pool(payer(), { ...START, ...never, native: "stellar" }), "", "none");
+    await until(() => page().includes(T.work.wait_bridge));
   });
   it("a message from anywhere else changes nothing", async () => {
     await keep();

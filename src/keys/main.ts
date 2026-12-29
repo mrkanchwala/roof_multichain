@@ -6,7 +6,7 @@ import { showCheck } from "./checkBox";
 import { maskedWords } from "./words";
 import { Q, T } from "../shell/quickstake/hq";
 import { COPIED, HELLO } from "./protocol";
-import type { Request } from "./protocol";
+import type { Request, Tall } from "./protocol";
 import { serve } from "./serve";
 import { privateKeyOf } from "./sign";
 import * as vault from "./vault";
@@ -69,8 +69,13 @@ async function showCopy(pool: string, address: string): Promise<void> {
   document.body.append(line, ...all.map((a) => a.button));
 }
 
+function tellHeight(): void {
+  const tell = () => window.parent.postMessage({ height: document.body.offsetHeight } satisfies Tall, PARENT);
+  new ResizeObserver(tell).observe(document.body);
+}
+
 const q = new URLSearchParams(window.location.search);
 if (window.parent === window) document.body.textContent = "";
 else if (q.has("copy")) void showCopy(q.get("pool") ?? "", q.get("address") ?? "");
-else if (q.has("check")) showCheck(q.get("pool") ?? "", q.get("address") ?? "", PARENT);
+else if (q.has("check")) { showCheck(q.get("pool") ?? "", q.get("address") ?? "", PARENT); tellHeight(); }
 else answerRequests();

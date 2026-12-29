@@ -1,7 +1,8 @@
 // Stellar: create the account, open its USDC trustline and send the USDC in ONE transaction. The covered wallet
 // pays and approves; the new wallet co-signs its own trustline here, after the covered wallet has signed.
-import { Account, Asset, BASE_FEE, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Account, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { LocalWallet } from "../../../chains/shared/local-wallet";
+import { otherAccount } from "../../../chains/shared/other-account";
 import { toHexString } from "../../../chains/shared/poll";
 import { fromUnits, units } from "../amounts";
 import type { FundNet, FundOrder } from "./types";
@@ -50,6 +51,14 @@ export async function buildStellarFunding(net: Net, o: FundOrder): Promise<strin
     .setTimeout(TIMEOUT_SECS)
     .build()
     .toXDR();
+}
+
+/** Stops a transaction that `from` didn't sign. A wallet switched to another account signs with that one and says
+ *  nothing; the network would refuse it without saying why. */
+export function needSignatureOf(net: Net, from: string, signed: string): void {
+  const tx = TransactionBuilder.fromXDR(signed, net.passphrase);
+  const key = Keypair.fromPublicKey(from);
+  if (!tx.signatures.some((s) => key.verify(tx.hash(), s.signature))) throw otherAccount(from);
 }
 
 /** Adds the new wallet's signature, only to exactly the transaction built here, then sends it. */

@@ -1,12 +1,13 @@
 // Quick stake's money steps (B66), without any screen. Each step first looks at the chain, then acts, then writes
 // how far it got, so a closed tab, a refused approval or a slow network continues instead of paying twice.
 import type { LocalKind, LocalWallet } from "../../chains/shared/local-wallet";
+import { needAccount } from "../../chains/shared/evm-wallet";
 import { sleep } from "../../chains/shared/poll";
 import { units } from "./amounts";
 import { Q } from "./hq";
 import { ethereumBalances, ethereumFees, hasPending, sendEth, sendEthUsdc } from "./fund/ethereum";
 import { buildSolanaFunding, solanaBalances, submitSolanaFunding } from "./fund/solana";
-import { buildStellarFunding, stellarBalances, submitStellarFunding } from "./fund/stellar";
+import { buildStellarFunding, needSignatureOf, stellarBalances, submitStellarFunding } from "./fund/stellar";
 import type { FundNet, FundOrder, Purse } from "./fund/types";
 import type { Payer, QuickPool } from "./pool";
 import { whileBehind } from "./retry";
@@ -43,9 +44,15 @@ export async function openKept(pool: QuickPool, k: Kept): Promise<LocalWallet | 
   return (await keys.holds(pool.id, k.address)) ? walletOf(k, pool.net.evm) : null;
 }
 
+/** The send goes out now: from here on this wallet can't be given up. Solana and Stellar: written after the approval,
+ *  since a refused or failed one sent nothing and the user may still go back. */
+async function goingOut(pool: QuickPool, k: Kept, sentAt?: number): Promise<void> {
+  sameOrder(k, await keys.update(pool.id, k.address, { stage: "funding", sentAt }));
+}
+
 /** Sends a signed Solana funding. "Slow" is not "failed": the caller looks for the money before anything else. */
 export async function sendSigned(pool: QuickPool, k: Kept, signed: Uint8Array): Promise<void> {
-  await keys.update(pool.id, k.address, { stage: "funding", sentAt: Date.now() });
+  await goingOut(pool, k, Date.now());
   await submitSolanaFunding(pool.net.solana, signed).catch((e: unknown) => {
     if (!(e instanceof Error && e.message.includes("FUNDING_SLOW"))) throw e;
   });
@@ -57,9 +64,19 @@ async function sendFunding(pool: QuickPool, payer: Payer, wallet: LocalWallet, k
     await sendSigned(pool, k, signed);
   } else if (k.kind === "stellar") {
     const xdr = await buildStellarFunding(pool.net.stellar, o);
-    await submitStellarFunding(pool.net.stellar, xdr, await payer.stellarSign(xdr, o.from), wallet);
+    const signed = await payer.stellarSign(xdr, o.from);
+    needSignatureOf(pool.net.stellar, o.from, signed);
+    await goingOut(pool, k);
+    await submitStellarFunding(pool.net.stellar, xdr, signed, wallet);
   } else {
-    const sender = { address: o.from, request: payer.evmRequest };
+    const sender = { address: o.from, request: async (method: string, params?: unknown[]) => {
+      // An Ethereum wallet sends by itself, and its answer can get lost: from the moment it's asked, money may be out.
+      if (method === "eth_sendTransaction") {
+        await needAccount((a) => payer.evmRequest(a.method, a.params), o.from);
+        await goingOut(pool, k);
+      }
+      return payer.evmRequest(method, params);
+    } };
     if (!k.feeTx) await keys.update(pool.id, k.address, { feeTx: await sendEth(pool.net.evm, sender, o) });
     await sendEthUsdc(pool.net.evm, sender, o);
   }
@@ -109,9 +126,7 @@ export async function fund(pool: QuickPool, payer: Payer, seen: Kept): Promise<K
   if (found) return found;
   const has = await purse(pool.net, k.kind, k.covered);
   if (has.usdc6 < usdc6 || (!k.feeTx && has.coin < has.coinNeeded)) throw new Error("NOT_ENOUGH");
-  const now = await keys.update(pool.id, k.address, { stage: "funding" });
-  sameOrder(k, now);
-  await sendFunding(pool, payer, wallet, now, { from: k.covered, to: k.address, usdc6, fee: has.fee });
+  await sendFunding(pool, payer, wallet, k, { from: k.covered, to: k.address, usdc6, fee: has.fee });
   return landed(pool, k);
 }
 

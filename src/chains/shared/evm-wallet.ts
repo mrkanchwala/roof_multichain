@@ -5,6 +5,7 @@
 // so no pool can ever pick up another pool's network (A1).
 
 import { sameWallet } from "../../shell/quickstake/same";
+import { otherAccount } from "./other-account";
 
 export type Eip1193 = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
 export type EvmWalletOption = { id: string; name: string; icon?: string; provider: Eip1193 };
@@ -82,9 +83,24 @@ export async function connectEvm(opt: EvmWalletOption, net: EvmChoice, only?: st
   return account;
 }
 
+/** Stops when the wallet no longer shares `from` with this page: some wallets share just the open account, and refuse
+ *  the rest with a bare code. */
+export async function needAccount(request: Eip1193["request"], from: string): Promise<void> {
+  const accounts = (await request({ method: "eth_accounts" }).catch(() => null)) as string[] | null;
+  if (accounts && !accounts.some((a) => sameWallet(a, from))) throw otherAccount(from);
+}
+
+/** Any request to an extension; one that an account must sign goes out only while the wallet shares that account. */
+export async function askEvm(provider: Eip1193, method: string, params?: unknown[]): Promise<unknown> {
+  const from = method === "eth_sendTransaction" ? (params?.[0] as { from?: string } | undefined)?.from
+    : method === "personal_sign" ? (params?.[1] as string | undefined) : undefined;
+  if (from) await needAccount((a) => provider.request(a), from);
+  return provider.request({ method, params });
+}
+
 /** EIP-191 personal_sign through an extension; returns the signature as hex, no 0x. */
 export async function evmPersonalSign(provider: Eip1193, address: string, bytes: Uint8Array): Promise<string> {
   const hex = Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join("");
-  const sig = (await provider.request({ method: "personal_sign", params: ["0x" + hex, address] })) as string;
+  const sig = (await askEvm(provider, "personal_sign", ["0x" + hex, address])) as string;
   return sig.replace(/^0x/, "");
 }
