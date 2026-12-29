@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { WalletConnectIcon } from "../components/Icons";
 import { WALLETCONNECT_ID } from "../../chains/shared/walletconnect-id";
+import { T } from "../quickstake/hq";
 import { onOpenWalletList } from "./openList";
 import type { Ask } from "./openList";
 
@@ -36,7 +37,7 @@ type Props<K extends string> = {
   connected: { kind: K; address: string } | null;
   disconnect: () => void;
   /** Plain words for a failed connect; `cancelled` = the user closed the wallet, say nothing. */
-  friendly: (e: unknown) => { message: string; cancelled?: boolean };
+  friendly: (e: unknown) => { message: string; cancelled?: boolean; unknown?: boolean };
 };
 
 function useCloseOnOutside(open: boolean, close: () => void) {
@@ -84,7 +85,8 @@ export function WalletPicker<K extends string>({ chains, wallets, connecting, co
       a.heard({ type: "got", address: await connect(c.kind, id, a.only) });
     } catch (e) {
       const f = friendly(e);
-      a.heard(f.cancelled ? { type: "refused" } : { type: "failed", message: f.message });
+      // Every wallet words a pressed Cancel its own way (Solflare, 29 Dec): an unknown error while connecting is a no.
+      a.heard(f.cancelled || f.unknown ? { type: "refused" } : { type: "failed", message: f.message });
     }
   }
 
@@ -101,7 +103,7 @@ export function WalletPicker<K extends string>({ chains, wallets, connecting, co
     } catch (e) {
       const f = friendly(e);
       if (!f.cancelled) {
-        setError(f.message);
+        setError(f.unknown ? T.save.refused : f.message);
         setMenu(false);
         setChain(c.ownWindow ? null : c.kind);
         setOpen(true);

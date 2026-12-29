@@ -34,6 +34,8 @@ export type FriendlyError = {
   raw: string;
   /** The user closed the wallet window themselves: not an error, show nothing. */
   cancelled?: boolean;
+  /** Nothing here knows this error: the message is the generic one. */
+  unknown?: boolean;
 };
 
 export type ErrorTable = {
@@ -74,6 +76,6 @@ export function makeFriendlyError(table: ErrorTable): (error: unknown) => Friend
       if (pattern.test(raw)) return { message, raw };
     }
     if ((error as { code?: unknown } | null)?.code === 4001 || /\b(transaction|request) cancell?ed\b/i.test(raw)) return { message: NOT_APPROVED, raw };
-    return { message: GENERIC, raw };
+    return { message: GENERIC, raw, unknown: true };
   };
 }
