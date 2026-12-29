@@ -25,6 +25,7 @@ const SHARED_HINTS: Record<string, string> = {
     "ROOF took too long to answer. Check back in a minute before trying again, so nothing happens twice.",
   TXID_MALFORMED: "That transaction ID doesn't look right for this chain. Check it and try again.",
   CHECK_LIMIT: "You've checked claims too many times today. Try again tomorrow.",
+  CLAIM_LIMIT: "You've filed too many claims today. Try again tomorrow.",
   REVIEW_LIMIT: "You've asked for a review too many times today. Try again tomorrow.",
 };
 
