@@ -187,8 +187,8 @@ telegram_bd = "https://t.me/mtazk"
 # testnet SDK + widget as npm tarballs (`npm install <url>`; roof partner_sandbox/deploy/pack_sdk.sh).
 sandbox_web = "https://sandbox.roof.money/web/"
 api_docs = "https://sandbox.roof.money/web/docs/"
-sdk_kit = "https://sandbox.roof.money/web/sdk/roofmoney-partner-kit-0.1.0.tgz"
-sdk_widget = "https://sandbox.roof.money/web/sdk/roofmoney-partner-widget-0.1.0.tgz"
+sdk_kit = "https://sandbox.roof.money/web/sdk/roofdotmoney-partner-kit-0.1.0.tgz"
+sdk_widget = "https://sandbox.roof.money/web/sdk/roofdotmoney-partner-widget-0.1.0.tgz"
 bd_intake = "https://docs.google.com/forms/d/e/1FAIpQLSefYrJjgxzJrHJe59U7BFottI7KrQMwgiq_txmShbxBBmWk9w/viewform"
 
 [chains]
