@@ -9,6 +9,7 @@ import type { EvmNet, EvmSender } from "../../../shared/evm-cctp";
 import { FINALITY_FAST, FINALITY_STANDARD, maxFeeFor } from "../../../shared/cctp-amount";
 import { addr, bytes, i128, soroban, u32 } from "../../../shared/soroban";
 import type { SorobanSign } from "../../../shared/soroban";
+import { stepText } from "../../../shared/local-wallet";
 import { fromHex, toHexString } from "../../../shared/poll";
 import { authorityAddress, DOMAIN, inboxAddress } from "./addresses";
 import type { Mode } from "./addresses";
@@ -62,11 +63,11 @@ export async function burnFromStellar(sender: StellarSender, amount6: bigint, mo
   const allowance = BigInt(await STELLAR_NET.readContract<bigint>(sac, "allowance", [addr(sender.address), addr(tmm)], sender.address));
   const twoSteps = allowance < amount;
   if (twoSteps) {
-    onStep?.("Step 1 of 2: approve USDC in your Stellar wallet.");
+    onStep?.(stepText(sender.address, "Step 1 of 2: approve USDC in your Stellar wallet."));
     const expiry = (await STELLAR_NET.latestLedger()) + APPROVAL_LEDGERS;
     await STELLAR_NET.invokeContract(sac, "approve", [addr(sender.address), addr(tmm), i128(amount), u32(expiry)], sender.address, sender.sign);
   }
-  onStep?.(`Step ${twoSteps ? "2 of 2" : "1 of 1"}: confirm the transfer in your Stellar wallet.`);
+  onStep?.(stepText(sender.address, `Step ${twoSteps ? "2 of 2" : "1 of 1"}: confirm the transfer in your Stellar wallet.`));
   return STELLAR_NET.invokeContract(tmm, "deposit_for_burn", [
     addr(sender.address), i128(amount), u32(DOMAIN.solana), bytes(recipient), addr(sac), bytes(caller), i128(maxFee), u32(FINALITY_STANDARD),
   ], sender.address, sender.sign);

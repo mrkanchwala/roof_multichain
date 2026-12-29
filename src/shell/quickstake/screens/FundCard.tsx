@@ -24,7 +24,8 @@ export function FundCard({ pool, payer, phone, kept, onSend, onBack, busy, probl
   return (
     <div className="step active">
       <StepOne title={T.fund.title}>{kept.stage === "made" ? <button className="step-link" onClick={onBack} disabled={busy}>{T.close}</button> : null}</StepOne>
-      <Guide text={busy ? T.guide.approve : right && kept.stage === "made" ? fill(T.fund.switch, { address: shortAddr(kept.covered) }) : null} />
+      {/* On another account, the send itself says which one to switch back to (chains/shared/other-account.ts). */}
+      <Guide text={busy ? T.guide.approve : null} />
       <div className="step-rows">
         <div className="step-row"><span className="k">{T.fund.stake}</span><span className="v">{fromUnits(amount6, USDC_DECIMALS)} USDC</span></div>
         {bridge > 0n ? <div className="step-row"><span className="k">{T.fund.bridge}</span><span className="v">{fromUnits(bridge, USDC_DECIMALS)} USDC</span></div> : null}

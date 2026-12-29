@@ -14,7 +14,7 @@ import { inUsersApp } from "../../keys/protocol";
 import { FundCard } from "./screens/FundCard";
 import { ImportCard } from "./screens/ImportCard";
 import { OpenCard } from "./screens/OpenCard";
-import { PhoneWallets } from "./screens/PhoneWallets";
+import { PhoneWallets, phoneWalletsShown } from "./screens/PhoneWallets";
 import { useSaveWallet } from "./useSaveWallet";
 import { useSetSaveMark } from "../components/Guide";
 import { shortAddr, StakeDoneStep } from "../components/StakeSteps";
@@ -50,7 +50,8 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
   // A network a few seconds behind still says "no stake": never the empty form right after staking.
   const waiting = stake === "reading" || (stake === "none" && justStaked);
   useEffect(() => { if (stake === "there") stakeSeen(); }, [stake, stakeSeen]);
-  const phone = <PhoneWallets pool={pool} amount={amount} />;
+  useEffect(() => { if (justStaked) setAmount(""); }, [justStaked]); // staked: the next stake starts from an empty box
+  const phone = phoneWalletsShown() ? <PhoneWallets pool={pool} amount={amount} /> : null;
   const staked = kept?.stage === "staked" || kept?.stage === "added";
   /** The user's own app has it and the stake is in: a new stake may start. */
   const settled = !!kept && inUsersApp(kept);

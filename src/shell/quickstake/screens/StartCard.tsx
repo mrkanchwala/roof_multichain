@@ -78,7 +78,7 @@ export function StartCard({ pool, payer, phone, amount, setAmount, onStart, busy
       ) : null}
       {address ? (
         <button className="primary-action" disabled={!ok} onClick={() => onStart(amount6 ?? 0n)}>{T.start.stake}</button>
-      ) : phone}
+      ) : phone ?? <button className="primary-action" disabled>{T.start.stake}</button>}
       {problem ? <div className="step-warn-box">{problem}</div> : null}
       {kind ? <div className="step-hint">{stakeHint(true, kind)}</div> : null}
     </div>

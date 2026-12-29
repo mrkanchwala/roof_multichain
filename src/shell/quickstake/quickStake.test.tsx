@@ -11,7 +11,7 @@ await vi.hoisted(async () => { // Node's own AbortController, before @solana/kit
   const native = transferableAbortController();
   Object.assign(globalThis, { AbortController: native.constructor, AbortSignal: native.signal.constructor });
 });
-vi.mock("./screens/PhoneWallets", () => ({ PhoneWallets: () => null }));
+vi.mock("./screens/PhoneWallets", () => ({ PhoneWallets: () => null, phoneWalletsShown: () => false }));
 vi.mock("./keys", () => import("../../keys/testkit"));
 vi.mock("../../chains/otherStake", () => ({ otherPoolWithStake: async () => null }));
 
@@ -236,13 +236,19 @@ describe("the payout wallet goes into the user's app before any money moves", ()
     purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });
     await show(pool(payer(), START), "20", "none");
     await until(() => page().includes(T.import.title));
+    expect(page()).toContain("the end of its Solana address"); // an app with one wallet on many chains shows several
     const { address } = (await vault.kept("solana"))!;
     expect(page()).not.toContain("Send from");
     expect(page()).not.toMatch(new RegExp(`${address.slice(-4)}|${address.slice(0, 4)}`));
     await checked({ address } as LocalWallet);
     await until(() => page().includes(T.fund.title));
-    expect(page()).toContain(fill(T.fund.switch, { address: "PAYER" }));
+    expect(page()).not.toMatch(/switch/i); // only a send from the wrong account says so (other-account.test.ts)
     expect(page()).toContain("Send from PAYER");
+  });
+  it("nobody connected: the Stake button stays, greyed out", async () => {
+    await show(pool({ kind: null, address: null, name: null } as unknown as Payer, START), "", "none");
+    await until(() => page().includes(T.guide.connect));
+    expect(document.querySelector<HTMLButtonElement>(".primary-action")).toMatchObject({ textContent: T.start.stake, disabled: true });
   });
   it("a failed send says so and keeps Back", async () => {
     purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n });

@@ -9,6 +9,7 @@ import { mainnet, sepolia } from "viem/chains";
 import { nextPoll } from "./poll";
 import { SITE } from "../../shell/lib/site";
 import { feeText } from "../../shell/quickstake/amounts";
+import { stepText } from "./local-wallet";
 
 type Hex = `0x${string}`;
 
@@ -77,11 +78,11 @@ export async function evmBurn(net: EvmNet, sender: EvmSender, b: EvmBurn, onStep
   const allowance = await evmClientFor(net).readContract({ address: net.usdc, abi: ERC20,
     functionName: "allowance", args: [sender.address as Hex, net.tokenMessenger] });
   if (allowance < b.amount6) {
-    onStep(`Step 1 of 2: approve USDC in your wallet, ${WALLET_HINT}`);
+    onStep(stepText(sender.address, `Step 1 of 2: approve USDC in your wallet, ${WALLET_HINT}`));
     await evmSend(net, sender, net.usdc, encodeFunctionData({
       abi: ERC20, functionName: "approve", args: [net.tokenMessenger, b.amount6] }));
   }
-  onStep(`Step ${allowance < b.amount6 ? "2 of 2" : "1 of 1"}: confirm the transfer in your wallet, ${WALLET_HINT}`);
+  onStep(stepText(sender.address, `Step ${allowance < b.amount6 ? "2 of 2" : "1 of 1"}: confirm the transfer in your wallet, ${WALLET_HINT}`));
   return evmSend(net, sender, net.tokenMessenger, encodeFunctionData({
     abi: MESSENGER, functionName: "depositForBurn",
     args: [b.amount6, b.destDomain, b.recipient32, net.usdc, b.caller32, b.maxFee, b.finality],

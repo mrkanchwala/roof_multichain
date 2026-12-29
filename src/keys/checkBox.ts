@@ -13,7 +13,7 @@ export function showCheck(pool: string, address: string, parent: string): void {
   const box = document.createElement("input");
   for (const [k, v] of Object.entries(PRIVATE)) box.setAttribute(k, v);
   box.placeholder = fill(T.import.placeholder, { n: min });
-  box.setAttribute("aria-label", T.import.ask);
+  box.setAttribute("aria-label", T.import.box);
   const button = document.createElement("button");
   button.textContent = T.import.button;
   button.disabled = true; // until something is typed: Copy is what comes first

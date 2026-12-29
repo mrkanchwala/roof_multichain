@@ -25,3 +25,8 @@ export function openLocalWallet(w: LocalWallet | null): void {
 /** The open local wallet when it is `address`, else null (then the user's wallet app signs). */
 export const localWalletFor = (address: string | null | undefined): LocalWallet | null =>
   open && address === open.address ? open : null;
+
+/** What a money step says: `ask` when the user's wallet app must approve it. The wallet made here signs by itself, and
+ *  "approve in your wallet" would send the user looking for a request that never comes (founder's test, 29 Dec). */
+export const stepText = (address: string, ask: string): string =>
+  localWalletFor(address) ? "Moving your USDC. Nothing to approve." : ask;

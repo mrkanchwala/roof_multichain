@@ -1,6 +1,7 @@
 import { IMPORTED } from "../../../keys/protocol";
 import { Guide } from "../../components/Guide";
-import { T } from "../hq";
+import { CHAIN_NAME } from "../../cover/detectChain";
+import { fill, T } from "../hq";
 import { checkUrl } from "../keys";
 import type { Kept } from "../keys";
 import { CopyWords } from "./CopyWords";
@@ -20,8 +21,8 @@ export function ImportCard({ kept, busy, problem, onImported, onBack }: {
       <Guide text={T.import.guide} />
       <div className="step-hint">{T.import.why}</div>
       <CopyWords kept={kept} onCopied={nothing} />
-      <div className="step-hint quick-gap">{T.import.ask}</div>
-      <KeyFrame src={checkUrl(kept)} title={T.import.ask} className="quick-check" hears={IMPORTED} onHeard={onImported} />
+      <div className="step-hint quick-gap">{fill(T.import.ask, { chain: CHAIN_NAME[kept.kind === "evm" ? "eth" : kept.kind] })}</div>
+      <KeyFrame src={checkUrl(kept)} title={T.import.box} className="quick-check" hears={IMPORTED} onHeard={onImported} />
       {problem ? <div className="step-warn-box">{problem}</div> : null}
     </div>
   );

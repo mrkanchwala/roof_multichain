@@ -4,9 +4,11 @@ import { fill, Q, T } from "../hq";
 import { linkWallets, openWallet } from "../phoneLink";
 import type { QuickPool } from "../pool";
 
+export const phoneWalletsShown = (): boolean => isPhone() && !solanaWallets().length;
+
 /** On a phone, the wallet apps that open by link. Never a wallet's own browser. Everyone else connects at the top right. */
 export function PhoneWallets({ pool, amount }: { pool: QuickPool; amount: string }) {
-  if (!isPhone() || solanaWallets().length) return null;
+  if (!phoneWalletsShown()) return null;
   const back = `${window.location.origin}${Q.page.path}?${new URLSearchParams({ chain: pool.id, amount })}`;
   return (
     <>
