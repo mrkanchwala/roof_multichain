@@ -6,6 +6,7 @@ import { Q, T } from "../shell/quickstake/hq";
 import { COPIED, HELLO } from "./protocol";
 import type { Request } from "./protocol";
 import { serve } from "./serve";
+import { privateKeyOf } from "./sign";
 import * as vault from "./vault";
 
 const PARENT = __KEYS__.parent;
@@ -20,9 +21,9 @@ function answerRequests(): void {
 }
 
 /** Browsers that block the clipboard in a frame still take the older way. The field is gone before anything is drawn. */
-function copyOldWay(words: string): boolean {
+function copyOldWay(secret: string): boolean {
   const field = document.createElement("textarea");
-  field.value = words;
+  field.value = secret;
   field.className = "off";
   document.body.append(field);
   field.select();
@@ -32,9 +33,9 @@ function copyOldWay(words: string): boolean {
 }
 
 let timer: number | undefined;
-/** The words are read before the click: Safari only allows a copy that starts in the click itself. */
-async function copy(words: string, button: HTMLButtonElement): Promise<void> {
-  const ok = await navigator.clipboard.writeText(words).then(() => true, () => copyOldWay(words));
+/** What to copy is read before the click: Safari only allows a copy that starts in the click itself. */
+async function copy(secret: string, button: HTMLButtonElement): Promise<void> {
+  const ok = await navigator.clipboard.writeText(secret).then(() => true, () => copyOldWay(secret));
   button.textContent = ok ? T.backup.copied : T.backup.failed;
   if (!ok) return;
   button.classList.add("done");
@@ -53,11 +54,17 @@ async function showCopy(pool: string, address: string): Promise<void> {
     name.textContent = T.backup.words;
     line.append(name, maskedWords(words, Q.page.mask_chars));
   } else line.textContent = T.errors.STAKING_WALLET_MISSING;
-  const button = document.createElement("button");
-  button.textContent = T.backup.copy;
-  button.disabled = !words;
-  if (words) button.onclick = () => void copy(words, button);
-  document.body.append(line, button);
+  // Some wallet apps take only a private key, others only the words.
+  const key = words ? await vault.current(pool, address).then((k) => privateKeyOf(k.kind, words)).catch(() => null) : null;
+  const all = [{ label: T.backup.copy, secret: words }, { label: T.backup.copy_key, secret: key }].map(({ label, secret }) => {
+    const button = document.createElement("button");
+    button.disabled = !secret;
+    return { button, label, secret };
+  });
+  const fresh = () => all.forEach(({ button, label }) => { button.textContent = label; button.classList.remove("done"); });
+  for (const { button, secret } of all) if (secret) button.onclick = () => { fresh(); void copy(secret, button); };
+  fresh();
+  document.body.append(line, ...all.map((a) => a.button));
 }
 
 const q = new URLSearchParams(window.location.search);

@@ -2,7 +2,7 @@
 // wallet already open. It holds a new wallet's key, so the main page loads it only when a stake starts (load.ts).
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { T } from "./hq";
+import { fill, T } from "./hq";
 import { linked, withLink } from "./phoneLink";
 import type { Return } from "./phoneLink";
 import "./quick.css";
@@ -14,7 +14,8 @@ import { FundCard } from "./screens/FundCard";
 import { OpenCard } from "./screens/OpenCard";
 import { PhoneWallets } from "./screens/PhoneWallets";
 import { useSaveWallet } from "./useSaveWallet";
-import { StakeDoneStep } from "../components/StakeSteps";
+import { useSetSaveMark } from "../components/Guide";
+import { shortAddr, StakeDoneStep } from "../components/StakeSteps";
 import { CopyWords } from "./screens/CopyWords";
 import { SaveCard } from "./screens/SaveCard";
 import { StartCard } from "./screens/StartCard";
@@ -52,6 +53,7 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
   // Money is in it, or on its way, and only this browser holds it.
   useLeaveWarning(!!kept && kept.stage !== "made" && !kept.backedUp);
   const mine = !!kept && sameWallet(payer.address, kept.address);
+  useSetSaveMark(staked && !kept.backedUp ? "open" : q.saved && mine ? "done" : null);
   // Another wallet was connected, and it has its own stake here (or that can't be read): its own step, not a new stake.
   const another = !!payer.address && !mine && (stake === "there" || stake === "failed");
 
@@ -88,7 +90,9 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
         <>
           {another ? own : null}
           <div className="step active">
-            <StepOne title={T.done.yours} />
+            <StepOne title={payer.address ? T.back.first : T.done.yours} />
+            <div className="step-hint">{fill(T.back.why, { payer: shortAddr(kept.covered) })}</div>
+            <div className="step-rows"><div className="step-row"><span className="k">{T.done.wallet}</span><span className="v">{shortAddr(kept.address)}</span></div></div>
             <button className="primary-action" disabled={q.busy} onClick={() => void q.reopen()}>{T.back.button}</button>
             {q.problem ? <div className="step-warn-box">{q.problem}</div> : null}
           </div>

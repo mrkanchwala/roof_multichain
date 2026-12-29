@@ -22,6 +22,24 @@ export function useHoldGuide(on: boolean): void {
   }, [on]);
 }
 
+/** Step 4, "Save wallet": `open` while the payout wallet isn't in the user's own app, `done` only once it is. */
+export type SaveMark = "open" | "done" | null;
+let mark: SaveMark = null;
+function setMark(to: SaveMark): void {
+  mark = to;
+  heard.forEach((fn) => fn());
+}
+export function useSetSaveMark(to: SaveMark): void {
+  useEffect(() => {
+    setMark(to);
+    return () => setMark(null);
+  }, [to]);
+}
+export const useSaveMark = (): SaveMark => useSyncExternalStore((fn) => {
+  heard.add(fn);
+  return () => heard.delete(fn);
+}, () => mark, () => null);
+
 export const useGuideHeld = (): boolean => useSyncExternalStore((fn) => {
   heard.add(fn);
   return () => heard.delete(fn);

@@ -192,6 +192,20 @@ it("right after staking, a network that still says 'no stake' never brings the e
   await show(p, "", "none"); // withdrawn later: the pool's own form again
   await until(() => page().includes("the pool's step"));
 });
+it("another wallet while the last payout wallet isn't saved: says why it comes first, and names both wallets", async () => {
+  const words = newWords();
+  const own = await walletFromWords("solana", words);
+  const payer = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+  await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: payer, amount6: "1" }, words);
+  await vault.update("solana", own.address, { stage: "added" });
+  await show(pool(as(own, "ANOTHER")), "", "none");
+  await until(() => page().includes(T.back.first));
+  expect(page()).toContain(fill(T.back.why, { payer: shortAddr(payer) }));
+  expect(page()).toContain(shortAddr(own.address));
+  await show(pool({ kind: null, address: null, name: null } as unknown as Payer), "", "none");
+  expect(page()).not.toContain(T.back.first); // nobody connected: just the way back
+  expect(page()).toContain(T.back.button);
+});
 it("a start that failed waits for the user: it never tries again by itself", async () => {
   const canAdd = vi.fn(async () => false);
   purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n, fee: 1n });

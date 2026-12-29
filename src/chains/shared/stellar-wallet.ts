@@ -15,6 +15,7 @@ import { xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
 import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
 import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
 import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
+import { MetaMaskModule } from "@creit.tech/stellar-wallets-kit/modules/metamask";
 import { SITE, WALLET_METADATA } from "../../shell/lib/site";
 import { decodeSignature, fromHex } from "./poll";
 import { localWalletFor } from "./local-wallet";
@@ -31,18 +32,23 @@ const PASSPHRASE = { public: Networks.PUBLIC, testnet: Networks.TESTNET } as con
 /** The kit network for a pool file's passphrase. Anything but pubnet's passphrase is testnet. */
 export const kitNetwork = (passphrase: string): StellarKitSetup["network"] => (passphrase === Networks.PUBLIC ? "public" : "testnet");
 
+let metamask: MetaMaskModule | null = null;
+/** MetaMask signs for Stellar mainnet only (connect-stellar 0.3.0): on a testnet pool it could connect and never sign, so it
+ *  isn't listed there. One copy for the page: each one opens its own line to the extension. */
+const mainnetOnly = (n: StellarKitSetup["network"]) => (n === "public" ? [(metamask ??= new MetaMaskModule())] : []);
+
 function extensions(s: StellarKitSetup) {
-  const signers = [new VarialModule(), new xBullModule(), new LobstrModule(), new HanaModule()];
+  const signers = [new VarialModule(), ...mainnetOnly(s.network), new xBullModule(), new LobstrModule(), new HanaModule()];
   if (s.signMessageOnly) return s.network === "public" ? [...signers, new HotWalletModule()] : signers;
-  return [new VarialModule(), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule(),
+  return [new VarialModule(), ...mainnetOnly(s.network), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule(),
     new AlbedoModule(), new HotWalletModule()];
 }
 
 /** Browser extensions that sign a Stellar transaction, for a covered wallet's proof send (one button each,
  *  B52 locked: "Send from <extension>"). Fresh instances, so a proof send never touches the kit's
  *  page-wide state (the staking wallet's connection). Albedo is a web popup and HOT is mainnet-only. */
-export function stellarExtensionModules() {
-  return [new VarialModule(), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule()];
+export function stellarExtensionModules(network: StellarKitSetup["network"]) {
+  return [new VarialModule(), ...mainnetOnly(network), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule()];
 }
 
 let current: string | null = null;

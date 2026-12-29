@@ -1,5 +1,5 @@
 // Signs with the key the 12 words open (B66). Runs only on the key page; nothing here talks to a network.
-import { createKeyPairSignerFromPrivateKeyBytes, getTransactionDecoder, getTransactionEncoder, partiallySignTransaction, signBytes } from "@solana/kit";
+import { createKeyPairSignerFromPrivateKeyBytes, getBase58Decoder, getBase58Encoder, getTransactionDecoder, getTransactionEncoder, partiallySignTransaction, signBytes } from "@solana/kit";
 import { Keypair, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { LocalKind } from "../chains/shared/local-wallet";
 import { isOurProof } from "./prove";
@@ -13,6 +13,15 @@ const stellar = (words: string) => Keypair.fromRawEd25519Seed(Buffer.from(ed2551
 export async function addressOf(kind: LocalKind, words: string): Promise<string> {
   if (kind === "solana") return (await solana(words)).address;
   return kind === "stellar" ? stellar(words).publicKey() : evmAccount(words).address;
+}
+
+/** The private key as wallet apps take it: Solana the 64 bytes in base58, Stellar S..., Ethereum 0x... Only for the key
+ *  page's own Copy button (main.ts): no request returns it. */
+export async function privateKeyOf(kind: LocalKind, words: string): Promise<string> {
+  if (kind === "stellar") return stellar(words).secret();
+  if (kind === "evm") return `0x${hex(evmAccount(words).getHdKey().privateKey as Uint8Array)}`;
+  const own = getBase58Encoder().encode(await addressOf(kind, words));
+  return getBase58Decoder().decode(new Uint8Array([...ed25519Secret("solana", words), ...own]));
 }
 
 async function message(kind: LocalKind, words: string, m: Uint8Array): Promise<string> {

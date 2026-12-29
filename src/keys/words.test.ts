@@ -2,7 +2,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { createPublicKey, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { recoverMessageAddress } from "viem";
-import { addressOf, sign } from "./sign";
+import { addressOf, privateKeyOf, sign } from "./sign";
 import { maskedWords, newWords } from "./words";
 
 const ABOUT = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -15,6 +15,21 @@ describe("the 12 words", () => {
     expect(await addressOf("solana", ABOUT)).toBe("HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk");
     const sep5 = "illness spike retreat truth genius clock brain pass fit cave bargain toe";
     expect(await addressOf("stellar", sep5)).toBe("GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6");
+  });
+
+  it("give the private key each wallet app imports, for the same address", async () => {
+    const { createKeyPairSignerFromBytes, getBase58Encoder } = await import("@solana/kit");
+    const { privateKeyToAccount } = await import("viem/accounts");
+    // Published vectors: BIP-39 "abandon" on Ethereum, SEP-0005 test 1.
+    expect(await privateKeyOf("evm", ABOUT)).toBe("0x1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727");
+    const sep5 = "illness spike retreat truth genius clock brain pass fit cave bargain toe";
+    expect(await privateKeyOf("stellar", sep5)).toBe("SBGWSG6BTNCKCOB3DIFBGCVMUPQFYPA2G4O34RMTB343OYPXU5DJDVMN");
+    for (const words of [ABOUT, newWords()]) {
+      expect(privateKeyToAccount((await privateKeyOf("evm", words)) as `0x${string}`).address).toBe(await addressOf("evm", words));
+      expect(Keypair.fromSecret(await privateKeyOf("stellar", words)).publicKey()).toBe(await addressOf("stellar", words));
+      const bytes = new Uint8Array(getBase58Encoder().encode(await privateKeyOf("solana", words)));
+      expect((await createKeyPairSignerFromBytes(bytes)).address).toBe(await addressOf("solana", words));
+    }
   });
 
   it("are 12, new every time, and refused when changed", async () => {

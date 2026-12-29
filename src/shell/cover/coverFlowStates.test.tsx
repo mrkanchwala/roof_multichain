@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 vi.mock("../proof/ProofBox", () => ({ ProofBox: () => null }));
 import { T } from "../quickstake/hq";
-import { useHoldGuide } from "../components/Guide";
+import { useSetSaveMark } from "../components/Guide";
+import type { SaveMark } from "../components/Guide";
 import { CoverFlow } from "./CoverFlow";
 
 const flow = (o: object) => <CoverFlow {...({
@@ -50,17 +51,19 @@ it("says what to paste while nothing is covered, and nothing about proving yet",
 });
 it("a new wallet that isn't saved: a 4th step is open, ticked once saved", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const Card = () => { useHoldGuide(true); return null; };
+  const Card = ({ mark }: { mark: SaveMark }) => { useSetSaveMark(mark); return null; };
   const box = document.createElement("div");
   const root = createRoot(box);
-  const draw = (open: boolean) => act(async () => root.render(flow({ coveredCount: 1, stakeStep: open ? <Card /> : null })));
+  const draw = (mark: SaveMark) => act(async () => root.render(flow({ coveredCount: 1, stakeStep: <Card mark={mark} /> })));
   const marks = () => [...box.querySelectorAll(".cover-marker")].map((m) => `${m.className.split(" ")[1]} ${m.textContent}`);
-  await draw(false);
+  await draw(null);
   expect(marks()).toHaveLength(3); // nothing to save: no 4th step
-  await draw(true);
+  await draw("open");
   expect(marks()[3]).toBe(`now 4${T.save.step}`);
   expect(box.querySelectorAll("[aria-current]")).toHaveLength(1);
-  await draw(false);
+  await draw(null); // the wallet was disconnected, not saved: never a tick
+  expect(marks()).toHaveLength(3);
+  await draw("done");
   expect(marks()[3]).toBe(`done ✓${T.save.step}`);
   await act(async () => root.unmount());
 });

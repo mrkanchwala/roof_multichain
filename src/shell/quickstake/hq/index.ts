@@ -25,8 +25,8 @@ export type QuickText = {
   fund: Lines<"title" | "trust" | "stake" | "bridge" | "send" | "send_eth" | "send_usdc" | "busy" | "reconnect" | "no_fee">;
   work: Lines<"opening" | "title" | "staking" | "moving" | "adding" | "retry" | "finish_title" | "finish">;
   done: Lines<"wallet" | "not_backed" | "backup" | "starts" | "yours">;
-  backup: Lines<"title" | "not_yet" | "words" | "trust" | "copy" | "copied" | "failed">;
-  back: Lines<"button">;
+  backup: Lines<"title" | "not_yet" | "words" | "trust" | "copy" | "copy_key" | "copied" | "failed">;
+  back: Lines<"button" | "first" | "why">;
   save: Lines<"step" | "left" | "switch" | "button" | "wrong" | "got" | "sign" | "sign_button" | "waiting" | "silent" | "refused" | "again" | "after" | "done">;
   prove: Lines<"message">;
   cover: Lines<"address" | "add" | "approve" | "auto" | "added" | "another">;

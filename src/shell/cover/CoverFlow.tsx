@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 import { fill, T } from "../quickstake/hq";
 import { useTick } from "../lib/useTick";
-import { Guide, useGuideHeld } from "../components/Guide";
+import { Guide, useGuideHeld, useSaveMark } from "../components/Guide";
 import { coverStatus, shortAddr } from "../components/StakeSteps";
 import { ProofBox } from "../proof/ProofBox";
 import type { ProofNet } from "../proof/types";
@@ -99,8 +99,7 @@ export function CoverFlow(p: Props) {
   if (p.stakeRead && !p.staked && !sawNoStake) setSawNoStake(true);
   const held = useGuideHeld();
   // A new wallet isn't saved yet: a 4th step, so three ticks never look finished. It stays, ticked, once saved.
-  const [sawSave, setSawSave] = useState(false);
-  if (held && !sawSave) setSawSave(true);
+  const save = useSaveMark();
   const allDone = p.staked && counted > 0 && !proving && pending.length === 0;
 
   const ask = !p.staked || held || busy || free === 0 || pending.length > 0 || proving ? null
@@ -159,7 +158,7 @@ export function CoverFlow(p: Props) {
 
   return (
     <div className="cover-flow">
-      <Stepper step={step} allDone={allDone} staked={p.staked} save={held ? "open" : sawSave ? "done" : null} />
+      <Stepper step={step} allDone={allDone} staked={p.staked} save={save} />
 
       {/* Step 1 draws its own box (StakeSteps: open, done, manage). */}
       <section className="cover-stake" aria-label="Step 1: Stake">{p.stakeStep}</section>
