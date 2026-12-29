@@ -16,7 +16,7 @@ import { POOL, WALLET_CHAIN } from "./pool";
 import { SOLANA_WC_CHAIN } from "../../shared/solana-ids";
 import { WALLETCONNECT_ID } from "../../shared/walletconnect-id";
 import type { WcSession } from "../../stellar/lib/walletconnect";
-import { connectEvm, evmPersonalSign, forgetEvmSite } from "../../shared/evm-wallet";
+import { askEvm, connectEvm, evmPersonalSign, forgetEvmSite } from "../../shared/evm-wallet";
 import { notCovered } from "../../../shell/lib/coveredHere";
 import { sameWallet } from "../../../shell/quickstake/same";
 import type { EvmWalletOption } from "../../shared/evm-wallet";
@@ -230,7 +230,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     if (localRef.current) return localRef.current.evmRequest(method, params);
     if (wcRef.current?.kind === "evm") return (await loadWc()).evmRequest(wcRef.current, method, params);
     if (!evmRef.current) throw new Error("Connect an Ethereum wallet first.");
-    return evmRef.current.provider.request({ method, params });
+    return askEvm(evmRef.current.provider, method, params);
   }, []);
 
   const stellarSign = useCallback((xdr: string, signer: string) => stellarSignTransaction(STELLAR_KIT, xdr, signer), []);

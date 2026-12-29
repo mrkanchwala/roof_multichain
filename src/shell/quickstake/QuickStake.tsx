@@ -72,11 +72,11 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
     // A wallet made for an earlier try that never got money: the amount just typed counts, not the old one. A
     // wallet already saved in the user's own app is finished with: this is a new stake.
     const free = !kept || kept.stage === "made" || settled;
-    if (kept && q.uncovered && !mine) return <WorkCard step={T.work.adding} problem={q.problem} onRetry={() => void q.finish(kept)} />;
+    if (kept && q.uncovered && !mine) return <WorkCard bridged={kept.kind !== pool.native} step={T.work.adding} problem={q.problem} onRetry={() => void q.finish(kept)} />;
     if (another && free) return own;
     if (fresh && free) return start(!q.problem); // a start that failed waits for the user: never again by itself
     if (kept && !staked) {
-      if (kept.stage === "funded") return <WorkCard step={q.step} problem={q.problem} onRetry={() => void q.finish(kept)} />;
+      if (kept.stage === "funded") return <WorkCard bridged={kept.kind !== pool.native} step={q.step} problem={q.problem} onRetry={() => void q.finish(kept)} />;
       if (kept.stage === "made" && !kept.imported) return <ImportCard kept={kept} busy={q.busy} problem={q.problem} onImported={() => void q.imported()} onBack={() => void q.again()} />;
       return <FundCard pool={pool} payer={payer} phone={phone} kept={kept} busy={q.busy} problem={q.problem} onSend={() => void q.send()} onBack={() => void q.again()} />;
     }
@@ -84,7 +84,7 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
       return (
         <>
           {waiting ? <StakeDoneStep title={T.start.reading} /> : own}
-          {settled && kept.imported && q.local ? <div className="step-hint quick-later">{fill(T.import.later, { address: shortAddr(kept.address) })}</div> : null}
+          {settled && kept.imported && q.local ? <div className="step-hint quick-later">{kept.stage === "added" ? `${T.import.done} ` : ""}{fill(T.import.later, { address: shortAddr(kept.address) })}</div> : null}
           {!settled && (q.local || q.unproven) ? (
             <SaveCard kept={kept} unproven={q.unproven} copied={copied} state={save.state} words={<CopyWords kept={kept} onCopied={onCopied} />}
               onConnect={save.connect} onSign={() => void save.prove()} />

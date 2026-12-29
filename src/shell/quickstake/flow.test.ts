@@ -30,6 +30,13 @@ vi.mock("./fund/solana", () => ({
   },
 }));
 
+type Send = { request: (m: string, p: unknown[]) => Promise<string>; address: string };
+const evmSend = vi.hoisted(() => async (_: unknown, s: Send) => s.request("eth_sendTransaction", [{ from: s.address }]));
+vi.mock("./fund/ethereum", () => ({
+  ethereumFees: async () => ({ fee: 1n, keep: 1n }), hasPending: async () => false, sendEth: evmSend, sendEthUsdc: evmSend,
+  ethereumBalances: async (_: unknown, a: string) => ({ coin: 10n ** 18n, usdc6: a === "PAYER" ? chain.payerUsdc : chain.usdc }),
+}));
+
 import { coverPayer, fund, makeWallet, openKept, stakeKept } from "./flow";
 import { Q } from "./hq";
 
@@ -79,6 +86,33 @@ describe("quick stake flow", () => {
     chain.payerUsdc = 1n;
     await expect(fund(pool, payer, k)).rejects.toThrow("NOT_ENOUGH");
     expect([chain.sends, db.row!.stage]).toEqual([0, "made"]);
+  });
+  it("an approval that fails sends nothing and leaves the way back open", async () => {
+    const no = { ...payer, solanaSignTransaction: async () => { throw new Error("invalid account"); } } as unknown as Payer;
+    await expect(fund(pool, no, await made())).rejects.toThrow("invalid account");
+    expect([chain.sends, db.row!.stage]).toEqual([0, "made"]);
+    expect((await fund(pool, payer, db.row!)).stage).toBe("funded");
+    expect(chain.sends).toBe(1);
+  });
+  describe("Ethereum: the wallet app sends by itself", () => {
+    const evmPayer = (accounts: string[], send: () => string) => ({ address: "PAYER", evmRequest: async (m: string) => (m === "eth_accounts" ? accounts : send()) }) as unknown as Payer;
+    const evmMade = () => makeWallet(pool, "evm", "PAYER", 100_000_000n);
+    it("is noted as sent before the wallet is asked: its answer may never come", async () => {
+      const stages: string[] = [];
+      const p = evmPayer(["PAYER"], () => { stages.push(db.row!.stage); chain.usdc = 100_000_000n; return "0x1"; });
+      expect((await fund(pool, p, await evmMade())).stage).toBe("funded");
+      expect(stages).toEqual(["funding", "funding"]);
+    });
+    it("on another account: nothing is asked, and the way back stays open", async () => {
+      const send = vi.fn(() => "0x1");
+      await expect(fund(pool, evmPayer(["OTHER"], send), await evmMade())).rejects.toThrow("on another wallet");
+      expect([send.mock.calls.length, db.row!.stage]).toEqual([0, "made"]);
+    });
+  });
+  it("another tab changed the amount during the approval: the old amount is never sent", async () => {
+    const late = { ...payer, solanaSignTransaction: async (t: Uint8Array) => { db.row = { ...db.row!, amount6: "5" }; return t; } } as unknown as Payer;
+    await expect(fund(pool, late, await made())).rejects.toThrow("STAKING_WALLET_CHANGED");
+    expect(chain.sends).toBe(0);
   });
   it("asks again when the network doesn't show the landed money yet, and only then", async () => {
     const k = await fund(pool, payer, await made());

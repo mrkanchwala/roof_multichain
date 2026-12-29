@@ -3,9 +3,12 @@
 // signs never loads the wallet list.
 import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
 import { localWalletFor } from "./local-wallet";
+import { otherAccount } from "./other-account";
 
 export async function signStellar(xdr: string, networkPassphrase: string, address: string): Promise<string> {
   const local = localWalletFor(address);
   if (local) return local.stellarSign(xdr, networkPassphrase);
-  return (await StellarWalletsKit.signTransaction(xdr, { networkPassphrase, address })).signedTxXdr;
+  const { signedTxXdr, signerAddress } = await StellarWalletsKit.signTransaction(xdr, { networkPassphrase, address });
+  if (signerAddress && signerAddress !== address) throw otherAccount(address); // the network would refuse it, without saying why
+  return signedTxXdr;
 }

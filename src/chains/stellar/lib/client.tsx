@@ -59,7 +59,7 @@ import type { WcSession } from "./walletconnect";
 
 export type WalletKind = "stellar" | "evm" | "solana";
 
-import { connectEvm, evmPersonalSign, evmWallets, forgetEvmSite } from "../../shared/evm-wallet";
+import { askEvm, connectEvm, evmPersonalSign, evmWallets, forgetEvmSite } from "../../shared/evm-wallet";
 import { notCovered } from "../../../shell/lib/coveredHere";
 import { sameWallet } from "../../../shell/quickstake/same";
 import type { EvmWalletOption } from "../../shared/evm-wallet";
@@ -266,7 +266,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     if (localRef.current) return localRef.current.evmRequest(method, params);
     if (wcRef.current?.kind === "evm") return (await import("./walletconnect")).evmRequest(wcRef.current, method, params);
     if (!evmRef.current) throw new Error("Connect an Ethereum wallet first.");
-    return evmRef.current.provider.request({ method, params });
+    return askEvm(evmRef.current.provider, method, params);
   }, []);
 
   const solanaSignTransaction = useCallback(async (tx: Uint8Array): Promise<Uint8Array> => {

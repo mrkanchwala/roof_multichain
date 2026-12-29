@@ -31,6 +31,9 @@ export type Kept = {
   updatedAt: number;
 };
 
+/** The box for the end of the address tells the Stake box how tall it is, so it leaves no gap and hides no message. */
+export type Tall = { height: number };
+
 /** Finished with here: the user's own app has the wallet and the stake is in, so a new stake may take its place. */
 export const inUsersApp = (k: Kept): boolean => k.backedUp || (!!k.imported && STAGES.indexOf(k.stage) >= STAGES.indexOf("staked"));
 

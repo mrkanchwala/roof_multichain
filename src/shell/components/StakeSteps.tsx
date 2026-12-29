@@ -7,15 +7,13 @@ import { Guide } from "./Guide";
 import { ElsewhereLine } from "./StakeElsewhere";
 import type { Elsewhere } from "./StakeElsewhere";
 
+export { shortAddr } from "../lib/shortAddr";
+
 // The Stake tab's two steps, shared by every pool (B19 after the Tetra tester feedback, shared 16 Nov):
 //   1 Stake: open until staked, then one line; "Withdraw" reopens it.
 //   2 Cover your wallets: locked until staked; amber "0/3 covered" at 0, green once one is covered.
 // Each pool's StakePanel owns its data and actions and passes them in; this file owns the layout and words.
 
-/** First and last 4 characters: a full address breaks the phone layout (B18). */
-export function shortAddr(a: string): string {
-  return a.length > 10 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a;
-}
 
 /** One covered-wallet row. `addr` empty = a wallet the count has but this browser can't name. */
 export type CoverRow = { key: string; label: string; addr: string };

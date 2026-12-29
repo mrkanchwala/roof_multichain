@@ -23,9 +23,9 @@ type Lines<K extends string> = Record<K, string>;
 export type QuickText = {
   close: string; approval: string; approvals: string;
   start: Lines<"title" | "stake" | "under" | "claim" | "reading" | "phone" | "low" | "taken" | "other" | "other_open" | "failed" | "failed_again" | "of" | "unread" | "no_pool">;
-  import: Lines<"title" | "guide" | "why" | "ask" | "placeholder" | "button" | "short" | "wrong" | "secret" | "later">;
-  fund: Lines<"title" | "trust" | "stake" | "bridge" | "send" | "send_eth" | "send_usdc" | "busy" | "reconnect" | "no_fee">;
-  work: Lines<"opening" | "title" | "staking" | "moving" | "adding" | "retry" | "finish_title" | "finish">;
+  import: Lines<"title" | "guide" | "why" | "ask" | "placeholder" | "button" | "short" | "wrong" | "secret" | "done" | "later">;
+  fund: Lines<"title" | "trust" | "stake" | "bridge" | "switch" | "send" | "send_eth" | "send_usdc" | "busy" | "reconnect" | "no_fee">;
+  work: Lines<"opening" | "title" | "staking" | "moving" | "adding" | "wait" | "wait_bridge" | "retry" | "finish_title" | "finish">;
   done: Lines<"wallet" | "not_backed" | "backup" | "starts" | "yours">;
   backup: Lines<"title" | "not_yet" | "words" | "trust" | "copy" | "copy_key" | "copied" | "failed">;
   back: Lines<"button" | "first" | "why">;
