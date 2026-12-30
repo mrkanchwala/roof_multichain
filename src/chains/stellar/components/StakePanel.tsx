@@ -186,12 +186,16 @@ export function StakePanel() {
     crossChain ? "Stake first: your ROOF account covers the wallets." : "Connect a wallet first.");
 
   const recount = () => setRefreshKey((k) => k + 1);
-  /** Next to the button while its box is open, below the steps once the box is gone with the stake. */
+  /** Next to the button while its box is open, above the steps once the box is gone with the stake: seen without scrolling. */
   const outcome = <><TxStatus action={takeYieldAction} /><TxStatus action={withdrawAction} /></>;
   return (
     <div className="panel">
       <div>
         {claimWaits ? <ClaimWaiting onOpen={() => openTab("collect")} /> : null}
+        <div className="stake-outcome">
+          {took ? <div className="stake-outcome-done" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
+          {staked && manageOpen ? null : outcome}
+        </div>
         <CoverFlow
           pool="stellar" staker={staker} staked={staked} stakeRead={stakeUsed !== null && !settling}
           stakingWallets={[staker, client.address]} evm={POOL.evm.chain_key} max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
@@ -239,8 +243,6 @@ export function StakePanel() {
         />
         {/* Outside the stake's box: that closes as soon as the pool has paid out, and a signature may still be due. */}
         {homeStep ? <div className="step-warn-box" role="status">{homeStep}</div> : null}
-        {staked && manageOpen ? null : outcome}
-        {took ? <div className="step-hint" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
       </div>
 
       <div className="panel-side">

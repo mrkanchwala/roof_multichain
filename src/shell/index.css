@@ -779,6 +779,15 @@ header .social {
   word-break: normal;
   overflow-wrap: anywhere;
 }
+/* What a withdrawal came to, above the steps: read first, clear of the step numbers below it. */
+.stake-outcome:not(:empty) {
+  margin-bottom: 16px;
+}
+.stake-outcome-done {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
 .tx-status-hint {
   color: var(--text-muted);
   margin-top: 4px;

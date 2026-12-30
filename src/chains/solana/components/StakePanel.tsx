@@ -148,12 +148,16 @@ export function StakePanel() {
 
   const ratios = pool ? tierRatios(pool, myStake) : null;
 
-  /** Next to the button while its box is open, below the steps once the box is gone with the stake. */
+  /** Next to the button while its box is open, above the steps once the box is gone with the stake: seen without scrolling. */
   const outcome = <><TxStatus action={takeYieldAction} /><TxStatus action={withdrawAction} /></>;
   return (
     <div className="panel">
       <div>
         {claimWaits ? <ClaimWaiting onOpen={() => openTab("collect")} /> : null}
+        <div className="stake-outcome">
+          {took ? <div className="stake-outcome-done" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
+          {live && manageOpen ? null : outcome}
+        </div>
         <CoverFlow
           pool="solana" staker={staker} staked={live} stakeRead={stakeRead && !settling}
           stakingWallets={[...new Set([client.address, staker])]} evm="sepolia" max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
@@ -213,8 +217,6 @@ export function StakePanel() {
         />
         {/* Outside the stake's box: that closes as soon as the pool has paid out, and a signature may still be due. */}
         {home && step && (withdrawAction.isRunning || takeYieldAction.isRunning) ? <div className="step-warn-box" role="status">{step}</div> : null}
-        {live && manageOpen ? null : outcome}
-        {took ? <div className="step-hint" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
         <HeldHome client={client} owner={owner} pool={pool} mode="stake" refreshKey={refreshKey} onDone={done} />
       </div>
 
