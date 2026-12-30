@@ -6,11 +6,15 @@ import { PartnersSection } from "./shell/components/PartnersSection";
 import { Whitepaper } from "./shell/components/Whitepaper";
 import { Protocols } from "./shell/components/Protocols";
 import { Faq } from "./shell/components/Faq";
+import { HeroAccent } from "./shell/components/HeroAccent";
 import { SITE } from "./shell/lib/site";
 import { HOME_PATH, isAppPath, isHomePath, movedFromHash, scrollToFaqAnswer, setPageMeta, viewFromLocation } from "./shell/lib/links";
 import type { View } from "./shell/lib/links";
 import type { ChainAdapter, PoolTab } from "./chains/types";
 import { CHAIN_LOGO } from "./shell/components/Icons";
+import { QuickSlot } from "./shell/quickstake/QuickSlot";
+import { PoolTabContext } from "./shell/lib/poolTab";
+import { UnsavedLine } from "./shell/quickstake/UnsavedLine";
 
 // The Liquidity tab runs the pool model in web workers: its own chunk, loaded only when opened.
 const Liquidity = lazy(() => import("./shell/liquidity/Liquidity"));
@@ -155,7 +159,12 @@ function Dapp({ adapter, tab, setTab }: { adapter: ChainAdapter; tab: PoolTab; s
               </button>
             ))}
           </div>
-          <Panel />
+          {tab === "stake" ? null : <UnsavedLine pool={adapter.id} onOpen={() => setTab("stake")} />}
+          <adapter.Unfinished />
+          <PoolTabContext.Provider value={setTab}>
+            <QuickSlot adapter={adapter} shown={tab === "stake"} />
+            {tab === "stake" ? null : <Panel />}
+          </PoolTabContext.Provider>
         </div>
       </div>
     </section>
@@ -222,9 +231,8 @@ export default function App({ adapter }: { adapter: ChainAdapter }) {
       <section className="hero">
         <div className="wrap">
           <h1>
-            {SITE.hero.headline} <em>{SITE.hero.accent}</em>
+            {SITE.hero.headline} <em><HeroAccent /></em>
           </h1>
-          <p className="hero-tagline">{SITE.hero.tagline}</p>
         </div>
       </section>
 

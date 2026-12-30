@@ -13,7 +13,9 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { look } from "./poll";
+import { SITE } from "../../shell/lib/site";
+import { look, sleep } from "./poll";
+import { stellarFee } from "./stellar-fee";
 
 /** One pool's Stellar network: passphrase and RPCs, primary first. */
 export type SorobanNet = { passphrase: string; rpcs: string[] };
@@ -150,11 +152,11 @@ async function invokeContract(
   const account = await onRpc((s) => s.getAccount(signerAddress));
 
   const built = new TransactionBuilder(account, {
-    fee: BASE_FEE,
+    fee: stellarFee(),
     networkPassphrase: net.passphrase,
   })
     .addOperation(new Contract(contractId).call(method, ...args))
-    .setTimeout(60)
+    .setTimeout(SITE.stellar.valid_secs)
     .build();
 
   const sim = await onRpc((s) => s.simulateTransaction(built));
@@ -167,15 +169,27 @@ async function invokeContract(
   const signedTxXdr = await sign(prepared.toXDR(), signerAddress);
 
   const signed = TransactionBuilder.fromXDR(signedTxXdr, net.passphrase);
-  const sent = await onRpc((s) => s.sendTransaction(signed));
-  if (sent.status === "ERROR") {
-    throw new Error(`${method}: submission rejected (${resultCode(sent.errorResult)})`);
-  }
-  if (sent.status === "TRY_AGAIN_LATER") {
-    throw new Error(`${method}: submission rejected (tryAgainLater)`);
-  }
+  const expires = Number(prepared.timeBounds?.maxTime);
+  // Only what was signed says when it is dead: a wallet app may have given it more time, or no end at all.
+  const deadAfter = Number(("innerTransaction" in signed ? signed.innerTransaction : signed).timeBounds?.maxTime) || Infinity;
+  const hash = await submit(onRpc, signed, expires, method);
+  return waitForTransaction(onRpc, hash, expires, deadAfter, method);
+}
 
-  return waitForTransaction(onRpc, sent.hash, method);
+const POLL_MS = SITE.stellar.poll_secs * 1000;
+/** Refusals of a busy network: it never took the transaction. */
+const BUSY = ["tryAgainLater", "txInsufficientFee"];
+
+/** Sends a signed transaction, again and again while the network is too busy to take it. Always the same one, with the
+ *  same hash: the user approves once and it can never land twice. */
+async function submit(onRpc: OnRpc, signed: Parameters<rpc.Server["sendTransaction"]>[0], expires: number, method: string): Promise<string> {
+  for (;;) {
+    const sent = await onRpc((s) => s.sendTransaction(signed));
+    if (sent.status === "PENDING" || sent.status === "DUPLICATE") return sent.hash;
+    const why = sent.status === "TRY_AGAIN_LATER" ? "tryAgainLater" : resultCode(sent.errorResult);
+    if (!BUSY.includes(why) || Date.now() + POLL_MS >= expires * 1000) throw new Error(`${method}: submission rejected (${why})`);
+    await sleep(POLL_MS);
+  }
 }
 
 /**
@@ -196,14 +210,14 @@ function resultCode(result?: xdr.TransactionResult): string {
 }
 
 /**
- * Polls until the ledger closes on the transaction.
+ * Looks until the transaction is in a ledger, or can't be in one any more.
  *
- * Testnet confirmation is often just slow rather than broken, so this waits
- * rather than treating the first NOT_FOUND as a failure. That distinction has
- * cost real debugging time before.
+ * The first NOT_FOUND says nothing: confirmation can be slow. But once the network's own clock is past
+ * the transaction's expiry and it still isn't there, it never will be: that is a sure "nothing moved"
+ * (30 Dec: a withdrawal ended in "wait and check your balance"). Only a network that doesn't answer leaves it open.
  */
-async function waitForTransaction(onRpc: OnRpc, hash: string, method: string): Promise<string> {
-  const deadline = Date.now() + 45_000;
+async function waitForTransaction(onRpc: OnRpc, hash: string, expires: number, deadAfter: number, method: string): Promise<string> {
+  const deadline = (expires + SITE.stellar.grace_secs) * 1000;
   while (Date.now() < deadline) {
     const result = await look(() => onRpc((s) => s.getTransaction(hash)));
     if (result?.status === rpc.Api.GetTransactionStatus.SUCCESS) {
@@ -212,7 +226,9 @@ async function waitForTransaction(onRpc: OnRpc, hash: string, method: string): P
     if (result?.status === rpc.Api.GetTransactionStatus.FAILED) {
       throw new Error(`${method}: rejected on chain (${resultCode(result.resultXdr)})`);
     }
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    // The RPC sends this as text, whatever the SDK's type says.
+    if (result && Number(result.latestLedgerCloseTime) > deadAfter) throw new Error(`${method}: expired unseen (hash ${hash})`);
+    await sleep(POLL_MS);
   }
-  throw new Error(`${method}: still unconfirmed after 45s (hash ${hash})`);
+  throw new Error(`${method}: still unconfirmed (hash ${hash})`);
 }

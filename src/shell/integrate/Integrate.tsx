@@ -70,7 +70,7 @@ function WalletModel() {
     <div className="in-wallets" aria-label="Staking wallet and covered wallets">
       <div className="in-wallet in-wallet-stake">
         <b>Staking wallet</b>
-        <span>The wallet in your app that your users stake with. It holds the stake and receives the payout.</span>
+        <span>A separate wallet in your app, or a new one made in the ROOF window. It holds the stake and receives the payout.</span>
       </div>
       <div className="in-arrow" aria-hidden="true">
         covers
@@ -92,7 +92,7 @@ function Hero() {
       <h1>Theft cover inside your app</h1>
       <div className="sub-line">
         Your users stake once and cover up to {RULES.max_covered} wallets on {COVERED_CHAINS}. If crypto is
-        stolen from one of them, code pays up to {pool.max_multiple} their stake, and they collect the payout in
+        stolen from one of them, ROOF pays up to {pool.max_multiple} their stake automatically, and they collect the payout in
         your app.
       </div>
       <div className="in-cta-row">
@@ -130,7 +130,7 @@ function WhatYouAdd() {
           </ul>
         </div>
       </div>
-      <p>Your users never connect a wallet to ROOF: your app signs, as it does for any other transaction.</p>
+      <p>If your app gives users a separate staking wallet, your app signs and they never connect to ROOF.</p>
     </div>
   );
 }
@@ -150,6 +150,10 @@ function TechDetails() {
           as the staking wallet.
         </li>
         <li>Wallet apps: ask users to stake from a fresh account, kept apart from the accounts they cover.</li>
+        <li>
+          Apps users connect their own wallet to: the stake button opens a ROOF window that makes a new staking wallet. Your
+          app gets its public address, never its 12 words.
+        </li>
         <li>Payouts are automatic because code decides them with no vote, and the user signs once to approve and then collects.</li>
       </ul>
       <h3 className="in-sub" id="in-calls">

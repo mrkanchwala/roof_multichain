@@ -208,7 +208,7 @@ export function ClaimsPanel() {
             <div className="k">How this works</div>
             <div className="v good">
               After you approve, the payout builds up over time. Each time you press Collect, whatever has built
-              up so far is sent to your staking wallet, in USDC.
+              up so far is sent to your payout wallet, in USDC.
             </div>
           </div>
         )}

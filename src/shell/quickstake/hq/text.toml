@@ -1,0 +1,227 @@
+# Quick stake (B66): every word on its screens. {name} is filled in by the page.
+close = "Back"
+
+approval = "1 approval"
+approvals = "{n} approvals"
+
+[start]
+title = "Stake in the {pool} pool"
+stake = "Stake"
+under = "{approvals}. A paid claim uses up your stake."
+claim = "A paid claim uses up your stake."
+reading = "Reading your stake…"
+phone = "Open {wallet}"
+low = "You need {usdc} USDC and {fee} {coin} in this wallet. It has {has_usdc} USDC and {has} {coin}."
+low_bridge = "You need {usdc} USDC (bridge fee included) and {fee} {coin} in this wallet. It has {has_usdc} USDC and {has} {coin}."
+low_fee = "You need {fee} {coin} in this wallet for network fees. It has {has} {coin}."
+taken = "This wallet is already covered, so it can't start a new stake. Connect your payout wallet instead."
+other = "Your stake is in the {pool} pool."
+other_open = "Open it"
+failed = "Couldn't load your stake."
+failed_again = "Try again"
+of = "of {balance} USDC"
+unread = "Can't read your balance right now. Trying again."
+no_pool = "Can't read the pool right now. Trying again."
+
+# Before any money moves. This screen never shows the new address: it must be read from the user's own wallet app.
+[import]
+title = "Save your payout wallet first"
+guide = "In your wallet app: Add wallet, Import. Paste the 12 words or the private key, whichever it takes. Name it ROOF Payout."
+why = "Your stake and any payout go to this new wallet. Nothing is sent until it's in your app. ROOF never sees its 12 words and can't recover them."
+ask = "Then type the end of its {chain} address, as your wallet app shows it."
+box = "The end of your payout wallet's address"
+placeholder = "Last {n} characters or more"
+button = "Check"
+short = "Type at least the last {n} characters."
+wrong = "That's not the new wallet. Open the one you just imported and look again. Still different? Import it with the private key instead."
+secret = "That looks like your 12 words or private key, so we cleared it. Only the end of the address goes here."
+done = "You're done."
+later = "Keep {address} in your wallet app: you need it to withdraw or claim."
+
+[fund]
+title = "Approve your stake"
+trust = "Your stake goes to your payout wallet, so a thief in this one can't reach your payout."
+stake = "Stake"
+bridge = "Circle bridge fee"
+send = "Send from {address}"
+send_eth = "Send ETH from {address} (1 of 2)"
+send_usdc = "Send USDC from {address} (2 of 2)"
+busy = "Approve in the wallet you connected"
+busy_of = "Approve in the wallet you connected ({n} of {count})"
+checking = "Checking your balance…"
+sending = "Sending…"
+reconnect = "Connect {address} at the top right to send."
+no_fee = "Can't read the bridge fee right now. Trying again."
+
+[work]
+opening = "Getting your new wallet ready…"
+title = "Staking"
+staking = "Staking"
+moving = "Moving to the {chain} pool"
+adding = "Adding your wallet"
+wait = "This takes about 15 seconds. Keep this page open."
+wait_bridge = "This can take a few minutes. Keep this page open."
+retry = "Try again"
+finish_title = "Finish your stake"
+finish = "Your USDC is in your payout wallet, not staked yet."
+finish_sent = "Your USDC has left your payout wallet for the pool. It isn't staked yet."
+
+# While USDC crosses to the pool (shell/lib/depositWait.ts).
+[bridge]
+circle = "Waiting for Circle to confirm (usually under a minute)…"
+crossed = "Circle confirmed. Adding your USDC to the pool…"
+delayed = "Your USDC crossed safely. Adding it to the pool is taking longer on our side. It carries on by itself, also if you close this page."
+unknown = "Checking your transfer…"
+late_circle = "Circle's bridge is taking longer than usual. Your money is safe and will arrive on its own. Check back in a few minutes and don't send it again."
+late_pool = "Your USDC crossed safely, but adding it to the pool is taking longer than usual on our side. It carries on by itself. Don't send it again."
+
+[done]
+wallet = "Payout wallet"
+not_backed = "not saved"
+backup = "Save it"
+starts = "Cover starts {date}"
+yours = "Your stake"
+
+[backup]
+title = "Your payout wallet"
+not_yet = "Not saved"
+words = "Your 12 words"
+trust = "Only this browser holds this wallet until your wallet app does. ROOF never sees its 12 words and can't recover them."
+copy = "Copy 12 words"
+copy_key = "Copy private key"
+copied = "Copied"
+failed = "Copying is blocked in this browser"
+
+[back]
+button = "Open payout wallet"
+first = "Save your last payout wallet first"
+why = "This payout wallet holds the stake paid from {payer}. Only this browser has it, so save it before you stake again."
+
+# The user's own wallet app takes over the payout wallet. Never names an app: only the address counts.
+[save]
+step = "Save wallet"
+left = "{approvals} left"
+switch = "In your wallet app: Add wallet, Import. Paste the 12 words or the private key, whichever it takes. Then press Connect."
+button = "Connect"
+wrong = "Wrong wallet. Switch to {address} in your wallet app. Not there? Import it first."
+got = "Your app gave"
+sign = "Sign once. Done."
+sign_button = "Sign"
+waiting = "Approve in your wallet."
+silent = "Your wallet hasn't answered. Open your wallet app, or try again."
+refused = "Not approved in your wallet. Try again."
+again = "Try again"
+after = "Then the 12 words are deleted from this browser."
+done = "Payout wallet saved"
+
+[prove]
+message = "ROOF: this wallet app holds my payout wallet {address}. Code {code}"
+
+[cover]
+address = "Wallet address"
+add = "Add wallet"
+approve = "Approve in the wallet you connected"
+auto = "Added when you stake"
+added = "{n}/{max} added"
+another = "Another wallet address (optional)"
+failed = "Your stake is in, but {address} isn't covered yet."
+failed_again = "Cover it now"
+
+# Why a wallet wasn't added, by the server's error_type (backend hq/covered_add.toml).
+[cover.refused]
+taken = "Already covered."
+max = "Your stake already covers the most wallets it can."
+wrong_chain = "Wrong chain for this address."
+staker_wallet = "Your payout wallet can't be covered."
+chain_unavailable = "Couldn't check it. Try again."
+wallet_signature = "The signature wasn't accepted."
+no_stake = "Stake first."
+contract_wallet = "Contract addresses can't be covered."
+duplicate = "Already in your list."
+unknown_address = "Not a wallet address."
+other = "Couldn't add this wallet."
+
+[withdraw]
+button = "Withdraw"
+all = "Withdraw all"
+yield_only = "Take yield only"
+max = "Max"
+over = "{max} USDC is staked. The rest backs the pool, without cover."
+done = "{amount} USDC is in your payout wallet."
+ends = "Withdrawing everything ends your cover. If you stake again, a claim can pay out only after a new {gate}."
+
+# One line, only in the box that needs the user right now. Never two at once.
+[guide]
+connect = "Connect your wallet at the top right."
+stake = "Enter an amount and press Stake."
+approve = "Approve in your wallet."
+wait = "Nothing to approve right now. Keep this page open."
+save = "Copy the 12 words or the private key and add this wallet to your wallet app. Your payout lands in this wallet."
+first = "Paste the address of a wallet to cover."
+another = "Want to cover another wallet? Paste its address."
+prove = "Send this tiny amount from that wallet to itself."
+
+[claim]
+used = "Stake used for a claim"
+ended = "This stake went to a claim, so its cover has ended. A wallet with an approved claim can't stake again."
+waiting = "Your claim is ready to approve."
+waiting_open = "Approve it"
+need_wallet = "You need a stake to file a claim. Connect the wallet you staked with."
+need_stake = "You need a stake to file a claim. This wallet has none."
+list = "List every transaction from the same theft, up to {max}. One claim per stake."
+
+# USDC on its way home that still needs one signature (UnfinishedHome).
+[home]
+waiting = "{amount} USDC is waiting at Circle's bridge. It's safe. Receive it in your wallet with one signature."
+waiting_plain = "USDC you took out is waiting at Circle's bridge. It's safe. Receive it in your wallet with one signature."
+button = "Receive my USDC"
+running = "Receiving…"
+cost = "Network fee: up to about {fee} ETH."
+cost_small = "Network fee: a little {coin}."
+low = "Your wallet has {has} ETH and the network fee is up to about {fee} ETH. Add ETH first, or your wallet may take the fee in USDC."
+done = "Done. {amount} USDC is in your wallet."
+done_plain = "Done. Your USDC is in your wallet."
+
+# Back the pool: the same words on every pool.
+[backing]
+connect = "Connect your wallet first."
+title = "Back the pool"
+none = "No backing yet"
+reading = "Checking…"
+failed = "Couldn't load your backing. Trying again."
+what = "Backing adds room for claims to be paid and earns a share of the yield. It covers no wallets."
+wait = "New backing waits a while before it counts."
+counting = "Counting"
+waiting = "Waiting to count"
+short = "Your wallet has {has} USDC."
+count = "Count it now"
+request = "Request withdrawal"
+daily = "Paid a little each day, over {min} to {max}."
+notice = "Paid in one go, after a waiting period."
+requested = "Withdrawal requested"
+collect = "Collect"
+cancel = "Cancel withdrawal"
+bridge = "Your USDC crosses on Circle's bridge and comes home the same way."
+
+# Plain sentences for the codes this flow raises (localClient, vault, fund/*).
+[errors]
+NOT_IMPORTED = "Save your payout wallet in your wallet app first. Nothing was sent."
+STORAGE_BLOCKED = "This browser can't save your new wallet, so nothing was sent. Turn off private browsing or use another browser."
+STAKING_WALLET_EXISTS = "Finish your last stake first. Its USDC is still in the wallet you made here."
+STAKING_WALLET_MISSING = "The words for this wallet are no longer in this browser. Connect it from your wallet app."
+STAKING_WALLET_UNREADABLE = "This browser can't read your saved wallet. Don't clear your browser. Message the ROOF team."
+STAKING_WALLET_CHANGED = "You started another stake in a different tab. Continue there, or reload this page."
+OTHER_TAB = "This stake is already running in another tab. Continue there."
+KEYS_DOWN = "Your new wallet didn't open. Check your connection and try again."
+KEYS_FAILED = "Your new wallet couldn't do that. Try again."
+KEYS_REFUSED = "Your new wallet refused that request."
+KEY_NOT_HELD = "That wallet app doesn't hold this wallet's key. Import it with the 12 words or the private key first."
+NOT_ENOUGH = "There isn't enough USDC or fee money in this wallet. Nothing was sent."
+WRONG_PAYER = "Connect the wallet you started with. Nothing was sent."
+FUNDING_CHANGED = "Your wallet changed the transaction, so it wasn't sent. Try again."
+FUNDING_FAILED = "The send didn't go through. Try again."
+FUNDING_SLOW = "The network is slow. Wait a minute, then press the button again. It won't pay twice."
+LINK_REFUSED = "Your wallet didn't approve it. Nothing was sent. Try again."
+LINK_LOST = "Your wallet opened another browser. Go back to the one you started in. Nothing was sent."
+LINK_NO_ANSWER = "Not approved yet. Press the button again."
+CAN_ADD_LIMIT = "You've checked too many wallets today. Try again tomorrow."

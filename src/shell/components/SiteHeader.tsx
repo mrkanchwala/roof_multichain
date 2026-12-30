@@ -46,9 +46,7 @@ export function SiteHeader({ wallet, view }: { wallet: ReactNode; view: View }) 
     <header>
       <div className="wrap">
         <a className="logo" href={HOME_PATH} aria-label="ROOF home">
-          <img src="/logo.png" alt="ROOF" />
-          <span className="name">ROOF</span>
-          <span className="fam">Multichain</span>
+          <img src="/roof-logo-wide.svg" alt="ROOF: Protect &amp; earn" />
         </a>
         <div className="header-right">
           <nav className="site-nav">{links}</nav>

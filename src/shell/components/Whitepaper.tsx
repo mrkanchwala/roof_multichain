@@ -141,7 +141,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
             The payout is the smaller of that ceiling and the real loss. The ceilings are set in the pool contract, and
             nobody can raise the ceiling on a stake that's already in. Each stake covers one claim, and that claim can
             bundle several theft transactions across the covered wallets. After it's paid, the stake that backed it is used up, even if the payout came in under the
-            ceiling. A staking wallet that has had a claim paid can't stake again.
+            ceiling. A payout wallet that has had a claim paid can't stake again.
           </p>
         </Slide>
 
@@ -157,18 +157,23 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
 
         <Slide id="wp-chains" title="Across chains">
           <p>
-            You can stake from a wallet on a different chain from the pool. Your stake moves to the pool's chain over a
-            standard stablecoin bridge, and ROOF pays the fees for that step. Payouts and withdrawals go back
-            to the wallet you staked from, on its own chain, where your wallet signs one receive transaction. If you leave
+            You can stake with a wallet on a different chain from the pool. Your stake moves to the pool's chain over a
+            standard stablecoin bridge, and ROOF pays the fees for that step. Payouts and withdrawals go
+            to your payout wallet, on its own chain, where it signs one receive transaction. If you leave
             that last step unfinished, it can still be completed later.
           </p>
-          <p>We recommend staking from a fresh, secure wallet, since the payout goes back to it.</p>
+          <p>
+            On our site, the wallet you want covered pays, and the stake goes into a new payout wallet made in your browser.
+            You import that wallet into your own wallet app before any money moves.
+            A thief who gets into the covered wallet can't reach the stake or the payout. ROOF never sees the new wallet's 12 words
+            and can't recover them.
+          </p>
         </Slide>
 
         <Slide id="wp-checks" title="How a claim is checked">
           <p>
             Ownership comes first: a covered wallet must be registered before the theft, and you show it's yours by
-            sending a tiny amount from that wallet to itself. You never sign a message with the covered wallet, because a wallet whose key was stolen would
+            sending a tiny amount from that wallet to itself. The wallet that paid for your stake needs no extra send. You never sign a message with the covered wallet, because a wallet whose key was stolen would
             let the thief sign too.
           </p>
           <p>
@@ -255,7 +260,7 @@ export function Whitepaper({ onBack }: { onBack: () => void }) {
               If the pool shrinks with no new money coming in, the last people to withdraw may wait until new stake or
               backing arrives.
             </li>
-            <li>Payouts go back to the wallet you staked from, so stake from a wallet you keep safe.</li>
+            <li>Payouts go to your payout wallet. If you lose its 12 words, nobody can recover the stake or the payout.</li>
             
           </ul>
         </Slide>

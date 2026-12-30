@@ -28,7 +28,7 @@ export function isCoveredHere(address: string, given?: Storage): boolean {
 
 /** The refusal shown in the Connect picker (starts "This wallet": both pools pass it through as written). */
 export function coveredWalletError(short: string, walletName: string): Error {
-  return new Error(`This wallet (${short}) is one of your covered wallets, not your staking wallet. In ${walletName}, pick your staking account, then connect again.`);
+  return new Error(`This wallet (${short}) is one of your covered wallets, not your payout wallet. In ${walletName}, pick your payout wallet, then connect again.`);
 }
 
 /** The address, unless it is a covered wallet added in this browser: then the Connect picker says to pick

@@ -6,7 +6,7 @@ export interface SiteConfig {
   site: { name: string; url: string; icon: string; walletconnect_project_id: string };
   hero: { headline: string; accent: string; tagline: string; max_multiple: string };
   links: { feedback: string; x: string; telegram: string; linkedin: string; github: string; bd_intake: string; calendly: string; telegram_bd: string; sandbox_web: string; api_docs: string; sdk_kit: string; sdk_widget: string };
-  chains: { enabled: string[]; default: string; labels: Record<string, string> };
+  chains: { enabled: string[]; default: string; labels: Record<string, string>; names: Record<string, string> };
   scan: ScanCopy;
   /** Title of each page with its own address (hq/site.toml [pages]). */
   pages: { faq: string; whitepaper: string; protocols: string; integrate: string; liquidity: string; real_or_fake: string; };
@@ -17,6 +17,9 @@ export interface SiteConfig {
     max_claim_txs: string;
     proof_window: string;
   };
+  ethereum: { receive_gas: number };
+  /** What a Stellar transaction may pay and how long it is tried (hq/site.toml [stellar]). */
+  stellar: { max_fee: number; poll_secs: number; valid_secs: number; grace_secs: number };
   /** The covered wallet's send-to-yourself (hq/site.toml [proof], B52). */
   proof: { poll_secs: number; poll_secs_manual: number; path: string };
   /** The covered wallet's send options, in order (hq/site.toml [[wallets]], B52 locked v2 list). */

@@ -11,8 +11,6 @@ import { POOL } from "../lib/pool";
 // (one copy for both pools, B52 step 3). Stellar skips step 2: the wallet kit's own window already lists
 // its extensions + WalletConnect.
 
-const KIND_LABEL: Record<WalletKind, string> = { stellar: "Stellar", evm: "Ethereum", solana: "Solana" };
-
 const CHAINS: PickerChain<WalletKind>[] = [
   { kind: "stellar", name: "Stellar", net: POOL.stellar.short, icon: <StellarIcon />, ownWindow: true },
   { kind: "evm", name: "Ethereum", net: POOL.evm.short, icon: <EthereumIcon /> },
@@ -22,20 +20,10 @@ const CHAINS: PickerChain<WalletKind>[] = [
 const walletsFor = (kind: WalletKind) =>
   (kind === "evm" ? evmWallets() : kind === "solana" ? solanaWallets() : []).map((w) => ({ id: w.id, name: w.name, icon: w.icon }));
 
-function short(addr: string): string {
-  return `${addr.slice(0, 4)}...${addr.slice(-4)}`;
-}
-
 export function WalletButton({ client }: { client: AppClient }) {
-  if (client.address && client.kind) {
-    return (
-      <div className="wallet-menu">
-        <button className="connect-btn" onClick={() => client.disconnect()}>
-          <span className="connect-kind">{KIND_LABEL[client.kind]} · </span>
-          {short(client.address)} · Disconnect
-        </button>
-      </div>
-    );
-  }
-  return <WalletPicker chains={CHAINS} wallets={walletsFor} connecting={client.connecting} connect={client.connect} friendly={toFriendlyError} />;
+  const connected = client.address && client.kind ? { kind: client.kind, address: client.address } : null;
+  return (
+    <WalletPicker chains={CHAINS} wallets={walletsFor} connecting={client.connecting} connect={client.connect} connected={connected}
+      disconnect={client.disconnect} friendly={toFriendlyError} />
+  );
 }

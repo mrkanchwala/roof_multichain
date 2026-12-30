@@ -20,27 +20,10 @@ const CHAINS: PickerChain<WalletKind>[] = [
 const walletsFor = (kind: WalletKind) =>
   (kind === "evm" ? evmWallets() : kind === "solana" ? solanaWallets() : []).map((w) => ({ id: w.id, name: w.name, icon: w.icon }));
 
-function short(addr: string): string {
-  return `${addr.slice(0, 4)}...${addr.slice(-4)}`;
-}
-
 export function WalletButton({ client }: { client: AppClient }) {
-  if (client.address) {
-    return (
-      <div className="wallet-menu">
-        <button
-          className="connect-btn"
-          onClick={() => client.disconnect()}
-          aria-label={`Disconnect wallet ${client.address}`}
-          title="Disconnect"
-        >
-          {short(client.address)}
-          <span className="disc-word"> · Disconnect</span>
-          <span className="disc-x" aria-hidden="true"> ✕</span>
-        </button>
-      </div>
-    );
-  }
-
-  return <WalletPicker chains={CHAINS} wallets={walletsFor} connecting={client.connecting} connect={client.connect} friendly={toFriendlyError} />;
+  const connected = client.address && client.kind ? { kind: client.kind, address: client.address } : null;
+  return (
+    <WalletPicker chains={CHAINS} wallets={walletsFor} connecting={client.connecting} connect={client.connect} connected={connected}
+      disconnect={client.disconnect} friendly={toFriendlyError} />
+  );
 }

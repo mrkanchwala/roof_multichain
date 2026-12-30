@@ -2,23 +2,16 @@ import { useEffect, useState } from "react";
 import { POOL } from "../lib/pool";
 import { useAction, useClient } from "../lib/client";
 import type { AppClient } from "../lib/client";
-import { claimStakerYield, stake, withdrawStake } from "../lib/actions";
+import { claimStakerYield, withdrawStake } from "../lib/actions";
+import { stakeFrom } from "../lib/stakeFlow";
 import { poolParam } from "../../../shell/proof/target";
-import { PROOF_NET } from "../lib/proofNet";
-import { countCoveredWallets, coverAdapters, coverPassUntil } from "../lib/claimApi";
+import { PROOF_API_BASE, PROOF_NET } from "../lib/proofNet";
+import { countCoveredWallets, coverAdapters } from "../lib/claimApi";
 import { CoverFlow } from "../../../shell/cover/CoverFlow";
-import { CopyButton, StakeDoneStep, StakeManageStep, StakeOpenStep, StepStats, shortAddr, withdrawBlock } from "../../../shell/components/StakeSteps";
+import { ClaimWaiting, CopyButton, StakeDoneStep, StakeFailedStep, StakeManageStep, StakeOpenStep, StakeReadingStep, StepStats, shortAddr, withdrawBlock } from "../../../shell/components/StakeSteps";
+import { relayHomeAction } from "../lib/crosschain";
 import {
-  evmBurnToAdapter,
-  evmUsdcBalance,
-  finishOnStellar,
-  relayHomeAction,
-  burnForStake,
-  solanaBurnToAdapter,
-  solanaUsdcBalance,
-} from "../lib/crosschain";
-import {
-  fmtExact, fmtUsdc, fmtYield, readMyBacking, readMyStake, readPoolStats, readStakeBounds, readStakeUsed, readYieldIndex,
+  ClaimStatus, fmtExact, fmtUsdc, fmtYield, readActiveClaim, readMyStake, readPoolStats, readStakePast, readYieldIndex,
 } from "../lib/reads";
 import type { MyStake } from "../lib/reads";
 import { MIN_BRIDGEABLE_RAW, TIME_GATE_DAYS, YIELD_INDEX_PRECISION } from "../lib/network";
@@ -27,7 +20,16 @@ import { SITE } from "../../../shell/lib/site";
 import { useStaker } from "../lib/useStaker";
 import { useTick } from "../../../shell/lib/useTick";
 import { toFriendlyError } from "../lib/friendly-error";
+import { makesNewWallet } from "../../../shell/quickstake/link";
+import { useQuickStep } from "../../../shell/quickstake/open";
+import { lowFee } from "../../../shell/quickstake/coin";
+import { useWalletPurse } from "../../../shell/quickstake/walletUsdc";
+import { LOCAL_NAME } from "../../shared/local-wallet";
+import { useOpenTab } from "../../../shell/lib/poolTab";
+import { useStakeElsewhere } from "../../../shell/components/StakeElsewhere";
+import { useCoveredCount, useJustStaked } from "../../../shell/lib/stakeReads";
 import { TxStatus } from "./TxStatus";
+import { fill, stakeHint, T } from "../../../shell/quickstake/hq";
 
 // Stake tab. Rebuilt 2026-09-24 (multichain build) for all three wallet families:
 //   Stellar wallet  -> `stake` directly, signed by the wallet kit (unchanged).
@@ -46,67 +48,71 @@ function yieldStripPct(withdrawable: bigint, principal: bigint): string {
 
 export function StakePanel() {
   const client = useClient<AppClient>();
-  const { address: staker, crossChain } = useStaker(client, "stake");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const { address: staker, crossChain, failed: noAccount } = useStaker(client, "stake", refreshKey);
 
   const [poolStats, setPoolStats] = useState({ totalStaked: 0n, totalStakers: 0 });
   const [myStake, setMyStake] = useState<MyStake | null>(null);
   // null = not read yet for this wallet. True: its stake went to a claim, and the pool never takes another.
   const [stakeUsed, setStakeUsed] = useState<boolean | null>(null);
+  /** The first read failed: said, never shown as "no stake". */
+  const [readFailed, setReadFailed] = useState(false);
+  /** This wallet has staked here: it is a staking wallet, whatever it covers. Known once `stakeUsed` is. */
+  const [stakedBefore, setStakedBefore] = useState(false);
+  const [claimWaits, setClaimWaits] = useState(false);
+  const openTab = useOpenTab();
   const [yieldIndex, setYieldIndex] = useState<bigint>(BigInt(YIELD_INDEX_PRECISION));
-  const [homeUsdc, setHomeUsdc] = useState<bigint | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
   const tick = useTick();
   const bounds = useStakeBounds();
 
   const [stakeAmount, setStakeAmount] = useState("");
   const [progress, setProgress] = useState<string | null>(null);
+  /** A withdrawal's step. Apart from the stake's: it goes on after the stake, and its box, are gone. */
+  const [homeStep, setHomeStep] = useState<string | null>(null);
   // B19: the count comes from the server (any browser); null = still checking or the read failed,
   // which never shows green.
-  const [coveredCount, setCoveredCount] = useState<number | null>(null);
+  /** Without the count, a returning staking wallet can't be told from a new one, so nothing may be staked. */
+  const { count: coveredCount, failed: countFailed } = useCoveredCount(staker, refreshKey, countCoveredWallets);
+  const { settling, sent } = useJustStaked(staker, !!myStake || !!stakeUsed);
   const [manageOpen, setManageOpen] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    setCoveredCount(null);
-    if (staker) {
-      countCoveredWallets(staker)
-        .then((count) => !cancelled && setCoveredCount(count))
-        .catch(() => !cancelled && setCoveredCount(null));
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [staker, refreshKey]);
+  /** What the last withdrawal paid out to this wallet, in USDC. */
+  const [took, setTook] = useState<string | null>(null);
 
   // Another wallet: forget the last one's stake.
   useEffect(() => {
     setMyStake(null);
     setStakeUsed(null);
+    setStakedBefore(false);
+    setReadFailed(false);
+    setClaimWaits(false);
+    setManageOpen(false);
+    setTook(null);
   }, [staker]);
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [stats, idx] = await Promise.all([readPoolStats(client), readYieldIndex(client)]);
-      if (!cancelled) {
+      // The pool's numbers and this wallet's stake are read apart: one that fails never hides the other.
+      void Promise.all([readPoolStats(client), readYieldIndex(client)]).then(([stats, idx]) => {
+        if (cancelled) return;
         setPoolStats(stats);
         setYieldIndex(idx);
-      }
+      }).catch(() => undefined);
       if (staker) {
-        const [s, used] = await Promise.all([readMyStake(client, staker), readStakeUsed(staker)]);
-        if (!cancelled) {
+        try {
+          const [s, past] = await Promise.all([readMyStake(client, staker), readStakePast(staker)]);
+          if (cancelled) return;
           setMyStake(s);
-          setStakeUsed(used);
+          setStakeUsed(past.used);
+          setStakedBefore(past.before);
+          setReadFailed(false);
+          const claim = s?.claimOpen ? await readActiveClaim(client, staker).catch(() => undefined) : null;
+          if (!cancelled && claim !== undefined) setClaimWaits(claim?.data.status === ClaimStatus.AwaitingApproval);
+        } catch {
+          if (!cancelled) setReadFailed(true);
         }
       } else if (!cancelled) {
         setMyStake(null);
       }
-      if (client.address && client.kind === "evm") {
-        const b = await evmUsdcBalance(client.address).catch(() => null);
-        if (!cancelled) setHomeUsdc(b);
-      } else if (client.address && client.kind === "solana") {
-        const b = await solanaUsdcBalance(client.address).catch(() => null);
-        if (!cancelled) setHomeUsdc(b);
-      } else if (!cancelled) setHomeUsdc(null);
     })();
     return () => {
       cancelled = true;
@@ -117,49 +123,13 @@ export function StakePanel() {
   // B52 (spec §1): no unasked sign-in after staking. Step 2's one approval gets the pass when it's needed.
 
   const stakeAction = useAction(async (signal) => {
+    setTook(null);
     if (!client.address) throw new Error("Connect a wallet first.");
     if (!staker) throw new Error("Still loading your account. Try again in a moment.");
-    // Read the stake fresh before sending anything (2026-10-31: a Solana user staked 3 times; the
-    // pool took one, the other two waited in the safu-account). A failed read stops here too:
-    // never send money on a guess.
-    const before = await depositSnapshot(client, staker).catch(() => null);
-    if (!before) throw new Error("Couldn't check your stake right now. Try again in a moment.");
-    if (await readStakeUsed(staker)) throw new Error("This wallet had a claim approved, so it can't stake again. Use a new wallet.");
-    if (before.stake > 0n) {
-      throw new Error("You already have a stake. A wallet holds one stake: withdraw it first to stake a new amount.");
-    }
     try {
-      if (client.kind === "stellar") {
-        // Beneficiary == staker (stake.rs, 2026-09-19): payouts land back on the wallet that staked.
-        return await stake(client, null, stakeAmount, client.address);
-      }
-      const kind = client.kind as "evm" | "solana";
-      const usdc6 = BigInt(Math.round(Number(stakeAmount) * 1e6));
-      // Circle's fee comes out of the burn, so it is sent on top: the typed amount is what gets staked.
-      // Fresh limits for the send itself: never burn on a cached or guessed number.
-      const live = await readStakeBounds();
-      const burn6 = burnForStake(usdc6, BigInt(Math.round(live.min * 1e6)), BigInt(Math.round(live.max * 1e6)));
-      const sending = String(Number(burn6) / 1e6);
-      if (homeUsdc !== null && burn6 > homeUsdc) {
-        throw new Error(`You don't have enough USDC in this wallet. Staking ${stakeAmount} USDC sends ${sending}, including Circle's fee.`);
-      }
-      setProgress(`Sending ${sending} USDC on ${kind === "evm" ? POOL.evm.label : POOL.solana.label} (${stakeAmount} to stake + Circle's fee)...`);
-      const burn = kind === "evm"
-        ? await evmBurnToAdapter(client, burn6, "stake", setProgress)
-        : await solanaBurnToAdapter(client, burn6, "stake");
-      const account = await finishOnStellar("stake", kind, burn, setProgress, signal);
-      // A deposit the pool refuses (already staked, full, paused) waits in the safu-account
-      // (cctp-adapter). Say where THIS deposit went by comparing before and after, never by
-      // "a stake exists". New pool: above the max stake, the rest becomes backing (stake.rs A7).
-      const out = await depositOutcome(client, account, before);
-      if (out.staked <= 0n && out.backed <= 0n) {
-        throw new Error("Your USDC reached your ROOF account but wasn't staked. It's safe there. Message the ROOF team and we'll help you finish it.");
-      }
-      const parts = [
-        out.staked > 0n ? `Staked ${fmtUsdc(out.staked)} USDC` : null,
-        out.backed > 0n ? `${fmtUsdc(out.backed)} USDC went to backing` : null,
-      ].filter(Boolean);
-      return `${parts.join(", ")} from your ROOF account ${account.slice(0, 6)}...`;
+      const tx = await stakeFrom(client, staker, stakeAmount, { onStep: setProgress, signal });
+      sent();
+      return tx;
     } finally {
       setProgress(null);
       setStakeAmount("");
@@ -168,13 +138,22 @@ export function StakePanel() {
   });
 
   const withdrawAction = useAction(async () => {
+    setTook(null);
     if (!client.address || !staker) throw new Error("Connect a wallet first.");
     try {
-      if (client.kind === "stellar") return await withdrawStake(client, null, client.address);
+      if (client.kind === "stellar") {
+        const pays = myStake?.withdrawable;
+        const tx = await withdrawStake(client, null, client.address);
+        if (pays) setTook(fmtUsdc(pays));
+        return tx;
+      }
       // withdraw_home: unstake and send the USDC back over CCTP to the wallet's own chain.
-      return await relayHomeAction(client, staker, "withdraw_home", {}, setProgress);
+      const pays = myStake?.withdrawable;
+      const tx = await relayHomeAction(client, staker, "withdraw_home", {}, setHomeStep);
+      if (pays) setTook(fmtUsdc(pays));
+      return tx;
     } finally {
-      setProgress(null);
+      setHomeStep(null);
       setRefreshKey((k) => k + 1);
     }
   });
@@ -185,47 +164,57 @@ export function StakePanel() {
     if (!client.address || !staker) throw new Error("Connect a wallet first.");
     try {
       if (client.kind === "stellar") return await claimStakerYield(client, client.address);
-      return await relayHomeAction(client, staker, "claim_yield_home", {}, setProgress);
+      return await relayHomeAction(client, staker, "claim_yield_home", {}, setHomeStep);
     } finally {
-      setProgress(null);
+      setHomeStep(null);
       setRefreshKey((k) => k + 1);
     }
   });
 
   const staked = myStake !== null;
+  // B66: a first stake goes through quick stake, which makes the staking wallet. Wait for the count: a returning
+  // staking wallet must never be sent to make another one.
+  const quickStep = useQuickStep();
+  const quick = makesNewWallet(client.walletName, coveredCount, stakedBefore);
+  const known = !client.address || (coveredCount !== null && stakeUsed !== null);
+  const failed = noAccount || (stakeUsed === null ? readFailed : countFailed && !staked && !stakeUsed);
+  const elsewhere = useStakeElsewhere("stellar", PROOF_API_BASE,
+    client.kind && client.address && client.walletName !== LOCAL_NAME && stakeUsed === false && !staked && coveredCount === 0 ? { kind: client.kind, address: client.address } : null);
+  const purse = useWalletPurse("stellar", client.kind, myStake ? null : client.address, `${refreshKey}:${tick}`);
   const blocked = myStake ? withdrawBlock(myStake.claimOpen, myStake.lockedUntil) : null;
   const adapters = coverAdapters(client, staker,
     crossChain ? "Stake first: your ROOF account covers the wallets." : "Connect a wallet first.");
 
+  const recount = () => setRefreshKey((k) => k + 1);
+  /** Next to the button while its box is open, above the steps once the box is gone with the stake: seen without scrolling. */
+  const outcome = <><TxStatus action={takeYieldAction} /><TxStatus action={withdrawAction} /></>;
   return (
     <div className="panel">
       <div>
+        {claimWaits ? <ClaimWaiting onOpen={() => openTab("collect")} /> : null}
+        <div className="stake-outcome">
+          {took ? <div className="stake-outcome-done" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
+          {staked && manageOpen ? null : outcome}
+        </div>
         <CoverFlow
-          pool="stellar" staker={staker} staked={staked} stakeRead={stakeUsed !== null} walletName={client.walletName ?? "your wallet"}
+          pool="stellar" staker={staker} staked={staked} stakeRead={stakeUsed !== null && !settling}
           stakingWallets={[staker, client.address]} evm={POOL.evm.chain_key} max={MAX_COVERED_WALLETS} coveredCount={coveredCount}
-          passUntil={staker ? coverPassUntil(staker) : null} net={PROOF_NET} poolParam={poolParam()} adapters={adapters}
-          onCovered={() => setRefreshKey((k) => k + 1)} error={(e) => toFriendlyError(e).message}
-          lockedHint={stakeUsed ? "This stake went to a claim, so its cover has ended. A wallet with an approved claim can't stake again." : undefined}
-          stakeStep={<>
-          {!staked && stakeUsed ? (
-            <StakeDoneStep title="Stake used for a claim" />
+          payer={quick && known ? client.address : null} net={PROOF_NET} poolParam={poolParam()} adapters={adapters}
+          onCovered={recount} error={(e) => toFriendlyError(e).message}
+          lockedHint={stakeUsed ? T.claim.ended : undefined}
+          stakeStep={quickStep.step(failed ? <StakeFailedStep onRetry={() => setRefreshKey((k) => k + 1)} /> : settling ? <StakeReadingStep /> : !staked && stakeUsed ? (
+            <StakeDoneStep title={T.claim.used} />
           ) : !staked ? (
             <StakeOpenStep
-              range={bounds ? `$${bounds.min}–$${bounds.max.toLocaleString()}` : " "}
+              pool="stellar" connected={!!client.address} reading={!!client.address && !(stakeUsed !== null && known)} silent={client.walletName === LOCAL_NAME} elsewhere={elsewhere} has={purse && purse.usdc6} low={quick && known ? lowFee(client.kind, purse) : null}
+              range={bounds ? `${bounds.min}–${bounds.max.toLocaleString()} USDC` : " "}
               amount={stakeAmount} setAmount={setStakeAmount} unit="USDC"
-              canStake={!!client.address && amountValid} running={stakeAction.isRunning}
-              gate={`${TIME_GATE_DAYS} days`} label="Stake" onStake={() => stakeAction.dispatch()}
+              canStake={amountValid && known && !!client.address} running={stakeAction.isRunning}
+              hint={stakeHint(quick && known, client.kind)} label={T.start.stake} onStake={() => (quick ? quickStep.open(stakeAmount) : stakeAction.dispatch())}
               status={<>{progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}<TxStatus action={stakeAction} /></>}
-            >
-              {crossChain ? (
-                <div className="step-hint">
-                  Your USDC crosses to Stellar on Circle's bridge and your own ROOF account stakes it.
-                  {homeUsdc !== null ? ` USDC in your wallet: ${(Number(homeUsdc) / 1e6).toFixed(2)}.` : ""}
-                </div>
-              ) : null}
-            </StakeOpenStep>
+            />
           ) : !manageOpen ? (
-            <StakeDoneStep title={`Staked ${fmtUsdc(myStake.amount)} USDC${myStake.yieldOwed > 0n ? ` · ${fmtYield(myStake.yieldOwed)} USDC yield` : ""}`} onManage={() => setManageOpen(true)} />
+            <StakeDoneStep title={`Staked ${fmtUsdc(myStake.amount)} USDC${myStake.yieldOwed > 0n ? ` · ${fmtYield(myStake.yieldOwed)} USDC yield` : ""}`} onWithdraw={() => setManageOpen(true)} />
           ) : (
             <StakeManageStep
               onClose={() => setManageOpen(false)}
@@ -240,21 +229,20 @@ export function StakePanel() {
               {myStake.yieldOwed >= (crossChain ? MIN_BRIDGEABLE_RAW : 1n) ? (
                 <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={takeYieldAction.isRunning}
                   onClick={() => takeYieldAction.dispatch()}>
-                  {takeYieldAction.isRunning ? "Sending..." : `Take ${fmtYield(myStake.yieldOwed)} USDC yield, keep my stake`}
+                  {takeYieldAction.isRunning ? "Sending..." : T.withdraw.yield_only}
                 </button>
               ) : null}
-              <TxStatus action={takeYieldAction} />
               <button className="secondary-action" style={{ width: "100%", marginTop: 8 }} disabled={!!blocked || withdrawAction.isRunning}
                 onClick={() => withdrawAction.dispatch()}>
-                {withdrawAction.isRunning ? "Withdrawing..." : crossChain ? "Withdraw to my wallet" : "Withdraw principal + yield"}
+                {withdrawAction.isRunning ? "Withdrawing..." : T.withdraw.all}
               </button>
-              {progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}
-              <TxStatus action={withdrawAction} />
-              <div className="step-warn">{blocked ?? "Withdrawing ends cover for all your wallets. To keep cover, take only the yield."}</div>
+              {outcome}
+              <div className="step-warn">{blocked ?? fill(T.withdraw.ends, { gate: `${TIME_GATE_DAYS} days` })}</div>
             </StakeManageStep>
-          )}
-          </>}
+          ), failed ? "failed" : staked || stakeUsed ? "there" : settling || (client.address && stakeUsed === null) ? "reading" : "none", coveredCount, recount)}
         />
+        {/* Outside the stake's box: that closes as soon as the pool has paid out, and a signature may still be due. */}
+        {homeStep ? <div className="step-warn-box" role="status">{homeStep}</div> : null}
       </div>
 
       <div className="panel-side">
@@ -267,39 +255,4 @@ export function StakePanel() {
       </div>
     </div>
   );
-}
-
-type DepositSnapshot = { stake: bigint; backing: bigint | null };
-
-/** Stake and backing for this account. The stake read must succeed (it throws otherwise); a failed
- *  backing read is null, so it never blocks a stake or fakes a backing result. */
-async function depositSnapshot(client: AppClient, account: string): Promise<DepositSnapshot> {
-  const [s, b] = await Promise.all([
-    readMyStake(client, account),
-    readMyBacking(account).catch(() => undefined),
-  ]);
-  return {
-    stake: s?.amount ?? 0n,
-    backing: b === undefined ? null : b ? b.amount + b.pendingAmount : 0n,
-  };
-}
-
-/** How much of THIS deposit the pool took as stake and as backing. Re-read a few times: the RPC
- *  can lag the relay's tx. */
-async function depositOutcome(
-  client: AppClient, account: string, before: DepositSnapshot,
-): Promise<{ staked: bigint; backed: bigint }> {
-  let out = { staked: 0n, backed: 0n };
-  for (let i = 0; i < 3; i++) {
-    const now = await depositSnapshot(client, account).catch(() => null);
-    if (now) {
-      out = {
-        staked: now.stake - before.stake,
-        backed: now.backing !== null && before.backing !== null ? now.backing - before.backing : 0n,
-      };
-      if (out.staked > 0n || out.backed > 0n) return out;
-    }
-    await new Promise((r) => setTimeout(r, 3000));
-  }
-  return out;
 }

@@ -1,9 +1,12 @@
+import { useEffect, useState } from "react";
 import { useClient, useOwner } from "../lib/client";
 import { checkClaim, fileClaim, requestReview } from "../lib/claimApi";
 import { toFriendlyError } from "../lib/friendly-error";
-import { fmtUsdc } from "../lib/reads";
+import { fmtUsdc, readMyStake, settle } from "../lib/reads";
+import { usePool } from "../lib/usePool";
 import { explorerTx, num } from "../lib/pool";
 import { ClaimFileForm } from "../../../shell/components/ClaimFileForm";
+import type { StakeForClaim } from "../../../shell/components/ClaimFileForm";
 
 const MAX_DRAINS = Number(num("MAX_TXIDS_PER_CLAIM")); // IDL; the claim API enforces the same constant
 
@@ -12,13 +15,26 @@ const MAX_DRAINS = Number(num("MAX_TXIDS_PER_CLAIM")); // IDL; the claim API enf
 export function ClaimFilePanel() {
   const client = useClient();
   const staker = useOwner(client)?.stakeKey ?? null;
+  const { pool } = usePool();
+  const [stake, setStake] = useState<StakeForClaim>("unknown");
+  useEffect(() => setStake("unknown"), [staker]);
+  useEffect(() => {
+    if (!pool || !staker) return;
+    let live = true;
+    void settle(readMyStake(pool, staker)).then((s) => {
+      if (live && s.ok) setStake(!s.value ? "none" : s.value.forfeited ? "used" : "there");
+    });
+    return () => {
+      live = false;
+    };
+  }, [pool, staker]);
   const who = () => {
     if (!staker) throw new Error("Connect a wallet first.");
     return staker;
   };
   return (
     <ClaimFileForm
-      staker={staker} max={MAX_DRAINS} placeholder="Solana signature, Ethereum (0x...) or Stellar tx hash" friendly={(e) => toFriendlyError(e).message}
+      connected={!!client.address} staker={staker} stake={stake} max={MAX_DRAINS} placeholder="Solana signature, Ethereum (0x...) or Stellar tx hash" friendly={(e) => toFriendlyError(e).message}
       api={{
         check: (entries) => checkClaim(client, who(), entries.map((e) => e.txHash)),
         review: (entries, contact) => requestReview(client, who(), entries.map((e) => e.txHash), contact),

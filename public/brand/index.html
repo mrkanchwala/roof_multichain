@@ -18,7 +18,6 @@
       h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin: 72px 0 18px; }
       p { max-width: 640px; color: var(--soft); }
       .lead { margin-top: 18px; font-size: 19px; }
-      .note { margin-top: 26px; padding: 16px 20px; border-left: 6px solid var(--red); background: #141414; color: var(--text); }
       a { color: inherit; }
       .btn { display: inline-block; margin-top: 28px; padding: 14px 24px; background: var(--red); color: #000; font-weight: 800; text-decoration: none; border: 0; }
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
@@ -26,6 +25,7 @@
       figure { min-width: 0; }
       .tile { height: 220px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); }
       .tile img { height: 170px; max-width: 100%; }
+      .wide .tile img[src*="wide"] { height: 110px; }
       .shot img { height: auto; max-height: 100%; width: 100%; object-fit: contain; }
       figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 10px; font-size: 15px; font-weight: 700; }
       figcaption span { display: flex; gap: 14px; }
@@ -39,17 +39,32 @@
     <main>
       <h1>ROOF brand</h1>
       <p class="lead">SAFU is now ROOF. These are the logo, colours and images to use for the new name.</p>
-      <p class="note">The new name goes public in the first week of January 2027. Please prepare your files now and publish them only once we confirm. Our new site will be roof.money.</p>
       <a class="btn" href="/brand/roof-brand.zip" download>Download everything</a>
 
       <h2>Logo</h2>
-      <p>Keep the red line and the four letters together, and leave some space around them.</p>
+      <p>Use this logo wherever “Protect &amp; earn” is easy to read. Keep the red line, the letters and the tagline together, and leave some space around them. The tagline is always red.</p>
       <br />
       <div class="grid">
         <figure><div class="tile" style="background:#000"><img src="/brand/roof-logo-dark.svg" alt="ROOF logo on black" /></div><figcaption>On dark <span><a href="/brand/roof-logo-dark.svg" download>SVG</a><a href="/brand/roof-logo-dark-1254.png" download>PNG</a></span></figcaption></figure>
         <figure><div class="tile" style="background:#fff"><img src="/brand/roof-logo-light.svg" alt="ROOF logo on white" /></div><figcaption>On light <span><a href="/brand/roof-logo-light.svg" download>SVG</a><a href="/brand/roof-logo-light-1254.png" download>PNG</a></span></figcaption></figure>
         <figure><div class="tile" style="background:#333"><img src="/brand/roof-logo-transparent-for-dark-bg.svg" alt="ROOF logo, white letters, no background" /></div><figcaption>No background, white <span><a href="/brand/roof-logo-transparent-for-dark-bg.svg" download>SVG</a><a href="/brand/deck-for-dark-slides.png" download>PNG</a></span></figcaption></figure>
         <figure><div class="tile" style="background:#e6e6e3"><img src="/brand/roof-logo-transparent-for-light-bg.svg" alt="ROOF logo, black letters, no background" /></div><figcaption>No background, black <span><a href="/brand/roof-logo-transparent-for-light-bg.svg" download>SVG</a><a href="/brand/deck-for-light-slides.png" download>PNG</a></span></figcaption></figure>
+      </div>
+
+      <h2>Wide logo</h2>
+      <p>For website headers and other low, wide spaces.</p>
+      <br />
+      <div class="grid wide">
+        <figure><div class="tile" style="background:#000"><img src="/brand/roof-logo-wide-for-dark-bg.svg" alt="Wide ROOF logo for dark backgrounds" /></div><figcaption>For dark <span><a href="/brand/roof-logo-wide-for-dark-bg.svg" download>SVG</a><a href="/brand/roof-logo-wide-for-dark-bg.png" download>PNG</a></span></figcaption></figure>
+        <figure><div class="tile" style="background:#fff"><img src="/brand/roof-logo-wide-for-light-bg.svg" alt="Wide ROOF logo for light backgrounds" /></div><figcaption>For light <span><a href="/brand/roof-logo-wide-for-light-bg.svg" download>SVG</a><a href="/brand/roof-logo-wide-for-light-bg.png" download>PNG</a></span></figcaption></figure>
+      </div>
+
+      <h2>ROOF only</h2>
+      <p>For small sizes, where the tagline can’t be read: browser tab icon, emoji and profile picture.</p>
+      <br />
+      <div class="grid">
+        <figure><div class="tile" style="background:#000"><img src="/brand/roof-only-dark.svg" alt="ROOF only, on black" /></div><figcaption>On dark <span><a href="/brand/roof-only-dark.svg" download>SVG</a><a href="/brand/roof-only-dark-1254.png" download>PNG</a></span></figcaption></figure>
+        <figure><div class="tile" style="background:#fff"><img src="/brand/roof-only-light.svg" alt="ROOF only, on white" /></div><figcaption>On light <span><a href="/brand/roof-only-light.svg" download>SVG</a><a href="/brand/roof-only-light-1254.png" download>PNG</a></span></figcaption></figure>
       </div>
 
       <h2>Colours</h2>

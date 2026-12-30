@@ -7,6 +7,9 @@ import { createPublicClient, encodeFunctionData, fallback, http, parseAbi } from
 import type { PublicClient } from "viem";
 import { mainnet, sepolia } from "viem/chains";
 import { nextPoll } from "./poll";
+import { SITE } from "../../shell/lib/site";
+import { feeText } from "../../shell/quickstake/amounts";
+import { stepText } from "./local-wallet";
 
 type Hex = `0x${string}`;
 
@@ -60,8 +63,9 @@ async function waitReceipt(net: EvmNet, hash: Hex) {
   throw new Error("Your Ethereum transaction is taking too long. Check your wallet, then try again.");
 }
 
-export async function evmSend(net: EvmNet, sender: EvmSender, to: string, data: Hex): Promise<Hex> {
-  const hash = (await sender.request("eth_sendTransaction", [{ from: sender.address, to, data }])) as Hex;
+export async function evmSend(net: EvmNet, sender: EvmSender, to: string, data: Hex, value?: bigint): Promise<Hex> {
+  const tx = { from: sender.address, to, data, ...(value === undefined ? {} : { value: `0x${value.toString(16)}` }) };
+  const hash = (await sender.request("eth_sendTransaction", [tx])) as Hex;
   const receipt = await waitReceipt(net, hash);
   if (receipt.status !== "success") throw new Error("Your Ethereum transaction failed. Check you have enough ETH for the fee, then try again.");
   return hash;
@@ -74,23 +78,61 @@ export async function evmBurn(net: EvmNet, sender: EvmSender, b: EvmBurn, onStep
   const allowance = await evmClientFor(net).readContract({ address: net.usdc, abi: ERC20,
     functionName: "allowance", args: [sender.address as Hex, net.tokenMessenger] });
   if (allowance < b.amount6) {
-    onStep(`Step 1 of 2: approve USDC in your wallet, ${WALLET_HINT}`);
+    onStep(stepText(sender.address, `Step 1 of 2: approve USDC in your wallet, ${WALLET_HINT}`));
     await evmSend(net, sender, net.usdc, encodeFunctionData({
       abi: ERC20, functionName: "approve", args: [net.tokenMessenger, b.amount6] }));
   }
-  onStep(`Step ${allowance < b.amount6 ? "2 of 2" : "1 of 1"}: confirm the transfer in your wallet, ${WALLET_HINT}`);
+  onStep(stepText(sender.address, `Step ${allowance < b.amount6 ? "2 of 2" : "1 of 1"}: confirm the transfer in your wallet, ${WALLET_HINT}`));
   return evmSend(net, sender, net.tokenMessenger, encodeFunctionData({
     abi: MESSENGER, functionName: "depositForBurn",
     args: [b.amount6, b.destDomain, b.recipient32, net.usdc, b.caller32, b.maxFee, b.finality],
   }));
 }
 
+const ETH_DECIMALS = 18;
+
+/** The most ETH receiving one transfer may cost right now, and what the wallet has; null when it can't be read. */
+export async function ethToReceive(net: EvmNet, owner: string): Promise<{ need: bigint; has: bigint } | null> {
+  const c = evmClientFor(net);
+  const read = await Promise.all([c.getBalance({ address: owner as Hex }), c.estimateFeesPerGas()]).catch(() => null);
+  return read && { has: read[0], need: read[1].maxFeePerGas * BigInt(SITE.ethereum.receive_gas) };
+}
+
+/** Stops a transfer home BEFORE the money leaves the pool when the wallet can't pay to receive it (B66, 28 Dec: a
+ *  wallet ran out of ETH and its payouts left the pool without arriving). A failed read never blocks: the wallet
+ *  still checks its own fee. */
+export async function needEthToReceive(net: EvmNet, owner: string): Promise<void> {
+  const eth = await ethToReceive(net, owner);
+  if (!eth || eth.has >= eth.need) return;
+  throw new Error(`Your wallet needs about ${feeText(eth.need, ETH_DECIMALS)} ETH for the network fee to receive this. Nothing was sent. Add ETH to ${owner} on Ethereum, then try again.`);
+}
+
+/** Circle's id of one transfer, from its v2 message header: each can be received once. */
+export const messageNonce = (message: string): Hex => `0x${message.replace(/^0x/, "").slice(12 * 2, 44 * 2)}`;
+
+const WORD = 32;
+/** Circle's burn message: the v2 header, then version, token, recipient, amount, sender, fee cap, fee taken. */
+const BODY_AT = 148;
+const AMOUNT_AT = BODY_AT + 4 + 2 * WORD;
+const FEE_AT = AMOUNT_AT + 3 * WORD;
+
+/** USDC (6 decimals on every chain) that arrives from one transfer: the amount less Circle's fee; null = not readable. */
+export function messageUsdc(message: string): bigint | null {
+  const hex = message.replace(/^0x/, "");
+  const word = (at: number) => hex.slice(at * 2, (at + WORD) * 2);
+  if (!/^[0-9a-f]+$/i.test(hex) || word(FEE_AT).length < WORD * 2) return null;
+  const arrives = BigInt(`0x${word(AMOUNT_AT)}`) - BigInt(`0x${word(FEE_AT)}`);
+  return arrives > 0n ? arrives : null;
+}
+
+/** Whether a transfer home already reached Ethereum. */
+export const evmReceived = async (net: EvmNet, message: string): Promise<boolean> =>
+  (await evmClientFor(net).readContract({
+    address: net.messageTransmitter, abi: TRANSMITTER, functionName: "usedNonces", args: [messageNonce(message)] })) !== 0n;
+
 /** Finish a transfer home on Ethereum in the connected wallet (it pays the gas). */
 export async function evmReceive(net: EvmNet, sender: EvmSender, message: string, attestation: string): Promise<string> {
-  const nonce = ("0x" + message.slice(2 + 12 * 2, 2 + 44 * 2)) as Hex;
-  const used = await evmClientFor(net).readContract({
-    address: net.messageTransmitter, abi: TRANSMITTER, functionName: "usedNonces", args: [nonce] });
-  if (used !== 0n) return "Done. Your USDC was already delivered to your wallet.";
+  if (await evmReceived(net, message)) return "Done. Your USDC was already delivered to your wallet.";
   return evmSend(net, sender, net.messageTransmitter, encodeFunctionData({
     abi: TRANSMITTER, functionName: "receiveMessage", args: [message as Hex, attestation as Hex] }));
 }

@@ -1,11 +1,14 @@
+import { useEffect, useState } from "react";
 import { useClient } from "../lib/client";
 import type { AppClient } from "../lib/client";
 import { checkClaim, fileClaim, requestReview } from "../lib/claimApi";
 import { CHAINS } from "../lib/network";
-import { fmtUsdc } from "../lib/reads";
+import { fmtUsdc, readMyStake, readStakeUsed } from "../lib/reads";
+import { useTick } from "../../../shell/lib/useTick";
 import { useStaker } from "../lib/useStaker";
 import { toFriendlyError } from "../lib/friendly-error";
 import { ClaimFileForm } from "../../../shell/components/ClaimFileForm";
+import type { StakeForClaim } from "../../../shell/components/ClaimFileForm";
 
 const MAX_DRAINS = 20; // MAX_TXIDS_PER_CLAIM (backend roof/config.py), enforced again by the backend
 
@@ -14,13 +17,25 @@ const MAX_DRAINS = 20; // MAX_TXIDS_PER_CLAIM (backend roof/config.py), enforced
 export function ClaimFilePanel() {
   const client = useClient<AppClient>();
   const { address: staker, crossChain } = useStaker(client, "stake");
+  const [stake, setStake] = useState<StakeForClaim>("unknown");
+  const tick = useTick();
+  useEffect(() => setStake("unknown"), [staker]);
+  useEffect(() => {
+    if (!staker) return;
+    let live = true;
+    void Promise.all([readMyStake(null, staker), readStakeUsed(staker)])
+      .then(([s, used]) => live && setStake(used ? "used" : s ? "there" : "none")).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [staker, tick]);
   const who = () => {
     if (!staker) throw new Error("Connect a wallet first.");
     return staker;
   };
   return (
     <ClaimFileForm
-      staker={staker} max={MAX_DRAINS} chains={CHAINS} placeholder="Theft transaction hash" friendly={(e) => toFriendlyError(e).message}
+      connected={!!client.address} staker={staker} stake={stake} max={MAX_DRAINS} chains={CHAINS} placeholder="Theft transaction hash" friendly={(e) => toFriendlyError(e).message}
       notice={crossChain && staker ? `Filing for your ROOF account ${staker.slice(0, 6)}...${staker.slice(-4)}. Your wallet signs the request.` : null}
       api={{
         check: (entries) => checkClaim(client, who(), entries),

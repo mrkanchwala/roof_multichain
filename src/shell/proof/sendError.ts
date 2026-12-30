@@ -30,9 +30,16 @@ export function wrongAccountText(e: WrongAccount, wallet: string, short: (a: str
     : `${on}Switch to ${short(e.want)} in ${wallet}, then try again.`;
 }
 
+/** The Stellar wallet kit throws a plain {code, message}, not an Error: read its message too (B66 rerun). */
+function errorText(e: unknown): string {
+  if (e instanceof Error) return `${e.message} ${String((e as { cause?: unknown }).cause ?? "")}`;
+  const message = (e as { message?: unknown } | null)?.message;
+  return typeof message === "string" ? message : String(e);
+}
+
 export function sendFailureText(e: unknown): string {
   if (relayRefused(e)) return SEND_FAILED.refused;
-  const text = e instanceof Error ? `${e.message} ${String((e as { cause?: unknown }).cause ?? "")}` : String(e);
+  const text = errorText(e);
   if (REFUSED.test(text)) return SEND_FAILED.refused;
   if (CANCELLED.test(text)) return SEND_FAILED.cancelled;
   if (NO_FUNDS.test(text)) return SEND_FAILED.noFunds;

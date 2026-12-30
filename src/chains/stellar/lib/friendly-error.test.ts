@@ -131,6 +131,17 @@ describe("toFriendlyError", () => {
 
   it("names the staking wallet refused as its own covered wallet (9 Dec)", () => {
     const result = toFriendlyError(new Error("Request failed (400): STAKER_WALLET: a covered wallet can't be the staking wallet"));
-    expect(result.message).toBe("A covered wallet can't be your staking wallet. Stake from a separate wallet and cover the ones that hold your money.");
+    expect(result.message).toBe("A covered wallet can't be your payout wallet. Stake from a separate wallet and cover the ones that hold your money.");
   });
+});
+
+it("a refused filing says why, never the generic sentence", () => {
+  const say = (raw: string) => toFriendlyError(new Error(raw)).message;
+  expect(say("Request failed (429)")).toMatch(/too many tries/i);
+  expect(say("RATE_LIMITED: too many relayed actions for this account")).toMatch(/too many actions/i);
+  expect(say("NO_ACTIVE_STAKE")).toMatch(/active stake/);
+  expect(say("NoActiveStake: stake first")).toMatch(/^Stake first/);
+  expect(say("INCIDENT_INCOHERENT: x")).toMatch(/same theft/);
+  for (const code of ["SESSION_EXPIRED: sign in again.", "WALLET_CONTRACT: x", "BUSY: x", "MIXED_LOSS_UNITS", "NOTHING_PAYABLE", "NO_CLAIM: x", "NO_ACCOUNT: x"])
+    expect(say(code), code).not.toMatch(/^This didn't go through/);
 });

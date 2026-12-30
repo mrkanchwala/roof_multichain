@@ -5,6 +5,7 @@ import { defineConfig } from 'vite'
 import { configDefaults } from 'vitest/config'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import { theftPage } from './vite/theftCases.ts'
+import { quickStake } from './vite/quickStake.ts'
 
 // The pool's ONE network switch (C1, 2026-09-29): SAFU_POOL_NETWORK=testnet|mainnet picks
 // config/pool.<network>.json, the same file the backend reads (backend/pool_net.py). No default for a
@@ -32,6 +33,8 @@ const SITE_KEYS = {
   pages: ['faq', 'whitepaper', 'protocols', 'integrate', 'liquidity', 'real_or_fake'],
   integrate: ['cover_after', 'max_covered', 'max_claim_txs', 'proof_window'],
   chains: ['enabled', 'default'],
+  ethereum: ['receive_gas'],
+  stellar: ['max_fee', 'poll_secs', 'valid_secs', 'grace_secs'],
   proof: ['poll_secs', 'poll_secs_manual', 'path'],
   signin: ['domain', 'uri', 'statement', 'nonce_seconds', 'stellar_memo', 'stellar_data_name', 'chain_words'],
   scan: ['label', 'placeholder', 'button', 'button_running', 'protocol_open', 'protocol_close', 'protocol_placeholder',
@@ -50,8 +53,9 @@ function siteConfig() {
   const enabled = cfg.chains.enabled as string[]
   if (!enabled.includes(cfg.chains.default as string)) throw new Error('hq/site.toml: chains.default is not enabled')
   const labels = (cfg.chains.labels ?? {}) as Record<string, unknown>
-  const unlabelled = enabled.filter((c) => typeof labels[c] !== 'string')
-  if (unlabelled.length) throw new Error(`hq/site.toml: chains.labels is missing ${unlabelled.join(', ')}`)
+  const names = (cfg.chains.names ?? {}) as Record<string, unknown>
+  const unlabelled = enabled.filter((c) => typeof labels[c] !== 'string' || typeof names[c] !== 'string')
+  if (unlabelled.length) throw new Error(`hq/site.toml: chains.labels or chains.names is missing ${unlabelled.join(', ')}`)
   // [[partners]] (M18): every entry needs these keys; only shown ones ship, so a partner still waiting
   // on an OK never appears in the page or its bundle.
   const partners = (cfg.partners ?? []) as unknown as Record<string, unknown>[]
@@ -123,13 +127,13 @@ function solanaDefines(chains: { enabled: string[]; solana?: { cluster?: string;
 // the SAME kind of network. A test cluster that would get a mainnet Ethereum or Stellar network fails the build.
 function solanaPoolFile(read: (rel: string) => any, cluster: string, apiBase: string, explorer: string) {
   const twin = read(`./config/pool.${cluster === 'mainnet' ? 'mainnet' : 'testnet'}.json`)
-  const { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx } = twin.stellar
+  const { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, usdc_issuer, explorer_tx } = twin.stellar
   if (cluster !== 'mainnet' && (twin.evm.chain_id === 1 || twin.network === 'mainnet')) {
     throw new Error(`solana.${cluster}.json would get a mainnet Ethereum/Stellar network`)
   }
   return {
     ...read(`./config/solana.${cluster}.json`), apiBase, explorer,
-    stellar: { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, explorer_tx },
+    stellar: { label, short, horizon, passphrase, soroban_rpc, soroban_rpc_fallbacks, usdc_sac, usdc_issuer, explorer_tx },
     evm: twin.evm,
     cctpDomains: twin.cctp.domains,
   }
@@ -139,11 +143,14 @@ function solanaPoolFile(read: (rel: string) => any, cluster: string, apiBase: st
 export default defineConfig(({ mode }) => {
   const site = siteConfig()
   const game = realOrFake(mode)
+  const quick = quickStake()
   return {
   // Served from the safustaking.com domain root (since 2026-09-25;
   // the older T3 site lives at /t3). Asset URLs are
   // root-absolute (/assets/...), matching nginx's root for this dist.
   base: '/',
+  // Two addresses, one app: /stake (B66) opens the main page with quick stake, with its own headers and no referrer.
+  build: { rollupOptions: { input: ['index.html', 'stake.html'] } },
   // sim/engine has its own node:test suite (npm run test:engine), so vitest skips it.
   test: { exclude: [...configDefaults.exclude, 'sim/**'] },
   // HOT Wallet's SDK expects Node's global/Buffer -- see src/lib/client.tsx.
@@ -153,6 +160,8 @@ export default defineConfig(({ mode }) => {
     __POOL__: JSON.stringify(poolConfig(mode)),
     __SITE__: JSON.stringify(site),
     __LIQ__: JSON.stringify(liquidityConfig()),
+    __QUICK__: JSON.stringify(quick.quick),
+    __KEYS__: JSON.stringify(quick.keys),
     __REAL_OR_FAKE__: JSON.stringify(game.page),
     __REAL_OR_FAKE_ON__: JSON.stringify(game.on),
     ...solanaDefines(site.chains as { enabled: string[]; solana?: { cluster?: string } }),

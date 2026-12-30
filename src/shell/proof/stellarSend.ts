@@ -1,9 +1,10 @@
 import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
-import { Account, Asset, BASE_FEE, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Account, Asset, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 
 // The kit is set up (StellarWalletsKit.init) when the Stellar pool's client module loads.
 import "../../chains/stellar/lib/client";
-import { stellarExtensionModules } from "../../chains/shared/stellar-wallet";
+import { stellarFee } from "../../chains/shared/stellar-fee";
+import { kitNetwork, stellarExtensionModules } from "../../chains/shared/stellar-wallet";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount } from "./types";
 
@@ -31,7 +32,7 @@ export async function submitStellar(horizon: string, signedXdr: string): Promise
 export async function buildStellarSelfSend(target: ProofTarget, net: ProofNet): Promise<string> {
   const stellar = stellarNet(net);
   const account = new Account(target.wallet, await sequence(stellar.horizon, target.wallet));
-  return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: stellar.passphrase })
+  return new TransactionBuilder(account, { fee: stellarFee(), networkPassphrase: stellar.passphrase })
     .addOperation(Operation.payment({ destination: target.wallet, asset: Asset.native(), amount: target.amount }))
     .setTimeout(TX_TIMEOUT_SECS)
     .build()
@@ -43,11 +44,16 @@ export function stellarNet(net: ProofNet): NonNullable<ProofNet["stellar"]> {
   return net.stellar;
 }
 
+/** The kit's own limit for "is this wallet here?". */
+const ANSWER_MS = 1000;
+
 /** The Stellar extensions this browser has (Varial, xBull, ...), one button each. They answer only when
  *  asked (no page global), so this is async. */
-export async function stellarProofWallets(): Promise<ProofWallet[]> {
-  const mods = stellarExtensionModules();
-  const there = await Promise.all(mods.map((m) => m.isAvailable().catch(() => false)));
+export async function stellarProofWallets(net: ProofNet): Promise<ProofWallet[]> {
+  const mods = stellarExtensionModules(kitNetwork(stellarNet(net).passphrase));
+  // A missing MetaMask answers only after 2 s; the others must not wait for it.
+  const late = new Promise<boolean>((ok) => setTimeout(() => ok(false), ANSWER_MS));
+  const there = await Promise.all(mods.map((m) => Promise.race([m.isAvailable().catch(() => false), late])));
   return mods.filter((_, i) => there[i]).map((m) => ({ id: m.productId, name: m.productName, icon: m.productIcon }));
 }
 
@@ -55,7 +61,7 @@ export async function stellarProofWallets(): Promise<ProofWallet[]> {
  *  itself; we submit. The kit's own window (STELLAR_KIT_WALLET) is the fallback when none was found. */
 export async function sendStellarProof(walletId: string, target: ProofTarget, net: ProofNet): Promise<string> {
   const stellar = stellarNet(net);
-  const ext = stellarExtensionModules().find((m) => m.productId === walletId);
+  const ext = stellarExtensionModules(kitNetwork(stellar.passphrase)).find((m) => m.productId === walletId);
   if (!ext) {
     const { address } = await StellarWalletsKit.authModal();
     if (address !== target.wallet) throw new WrongAccount(target.wallet, address);

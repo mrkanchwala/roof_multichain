@@ -10,6 +10,7 @@ backend/.relay_deposits.json
 # Build artifacts
 node_modules/
 dist/
+dist-keys/
 contracts/target/
 __pycache__/
 *.pyc

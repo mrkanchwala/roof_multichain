@@ -7,6 +7,7 @@
 // kit when the setup differs from the last one. Never assume the kit is still on your network.
 
 import { StellarWalletsKit, Networks } from "@creit.tech/stellar-wallets-kit";
+import { allowedWallets } from "@creit.tech/stellar-wallets-kit/state";
 import { VarialModule, VARIAL_ID } from "@creit.tech/stellar-wallets-kit/modules/varial";
 import { HotWalletModule } from "@creit.tech/stellar-wallets-kit/modules/hotwallet";
 import { AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";
@@ -14,8 +15,11 @@ import { xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
 import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
 import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
 import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
+import { MetaMaskModule } from "@creit.tech/stellar-wallets-kit/modules/metamask";
 import { SITE, WALLET_METADATA } from "../../shell/lib/site";
-import { decodeSignature } from "./poll";
+import { decodeSignature, fromHex } from "./poll";
+import { localWalletFor } from "./local-wallet";
+import { signStellar } from "./stellar-sign";
 
 /** Which kit setup a pool needs. `signMessageOnly`: list only wallets that implement SEP-43 signMessage
  *  (Albedo and Rabet refuse it; HOT is mainnet-only). A pool whose every later action is a signed
@@ -28,18 +32,23 @@ const PASSPHRASE = { public: Networks.PUBLIC, testnet: Networks.TESTNET } as con
 /** The kit network for a pool file's passphrase. Anything but pubnet's passphrase is testnet. */
 export const kitNetwork = (passphrase: string): StellarKitSetup["network"] => (passphrase === Networks.PUBLIC ? "public" : "testnet");
 
+let metamask: MetaMaskModule | null = null;
+/** MetaMask signs for Stellar mainnet only (connect-stellar 0.3.0): on a testnet pool it could connect and never sign, so it
+ *  isn't listed there. One copy for the page: each one opens its own line to the extension. */
+const mainnetOnly = (n: StellarKitSetup["network"]) => (n === "public" ? [(metamask ??= new MetaMaskModule())] : []);
+
 function extensions(s: StellarKitSetup) {
-  const signers = [new VarialModule(), new xBullModule(), new LobstrModule(), new HanaModule()];
+  const signers = [new VarialModule(), ...mainnetOnly(s.network), new xBullModule(), new LobstrModule(), new HanaModule()];
   if (s.signMessageOnly) return s.network === "public" ? [...signers, new HotWalletModule()] : signers;
-  return [new VarialModule(), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule(),
+  return [new VarialModule(), ...mainnetOnly(s.network), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule(),
     new AlbedoModule(), new HotWalletModule()];
 }
 
 /** Browser extensions that sign a Stellar transaction, for a covered wallet's proof send (one button each,
  *  B52 locked: "Send from <extension>"). Fresh instances, so a proof send never touches the kit's
  *  page-wide state (the staking wallet's connection). Albedo is a web popup and HOT is mainnet-only. */
-export function stellarExtensionModules() {
-  return [new VarialModule(), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule()];
+export function stellarExtensionModules(network: StellarKitSetup["network"]) {
+  return [new VarialModule(), ...mainnetOnly(network), new xBullModule(), new LobstrModule(), new RabetModule(), new HanaModule()];
 }
 
 let current: string | null = null;
@@ -86,8 +95,45 @@ export async function connectStellar(s: StellarKitSetup): Promise<string> {
   useKit(s);
   // WalletConnect joins the list on first open; if it fails to load, extensions still work.
   await loadWalletConnect(s).catch(() => {});
+  // Opened again, the kit shows its old list at once but only hears a choice after checking every wallet (up to 1 s): a
+  // quick tap was lost and the page kept "Connecting...". With an empty list there is nothing to tap until it listens.
+  allowedWallets.value = [];
   const { address } = await StellarWalletsKit.authModal();
   return address;
+}
+
+/** What the page calls a connected Stellar wallet: the kit doesn't say which account name it has. */
+export const STELLAR_NAME = "Stellar wallet";
+
+/** The kit's id of the wallet it signs with now; null when none is chosen. */
+export function stellarWalletId(): string | null {
+  try {
+    return StellarWalletsKit.selectedModule.productId;
+  } catch {
+    return null;
+  }
+}
+
+/** The same id when a reload can bring that wallet back: a phone (WalletConnect) session can't. */
+export const stellarIdToRemember = (): string | null => {
+  const id = stellarWalletId();
+  return id === "wallet_connect" ? null : id;
+};
+
+/** Points the kit back at wallet `id`, so a signature is asked of the wallet the page shows. False when `s` has no such wallet. */
+export function useStellarWallet(s: StellarKitSetup, id: string): boolean {
+  useKit(s);
+  try {
+    StellarWalletsKit.setWallet(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** True when the remembered wallet's extension is in this browser; the kit then signs with it. No popup. */
+export async function stellarStillThere(s: StellarKitSetup, id: string): Promise<boolean> {
+  return useStellarWallet(s, id) && (await StellarWalletsKit.selectedModule.isAvailable());
 }
 
 export function disconnectStellar(): void {
@@ -97,13 +143,14 @@ export function disconnectStellar(): void {
 /** The wallet signs a transaction envelope (XDR, base64) for `s`'s network. */
 export async function stellarSignTransaction(s: StellarKitSetup, xdr: string, address: string): Promise<string> {
   useKit(s);
-  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, { networkPassphrase: PASSPHRASE[s.network], address });
-  return signedTxXdr;
+  return signStellar(xdr, PASSPHRASE[s.network], address);
 }
 
 /** SEP-43 signMessage. Returns the 64-byte Ed25519 signature. Wallets answer in base64 (the standard)
  *  or hex; anything that is not 64 bytes is refused here rather than sent on. */
 export async function stellarSignMessage(s: StellarKitSetup, message: string, address: string): Promise<Uint8Array> {
+  const local = localWalletFor(address);
+  if (local) return fromHex(await local.signMessage(new TextEncoder().encode(message)));
   useKit(s);
   const { signedMessage } = await StellarWalletsKit.signMessage(message, { networkPassphrase: PASSPHRASE[s.network], address });
   const sig = decodeSignature(signedMessage);

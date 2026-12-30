@@ -26,8 +26,8 @@ export function sendProof(walletId: string, target: ProofTarget, net: ProofNet):
 
 /** The same list once extensions that answer only when asked have answered (Stellar: Varial and the others
  *  set no page global). Never shorter than the quick list. */
-export async function proofWalletsSettled(chain: ProofChain): Promise<ProofWallet[]> {
+export async function proofWalletsSettled(chain: ProofChain, net: ProofNet): Promise<ProofWallet[]> {
   if (chain !== "stellar") return proofWallets(chain);
-  const found = await stellarProofWallets().catch(() => [] as ProofWallet[]);
+  const found = await stellarProofWallets(net).catch(() => [] as ProofWallet[]);
   return found.length ? found : proofWallets(chain);
 }

@@ -1,0 +1,73 @@
+# Quick stake (B66): every number the flow uses. Pool rules (min, max, 90 days) are read from the pool.
+
+[page]
+path = "/stake"
+mask_chars = 3
+clipboard_clear_secs = 60
+
+[fees]
+# Fee money sent along to the new staking wallet, for its stake, its withdrawal and a claim. Unused stays the user's.
+# Solana: stake record + USDC account rent + fees; a bridged stake also pays rent for Circle's message (~0.003 SOL).
+solana_sol = "0.02"
+# Stellar: 1 XLM base reserve + 0.5 per trustline, the rest is fees.
+stellar_xlm = "5"
+# Ethereum: gas for approve + bridge + receiving a withdrawal, at the live price times this margin.
+evm_gas = 700000
+evm_margin_pct = 200
+# Kept back in the wallet that pays, for its own fee on the send.
+# Solana: rent for the new wallet's USDC account (~0.00204), this wallet's own rent minimum (~0.0009), fees.
+keep_solana_sol = "0.004"
+keep_stellar_xlm = "0.1"
+# Ethereum: the ETH send and the USDC send. Opening a new wallet took 204,600 + 151,779 gas on Sepolia (28 Dec 2026).
+evm_send_gas = 450000
+
+# The funding send's own compute limit and price (micro-lamports per unit): it lands on a busy network, and a wallet
+# that finds them set adds none of its own.
+solana_unit_limit = 100000
+solana_unit_price = 20000
+
+[cover]
+# After the stake: ask the server this often whether it sees who funded the wallet (needs a final block).
+poll_secs = 6
+tries = 20
+# A wallet counts for thefts this many days after it is added (backend registry.py COOLING_OFF_SECONDS).
+starts_after_days = 7
+
+[funding]
+poll_secs = 3
+tries = 60
+
+# A Solana send older than this can no longer land, so only then may it be sent again.
+resend_after_secs = 150
+
+# The network looks a few seconds behind (retry.ts): ask again this often before saying it failed.
+[lag]
+poll_secs = 3
+tries = 6
+
+[start]
+# The balance, the pool's limits and the bridge fee are read again this often while the page needs them.
+poll_secs = 10
+
+# The page that holds the 12 words and signs, at its own address (src/keys). `parent`: the only page that may use it.
+# A test build sets ROOF_KEYS_URL and ROOF_KEYS_PARENT instead.
+[keys]
+url = "https://keys.roof.money"
+parent = "https://roof.money"
+# A signature needs nobody's approval there, so silence means the page didn't load.
+answer_secs = 20
+
+# The end of the new wallet's address, typed from the user's own app before any money moves. Wallet apps show at least the
+# last 4 characters in their short form.
+[import]
+min_chars = 4
+
+[save]
+# A wallet app that hasn't answered after this long: say so and offer the button again. A late answer still counts.
+answer_secs = 30
+
+[phone]
+# A Phantom/Solflare round trip that takes longer than this starts again.
+# Back on the page without an answer from the wallet: wait this long, then offer the button again.
+return_wait_secs = 4
+link_minutes = 10

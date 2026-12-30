@@ -8,6 +8,8 @@
 // Mirrors the Python that proved each path live on testnet: scripts/e2e/groups_b.py (EVM burn),
 // solana_cctp.burn_with_hook (Solana burn), e2e_lib.EvmOwner / SolanaOwner (owner signatures).
 
+import { homeDetail } from "../../../shell/lib/homeDetail";
+import type { HomeDetail } from "../../../shell/lib/homeDetail";
 import { StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import {
   AccountRole,
@@ -35,8 +37,11 @@ import {
 import type { Address as SolAddress, SignatureBytes, Transaction } from "@solana/kit";
 
 import { pollJson, postJson } from "../../../shell/lib/http";
+import { finishing, sentHome } from "../../../shell/lib/pendingHome";
 import { burnForStake, CCTP_FAST_FEE_BPS, maxFeeFor } from "../../shared/cctp-amount";
-import { evmBurn, evmReceive, evmUsdcBalance as sharedEvmUsdcBalance } from "../../shared/evm-cctp";
+import { depositWait, LATE } from "../../../shell/lib/depositWait";
+import type { MintReply } from "../../../shell/lib/depositWait";
+import { evmBurn, evmReceive, evmReceived, messageNonce, evmUsdcBalance as sharedEvmUsdcBalance, needEthToReceive } from "../../shared/evm-cctp";
 import type { EvmNet } from "../../shared/evm-cctp";
 import { confirmSolana } from "../../shared/solana-confirm";
 import { SYSTEM_PROGRAM_ID } from "../../shared/solana-ids";
@@ -89,7 +94,7 @@ export { burnForStake, CCTP_FAST_FEE_BPS };
 // --- EVM burn (Ethereum -> Stellar) -----------------------------------------------------------------
 
 // This pool's Ethereum side, from its own pool file (A1: the shared code never picks a network itself).
-const EVM_NET: EvmNet = { chainId: EVM_CHAIN_ID, rpcs: EVM_RPC_URLS, usdc: EVM_USDC,
+export const EVM_NET: EvmNet = { chainId: EVM_CHAIN_ID, rpcs: EVM_RPC_URLS, usdc: EVM_USDC,
   tokenMessenger: EVM_TOKEN_MESSENGER_V2, messageTransmitter: EVM_MESSAGE_TRANSMITTER_V2 };
 const evmSender = (client: AppClient) => ({ address: client.address ?? "", request: client.evmRequest });
 
@@ -225,15 +230,17 @@ export async function finishOnStellar(
   mode: Mode, kind: "evm" | "solana", burnTx: string, onWait?: (msg: string) => void, signal?: AbortSignal,
 ): Promise<string> {
   const deadline = Date.now() + 35 * 60_000;
+  let last: MintReply | null = null;
   while (Date.now() < deadline) {
     if (signal?.aborted) throw new Error("Stopped.");
-    const r = await pollJson<{ status: string; account?: string; circle_status?: string }>("/relay/mint", {
+    const r = await pollJson<MintReply & { account?: string }>("/relay/mint", {
       adapter: mode, source_domain: kind === "evm" ? CCTP_DOMAIN.evm : CCTP_DOMAIN.solana, burn_tx: burnTx });
     if (r?.status === "done" && r.account) return r.account;
-    onWait?.("Waiting for Circle to confirm (usually under a minute)...");
+    last = r ?? last;
+    onWait?.(depositWait(r));
     await new Promise((res) => setTimeout(res, 15_000));
   }
-  throw new Error("Circle's bridge is taking longer than usual. Your money is safe and will arrive on its own. Check back in a few minutes and don't send it again.");
+  throw new Error(last?.attested ? LATE.pool : LATE.circle);
 }
 
 export type RelayAction =
@@ -261,13 +268,13 @@ async function checkSolanaSignature(owner: string, payload: Uint8Array, signatur
  *  wallet signs the 32-byte auth payload, the relayer sends it. */
 export async function relayAction(
   client: AppClient, account: string, action: RelayAction, extra: { claim_id?: string; amount?: string } = {},
+  around: (send: () => Promise<string>) => Promise<string> = (send) => send(),
 ): Promise<string> {
   const p = await postJson<{ id: string; payload: string }>("/relay/prepare", { action, account, ...extra });
   const payload = unhex(p.payload);
   const signature = await client.signMessage(payload);
   if (client.kind === "solana" && client.address) await checkSolanaSignature(client.address, payload, signature);
-  const r = await postJson<{ tx_hash: string }>("/relay/submit", { id: p.id, signature });
-  return r.tx_hash;
+  return around(async () => (await postJson<{ tx_hash: string }>("/relay/submit", { id: p.id, signature })).tx_hash);
 }
 
 /** `mature_backing` needs no signature at all; the relayer just pays the fee. */
@@ -297,12 +304,18 @@ export type HomeAction =
 const HEADER_LEN = 148; // CCTP v2 message header; the burn body follows
 const DISC_RECEIVE = Uint8Array.from([38, 144, 127, 225, 31, 225, 238, 25]);
 
+type HomeMessage = { message: string; attestation: string; destination_domain: number };
+
+async function homeMessage(stellarTx: string): Promise<HomeMessage | null> {
+  const r = await pollJson<{ status: string } & Partial<HomeMessage>>("/relay/home", { tx_hash: stellarTx });
+  return r?.status === "ready" && r.message && r.attestation ? (r as HomeMessage) : null;
+}
+
 async function waitHomeMessage(stellarTx: string, onWait?: (msg: string) => void) {
   const deadline = Date.now() + 20 * 60_000;
   while (Date.now() < deadline) {
-    const r = await pollJson<{ status: string; message?: string; attestation?: string; destination_domain?: number }>(
-      "/relay/home", { tx_hash: stellarTx });
-    if (r?.status === "ready" && r.message && r.attestation) return r as { message: string; attestation: string; destination_domain: number };
+    const m = await homeMessage(stellarTx);
+    if (m) return m;
     onWait?.("Waiting for Circle to confirm the transfer home (a few minutes). Then one last signature.");
     await new Promise((res) => setTimeout(res, 10_000));
   }
@@ -332,13 +345,17 @@ async function solSendAndConfirm(
   });
 }
 
+async function solanaReceived(messageHex: string): Promise<boolean> {
+  const usedNonce = await pda(["used_nonce", unhex(messageNonce(messageHex))], MT);
+  return !!(await solRpc.getAccountInfo(usedNonce, { encoding: "base64" }).send()).value;
+}
+
 async function solanaReceive(client: AppClient, messageHex: string, attestationHex: string): Promise<string> {
   if (!client.address) throw new Error("Connect a Solana wallet first.");
   const payer = solAddress(client.address);
   const message = unhex(messageHex);
   const attestation = unhex(attestationHex);
   const sourceDomain = new DataView(message.buffer, message.byteOffset).getUint32(4, false);
-  const nonce = message.slice(12, 44);
   const body = message.slice(HEADER_LEN);
   const burnToken = body.slice(4, 36);
   const recipientTokenAccount = solAddress(getAddressDecoder().decode(body.slice(36, 68)));
@@ -368,9 +385,8 @@ async function solanaReceive(client: AppClient, messageHex: string, attestationH
     });
   }
 
-  const usedNonce = await pda(["used_nonce", nonce], MT);
-  const existing = await solRpc.getAccountInfo(usedNonce, { encoding: "base64" }).send();
-  if (existing.value) return "Done. Your USDC was already delivered to your wallet.";
+  const usedNonce = await pda(["used_nonce", unhex(messageNonce(messageHex))], MT);
+  if (await solanaReceived(messageHex)) return "Done. Your USDC was already delivered to your wallet.";
 
   const tm = await pda(["token_messenger"], TMM);
   const tmInfo = await solRpc.getAccountInfo(tm, { encoding: "base64" }).send();
@@ -422,10 +438,25 @@ async function solanaReceive(client: AppClient, messageHex: string, attestationH
   });
 }
 
-/** Finish a Stellar -> home transfer in the connected wallet (it pays the gas). */
-export async function finishHome(client: AppClient, stellarTx: string, onWait?: (msg: string) => void): Promise<string> {
+/** Whether a transfer home is in the owner's wallet; null while Circle hasn't confirmed it. */
+export async function homeArrived(stellarTx: string): Promise<boolean | null> {
+  const m = await homeMessage(stellarTx);
+  if (!m) return null;
+  return m.destination_domain === CCTP_DOMAIN.evm ? evmReceived(EVM_NET, m.message) : solanaReceived(m.message);
+}
+
+/** How much one transfer home brings, and what receiving it costs the connected wallet. */
+export const homeAbout = async (client: AppClient, stellarTx: string): Promise<HomeDetail> =>
+  homeDetail(EVM_NET, client.kind ?? "evm", client.address ?? "", (await homeMessage(stellarTx))?.message ?? null);
+
+/** Finish a Stellar -> home transfer in the connected wallet (it pays the gas). `label`: which signature this is, when
+ *  the user already gave one in the same go. */
+export const finishHome = (client: AppClient, stellarTx: string, onWait?: (msg: string) => void, label = ""): Promise<string> =>
+  finishing("stellar", client.address ?? "", stellarTx, () => receiveHome(client, stellarTx, onWait, label));
+
+async function receiveHome(client: AppClient, stellarTx: string, onWait: ((msg: string) => void) | undefined, label: string): Promise<string> {
   const m = await waitHomeMessage(stellarTx, onWait);
-  onWait?.("Signature 2 of 2: approve receiving the USDC in your wallet (it pays a small network fee).");
+  onWait?.(`${label}Approve receiving the USDC in your wallet (it pays the network fee).`);
   if (m.destination_domain === CCTP_DOMAIN.evm) {
     if (client.kind !== "evm") throw new Error("Connect the Ethereum wallet this money belongs to.");
     return evmReceive(EVM_NET, evmSender(client), m.message, m.attestation);
@@ -439,8 +470,10 @@ export async function relayHomeAction(
   client: AppClient, account: string, action: HomeAction, extra: { claim_id?: string; amount?: string } = {},
   onWait?: (msg: string) => void,
 ): Promise<string> {
+  if (client.kind === "evm" && client.address) await needEthToReceive(EVM_NET, client.address);
   // Say up front how many signatures this takes (founder 18 Dec): the request, then the receive at home.
   onWait?.("Signature 1 of 2: sign the request in your wallet.");
-  const stellarTx = await relayAction(client, account, action, extra);
-  return finishHome(client, stellarTx, onWait);
+  const around = await sentHome({ pool: "stellar", address: client.address ?? "", api: "" });
+  const stellarTx = await relayAction(client, account, action, extra, around);
+  return finishHome(client, stellarTx, onWait, "Signature 2 of 2: ");
 }

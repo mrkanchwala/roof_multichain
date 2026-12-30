@@ -13,10 +13,10 @@ walletconnect_project_id = "6e490c449b8bb9174ea5e04bc167f089"
 # Locked positioning lines (2026-11-16). tagline also feeds the wallet-connect description.
 [hero]
 headline = "Stake once."
-accent = "Crypto stolen? Code pays up to 15x."
+accent = "Crypto stolen? ROOF pays up to 15x automatically."
 # The ceiling the copy names (canonical blurb, founder 5 Nov: every pitch says "up to 15x").
 max_multiple = "15x"
-tagline = "Protect and earn."
+tagline = "Protect & earn"
 
 # Public scan bar (M34, B47 item 8), on the last screen of /real-or-fake since B64 (founder 23 Dec).
 # One box, the tx hash; the backend reads the chain and finds the wallet that lost. No stake button.
@@ -60,6 +60,22 @@ cover_after = "7 days"
 max_covered = "3"
 max_claim_txs = "20"
 proof_window = "30 minutes"
+
+[ethereum]
+# Gas to receive one transfer home, asked for before the money leaves the pool. The dearest of three on Sepolia used
+# 359k (28 Dec 2026).
+receive_gas = 400000
+
+[stellar]
+# The most one transaction may pay to be included, in stroops (0.1 XLM). Stellar charges only the going price. At the
+# 100 minimum a busy network leaves it out: a stake and a withdrawal stopped on 30 Dec 2026. Same as the server's
+# (backend soroban.py inclusion_fee). Not above keep_stellar_xlm (quickstake settings.toml): the payer must hold it.
+max_fee = 1000000
+# A refused or unseen transaction is sent or looked up again this often, until it has expired.
+poll_secs = 2
+# How long a wallet has to approve one, and how much longer to look when the network doesn't answer.
+valid_secs = 60
+grace_secs = 30
 
 [proof]
 # B52 (14 Dec): the covered wallet's send-to-yourself. The page asks "proven yet?" every `poll_secs`
@@ -182,8 +198,8 @@ telegram_bd = "https://t.me/mtazk"
 # testnet SDK + widget as npm tarballs (`npm install <url>`; roof partner_sandbox/deploy/pack_sdk.sh).
 sandbox_web = "https://sandbox.roof.money/web/"
 api_docs = "https://sandbox.roof.money/web/docs/"
-sdk_kit = "https://sandbox.roof.money/web/sdk/roofmoney-partner-kit-0.1.0.tgz"
-sdk_widget = "https://sandbox.roof.money/web/sdk/roofmoney-partner-widget-0.1.0.tgz"
+sdk_kit = "https://sandbox.roof.money/web/sdk/roofdotmoney-partner-kit-0.1.0.tgz"
+sdk_widget = "https://sandbox.roof.money/web/sdk/roofdotmoney-partner-widget-0.1.0.tgz"
 bd_intake = "https://docs.google.com/forms/d/e/1FAIpQLSefYrJjgxzJrHJe59U7BFottI7KrQMwgiq_txmShbxBBmWk9w/viewform"
 
 [chains]
@@ -199,6 +215,11 @@ default = "stellar"
 # The switcher's words. Solana label = "solana.testnet" (founder 16 Nov: button text only, no banner).
 stellar = "Stellar"
 solana = "solana.testnet"
+
+[chains.names]
+# The pool's name inside a sentence ("Your stake is in the Stellar pool").
+stellar = "Stellar"
+solana = "Solana"
 
 [chains.solana]
 # Which Solana cluster's pool the site serves: picks config/solana.<cluster>.json. Must match the claim API's

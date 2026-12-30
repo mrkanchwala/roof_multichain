@@ -44,7 +44,7 @@ export function ProofBox({ target, net, pool, confirm, onCancel, onSent, resumed
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => {
-      proofWalletsSettled(target.chain).then((found) => {
+      proofWalletsSettled(target.chain, net).then((found) => {
         if (live) setWallets(byRegistry(found, target.chain));
       }).catch(() => undefined);
     }, 600);

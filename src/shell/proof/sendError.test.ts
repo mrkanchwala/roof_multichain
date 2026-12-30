@@ -6,6 +6,7 @@ import { WrongAccount } from "./types";
 describe("sendFailureText", () => {
   it("names the common reasons", () => {
     expect(sendFailureText(new Error("User rejected the request."))).toBe(SEND_FAILED.cancelled);
+    expect(sendFailureText({ code: 4001, message: "User rejected the request." })).toBe(SEND_FAILED.cancelled); // Stellar kit
     expect(sendFailureText(new Error("Transaction simulation failed: insufficient lamports"))).toBe(SEND_FAILED.noFunds);
     expect(sendFailureText(new Error("Attempt to debit an account but found no record of a prior credit."))).toBe(SEND_FAILED.noFunds);
     expect(sendFailureText(new Error("x", { cause: "only ROOF pool transactions are relayed" }))).toBe(SEND_FAILED.refused);

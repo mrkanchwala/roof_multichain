@@ -15,6 +15,8 @@ export interface ChainAdapter {
   Badge: ComponentType;
   /** One component per dapp tab. */
   panels: Record<PoolTab, ComponentType>;
+  /** Money on its way home that needs one more signature, or nothing. */
+  Unfinished: ComponentType;
   /** Where this pool's covered-wallet proof goes (B52): its claim API and each chain's network. */
   proof: { apiBase: string; net: ProofNet };
 }
