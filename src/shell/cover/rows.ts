@@ -105,13 +105,16 @@ const nowSecs = () => Math.floor(Date.now() / 1000);
 /** When a wallet the server just answered "covered" was added. "existing" = earlier, on a day we don't know. */
 export const addedAt = (method?: string | null, nowS = nowSecs()): number | null => (method === "existing" ? null : nowS);
 
+/** Our own words for a refusal, never the server's. */
+const refusal = (res: BatchRowResult): string => T.cover.refused[res.error_type ?? ""] ?? T.cover.refused.other;
+
 export function applyBatch(rows: Row[], results: BatchRowResult[]): Row[] {
   return rows.map((r) => {
     if (r.status !== "awaiting_approval") return r;
     const res = results.find((x) => same(x.wallet, r.wallet));
     if (!res) return { ...r, status: "not_added" };
     if (res.status === "covered") return { ...r, status: "covered", method: res.method ?? null, coveredAt: addedAt(res.method) };
-    if (res.status === "error") return { ...r, status: "error", error: res.detail ?? "Couldn't add this wallet." };
+    if (res.status === "error") return { ...r, status: "error", error: refusal(res) };
     return {
       ...r, status: "needs_proof", code: res.code ?? null, asset: res.asset ?? null, amount: res.amount ?? null,
       expiresAt: res.expires_at ?? null,

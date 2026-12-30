@@ -91,20 +91,39 @@ export async function evmBurn(net: EvmNet, sender: EvmSender, b: EvmBurn, onStep
 
 const ETH_DECIMALS = 18;
 
+/** The most ETH receiving one transfer may cost right now, and what the wallet has; null when it can't be read. */
+export async function ethToReceive(net: EvmNet, owner: string): Promise<{ need: bigint; has: bigint } | null> {
+  const c = evmClientFor(net);
+  const read = await Promise.all([c.getBalance({ address: owner as Hex }), c.estimateFeesPerGas()]).catch(() => null);
+  return read && { has: read[0], need: read[1].maxFeePerGas * BigInt(SITE.ethereum.receive_gas) };
+}
+
 /** Stops a transfer home BEFORE the money leaves the pool when the wallet can't pay to receive it (B66, 28 Dec: a
  *  wallet ran out of ETH and its payouts left the pool without arriving). A failed read never blocks: the wallet
  *  still checks its own fee. */
 export async function needEthToReceive(net: EvmNet, owner: string): Promise<void> {
-  const c = evmClientFor(net);
-  const read = await Promise.all([c.getBalance({ address: owner as Hex }), c.estimateFeesPerGas()]).catch(() => null);
-  if (!read) return;
-  const need = read[1].maxFeePerGas * BigInt(SITE.ethereum.receive_gas);
-  if (read[0] >= need) return;
-  throw new Error(`Your wallet needs about ${feeText(need, ETH_DECIMALS)} ETH for the network fee to receive this. Nothing was sent. Add ETH to ${owner} on Ethereum, then try again.`);
+  const eth = await ethToReceive(net, owner);
+  if (!eth || eth.has >= eth.need) return;
+  throw new Error(`Your wallet needs about ${feeText(eth.need, ETH_DECIMALS)} ETH for the network fee to receive this. Nothing was sent. Add ETH to ${owner} on Ethereum, then try again.`);
 }
 
 /** Circle's id of one transfer, from its v2 message header: each can be received once. */
 export const messageNonce = (message: string): Hex => `0x${message.replace(/^0x/, "").slice(12 * 2, 44 * 2)}`;
+
+const WORD = 32;
+/** Circle's burn message: the v2 header, then version, token, recipient, amount, sender, fee cap, fee taken. */
+const BODY_AT = 148;
+const AMOUNT_AT = BODY_AT + 4 + 2 * WORD;
+const FEE_AT = AMOUNT_AT + 3 * WORD;
+
+/** USDC (6 decimals on every chain) that arrives from one transfer: the amount less Circle's fee; null = not readable. */
+export function messageUsdc(message: string): bigint | null {
+  const hex = message.replace(/^0x/, "");
+  const word = (at: number) => hex.slice(at * 2, (at + WORD) * 2);
+  if (!/^[0-9a-f]+$/i.test(hex) || word(FEE_AT).length < WORD * 2) return null;
+  const arrives = BigInt(`0x${word(AMOUNT_AT)}`) - BigInt(`0x${word(FEE_AT)}`);
+  return arrives > 0n ? arrives : null;
+}
 
 /** Whether a transfer home already reached Ethereum. */
 export const evmReceived = async (net: EvmNet, message: string): Promise<boolean> =>

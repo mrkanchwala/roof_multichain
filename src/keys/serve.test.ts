@@ -83,6 +83,18 @@ describe.each(["solana", "evm", "stellar"] as const)("%s", (kind) => {
   });
 });
 
+it("signs the Stellar pool's own sign-ins, which also have sequence 0: a stake can't be covered without one", async () => {
+  const { Account, Memo, Operation, TransactionBuilder } = await import("@stellar/stellar-sdk");
+  const k = await make("stellar");
+  const signIn = (name: string) => new TransactionBuilder(new Account(k.address, "-1"), { fee: "100", networkPassphrase: PASS })
+    .addMemo(Memo.text("ROOF sign-in, moves no funds")).addOperation(Operation.manageData({ name, value: Buffer.alloc(32) })).setTimeout(300).build().toXDR();
+  for (const name of ["roof.money sign-in", "safu_auth"]) {
+    const signed = (await ask("sign", { pool: POOL, address: k.address, sign: toSign("stellar", signIn(name)) })) as string;
+    expect(TransactionBuilder.fromXDR(signed, PASS).signatures).toHaveLength(1);
+  }
+  await expect(ask("sign", { pool: POOL, address: k.address, sign: toSign("stellar", signIn("roof_saved")) })).rejects.toThrow("KEYS_REFUSED");
+});
+
 describe("a wallet kept by the old site", () => {
   const old = async (words: string, address: string) => {
     await vault.moveIn({ pool: POOL, kind: "solana", address, covered: "P", amount6: "1", stage: "staked", backedUp: false, updatedAt: 1 }, words);

@@ -125,11 +125,14 @@ async function futureDate(ledger: unknown): Promise<Date | null> {
   return now !== null && at > now ? ledgerDate(at, now) : null;
 }
 
-/** True when this wallet's stake went to an approved claim: the pool never takes a new stake from it. */
-export async function readStakeUsed(owner: string): Promise<boolean> {
-  if (!isLive()) return false;
-  return (await readStakeRecord(owner))?.claim_approved === true;
+/** What this wallet's stake record says about its past. `used`: its stake went to an approved claim, and the pool never
+ *  takes a new one from it. `before`: it has staked here, also when everything was taken out since. */
+export async function readStakePast(owner: string): Promise<{ used: boolean; before: boolean }> {
+  if (!isLive()) return { used: false, before: false };
+  const record = await readStakeRecord(owner);
+  return { used: record?.claim_approved === true, before: !!record };
 }
+export const readStakeUsed = async (owner: string): Promise<boolean> => (await readStakePast(owner)).used;
 
 /** The live stake: `get_stake` + `get_withdrawable_amount` (lib.rs). */
 export async function readMyStake(_rpc: unknown, owner: string): Promise<MyStake | null> {

@@ -36,11 +36,15 @@ export interface QuickStakeProps {
   /** The pool's own step 1, shown again once the stake is in. */
   own: ReactNode;
   stake: StakeSeen;
+  /** How many wallets the connected wallet's stake covers; null = not known. */
+  covered: number | null;
+  /** The wallet that paid was covered just now: the panel reads its count again. */
+  onCovered: () => void;
 }
 
-export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStakeProps) {
+export function QuickStake({ pool, back, first, pressed, own, stake, covered, onCovered }: QuickStakeProps) {
   const payer = withLink(pool.usePayer(), linked());
-  const q = useQuickStake(pool, payer, back);
+  const q = useQuickStake(pool, payer, back, covered, onCovered);
   const [amount, setAmount] = useState(first);
   const [fresh, setFresh] = useState(pressed);
   const { kept, justStaked, stakeSeen } = q;
@@ -75,7 +79,7 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
     const free = !kept || kept.stage === "made" || settled;
     if (kept && q.uncovered && !mine) return <WorkCard bridged={kept.kind !== pool.native} sent={false} step={T.work.adding} problem={q.problem} onRetry={() => void q.finish(kept)} />;
     if (another && free) return own;
-    if (fresh && free) return start(!q.problem); // a start that failed waits for the user: never again by itself
+    if (fresh && free) return start(!q.failed); // a start that failed waits for the user: never again by itself
     if (kept && !staked) {
       if (kept.stage === "funded") return <WorkCard bridged={kept.kind !== pool.native} sent={!!kept.burnTx} step={q.step} problem={q.problem} onRetry={() => void q.finish(kept)} />;
       if (kept.stage === "made" && !kept.imported) return <ImportCard kept={kept} busy={q.busy} problem={q.problem} onImported={() => void q.imported()} onBack={() => void q.again()} />;
@@ -85,6 +89,12 @@ export function QuickStake({ pool, back, first, pressed, own, stake }: QuickStak
       return (
         <>
           {waiting ? <StakeReadingStep /> : own}
+          {q.notCovered !== null && stake === "there" ? (
+            <div className="step-warn-box" role="alert">
+              {fill(T.cover.failed, { address: shortAddr(kept.covered) })} {q.notCovered}{" "}
+              <button className="step-link inline" disabled={q.busy} onClick={() => void q.finish(kept)}>{T.cover.failed_again}</button>
+            </div>
+          ) : null}
           {settled && kept.imported && q.local ? <div className="step-hint quick-later">{kept.stage === "added" ? `${T.import.done} ` : ""}{fill(T.import.later, { address: shortAddr(kept.address) })}</div> : null}
           {!settled && (q.local || q.unproven) ? (
             <SaveCard kept={kept} unproven={q.unproven} copied={copied} state={save.state} words={<CopyWords kept={kept} onCopied={onCopied} />}

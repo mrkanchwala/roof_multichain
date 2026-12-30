@@ -8,7 +8,7 @@ vi.mock("./http", async (original) => ({
 import * as solana from "../../chains/solana/lib/claimApi";
 import type { AppClient } from "../../chains/solana/lib/client";
 import { POOL } from "../../chains/solana/lib/pool";
-import { afterFailedFiling } from "./claimCheck";
+import { afterFailedFiling, chainOfTx } from "./claimCheck";
 import { ApiError } from "./http";
 import { relayMoveClaimOn } from "../../chains/stellar/lib/crosschain";
 
@@ -44,4 +44,8 @@ test("a failed filing says nothing was filed only when that is certain", () => {
     expect(afterFailedFiling(e)).toMatchObject({ sent: true, next: expect.stringContaining("see whether it was filed") });
   }
   expect(afterFailedFiling(new Error("User rejected"))).toEqual({ sent: false, next: "" });
+});
+
+test("a pasted transaction names its own chain; half a hash names none", () => {
+  expect([`0x${HEX}`, HEX, ` ${SIG} `, HEX.slice(1), "0xab", ""].map(chainOfTx)).toEqual(["evm", "stellar", "solana", null, null, null]);
 });

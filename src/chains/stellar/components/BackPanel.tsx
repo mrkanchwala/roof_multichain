@@ -18,6 +18,7 @@ import type { BackingRead } from "../../../shell/components/BackParts";
 import { T } from "../../../shell/quickstake/hq";
 import { MIN_BRIDGEABLE_RAW } from "../lib/network";
 import { evmBurnToAdapter, finishOnStellar, relayAction, relayHomeAction, relayMature, solanaBurnToAdapter } from "../lib/crosschain";
+import { useWalletPurse } from "../../../shell/quickstake/walletUsdc";
 import { useStaker } from "../lib/useStaker";
 import { useTick } from "../../../shell/lib/useTick";
 
@@ -44,6 +45,8 @@ export function BackPanel() {
   const [read, setRead] = useState<BackingRead>("loading");
   const [pool, setPool] = useState({ totalStaked: 0n, totalStakers: 0 });
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const purse = useWalletPurse("stellar", client.kind, client.address, `${refreshKey}:${tick}`);
 
   // Another wallet: forget the last one's backing.
   useEffect(() => {
@@ -106,7 +109,7 @@ export function BackPanel() {
     <div className="panel">
       <div>
         <BackForm connected={!!client.address} amount={amount} setAmount={setAmount} ready={!!client.address && Number(amount) > 0} running={backAction.isRunning}
-          busyLabel="Backing..." onBack={() => backAction.dispatch()} bridged={crossChain}
+          busyLabel="Backing..." onBack={() => backAction.dispatch()} bridged={crossChain} has={purse && purse.usdc6}
           status={<>{progress ? <div className="ramp-disclosure" style={{ marginTop: 8 }}>{progress}</div> : null}<TxStatus action={backAction} /></>} />
 
         <div className="field-group" style={{ marginTop: 20 }}>

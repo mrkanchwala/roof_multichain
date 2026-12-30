@@ -1938,6 +1938,8 @@ body::after {
   margin-top: var(--sp-8);
 }
 .cover-row .s {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   gap: var(--sp-4);

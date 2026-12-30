@@ -105,6 +105,10 @@ async function readMyStakeNow(pool: PoolRecord, staker: string): Promise<MyStake
   return { ...s, yieldOwed: v?.yield_owed ?? s.yield_owed };
 }
 
+/** Has this wallet staked here before, also when everything was taken out since? The record stays. */
+export const stakedHere = async (staker: string): Promise<boolean> =>
+  !!(await readAccount<StakeRecord>("StakeRecord", await stakeAddress(staker)));
+
 export type MyBacking = BackerRecord & {
   yieldOwed: bigint;
   /** What "Collect" pays now from an open withdrawal (the day's drip). */

@@ -32,11 +32,12 @@ export type QuickText = {
   back: Lines<"button" | "first" | "why">;
   save: Lines<"step" | "left" | "switch" | "button" | "wrong" | "got" | "sign" | "sign_button" | "waiting" | "silent" | "refused" | "again" | "after" | "done">;
   prove: Lines<"message">;
-  cover: Lines<"address" | "add" | "approve" | "auto" | "added" | "another">;
+  cover: Lines<"address" | "add" | "approve" | "auto" | "added" | "another" | "failed" | "failed_again"> & { refused: Record<string, string> };
   withdraw: Lines<"button" | "all" | "yield_only" | "max" | "over" | "done" | "ends">;
   guide: Lines<"connect" | "stake" | "approve" | "wait" | "save" | "first" | "another" | "prove">;
   claim: Lines<"used" | "ended" | "waiting" | "waiting_open" | "need_wallet" | "need_stake" | "list">;
-  backing: Lines<"connect" | "title" | "none" | "reading" | "failed" | "what" | "wait" | "counting" | "waiting" | "count" | "request" | "daily" | "notice" | "requested" | "collect" | "cancel" | "bridge">;
+  backing: Lines<"connect" | "title" | "none" | "reading" | "failed" | "what" | "wait" | "counting" | "waiting" | "count" | "request" | "daily" | "notice" | "requested" | "collect" | "cancel" | "bridge" | "short">;
+  home: Lines<"waiting" | "waiting_plain" | "button" | "running" | "cost" | "cost_small" | "low" | "done" | "done_plain">;
   errors: Record<string, string>;
 };
 

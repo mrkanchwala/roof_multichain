@@ -6,6 +6,8 @@
 import { POOL } from "../pool";
 import { fetchAccount } from "../program";
 import { pollJson } from "../../../../shell/lib/http";
+import { homeDetail } from "../../../../shell/lib/homeDetail";
+import type { HomeDetail } from "../../../../shell/lib/homeDetail";
 import { finishing, sentHome } from "../../../../shell/lib/pendingHome";
 import { evmReceive, evmReceived, messageNonce, needEthToReceive } from "../../../shared/evm-cctp";
 import type { EvmSender } from "../../../shared/evm-cctp";
@@ -62,6 +64,15 @@ async function waitHomeMessage(homeTx: string, onWait?: (m: string) => void): Pr
 /** Signatures the trip home takes after the money is out of the pool: send home, then receive at home. */
 export const HOME_SIGNATURES = 2;
 export const signatureOf = (n: number, total: number): string => `Signature ${n} of ${total}`;
+/** The receive's step text; a number only when the user gives more than one signature. */
+const receiveStep = (n: number, total: number, what: string): string =>
+  total > 1 ? `${signatureOf(n, total)}: approve ${what}` : `Approve ${what}`;
+
+/** How much one transfer home brings, and what receiving it costs the owner's wallet. */
+export const homeAbout = async (sender: HomeSender, homeTx: string): Promise<HomeDetail> => {
+  const message = (await homeMessage(homeTx))?.message ?? null;
+  return "evm" in sender ? homeDetail(EVM_NET, "evm", sender.evm.address, message) : homeDetail(EVM_NET, "stellar", sender.stellar.address, message);
+};
 
 /** Finish a Solana -> home transfer: the owner's wallet receives it on its own chain.
  *  `n` / `total`: which signature the receive is, for the step label. */
@@ -72,11 +83,11 @@ async function receiveHome(sender: HomeSender, homeTx: string, onWait: ((m: stri
   const m = await waitHomeMessage(homeTx, onWait);
   if (m.destination_domain === DOMAIN.stellar) {
     if (!("stellar" in sender)) throw new Error("Connect the Stellar wallet this money belongs to.");
-    onWait?.(`${signatureOf(n, total)}: approve receiving the USDC on Stellar (your wallet pays a small XLM fee).`);
+    onWait?.(receiveStep(n, total, "receiving the USDC on Stellar (your wallet pays a small XLM fee)."));
     return receiveOnStellar(sender.stellar, m.message, m.attestation);
   }
   if (!("evm" in sender)) throw new Error("Connect the Ethereum wallet this money belongs to.");
-  onWait?.(`${signatureOf(n, total)}: approve receiving the USDC on Ethereum (your wallet pays a small ETH fee).`);
+  onWait?.(receiveStep(n, total, "receiving the USDC on Ethereum (your wallet pays the ETH fee)."));
   return evmReceive(EVM_NET, sender.evm, m.message, m.attestation);
 }
 

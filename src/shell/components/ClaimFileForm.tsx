@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { afterFailedFiling } from "../lib/claimCheck";
+import { afterFailedFiling, chainOfTx } from "../lib/claimCheck";
 import type { CheckClaimResult, ClaimEntry } from "../lib/claimCheck";
 import { LINKS } from "../lib/links";
 import { fill, T } from "../quickstake/hq";
@@ -66,6 +66,13 @@ export function ClaimFileForm({ connected, staker, stake, notice, max, chains, p
   }
   const setRow = (i: number, patch: Partial<ClaimEntry>) =>
     editRows((cur) => cur.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  /** A pasted transaction picks its own chain; the user can still change it. */
+  function setHash(i: number, txHash: string) {
+    const kind = chainOfTx(txHash);
+    const chain = kind && chains?.find((c) => (kind === "evm" ? c.id !== "solana" && c.id !== "stellar" : c.id === kind))?.id;
+    setRow(i, chain ? { txHash, chain } : { txHash });
+  }
 
   async function runCheck() {
     if (!staker) return;
@@ -161,7 +168,7 @@ export function ClaimFileForm({ connected, staker, stake, notice, max, chains, p
             </div>
           ) : null}
           <div className="field-input">
-            <input placeholder={placeholder} value={r.txHash} onChange={(e) => setRow(i, { txHash: e.target.value })} aria-label={`Theft transaction ${i + 1}`} />
+            <input placeholder={placeholder} value={r.txHash} onChange={(e) => setHash(i, e.target.value)} aria-label={`Theft transaction ${i + 1}`} />
           </div>
         </div>
       ))}

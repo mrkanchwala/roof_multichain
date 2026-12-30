@@ -8,7 +8,7 @@ import { PROOF_NET } from "../lib/proofNet";
 import { coverAdapters, passFromStake } from "../lib/claimApi";
 import { newStakeSecret } from "../lib/stakePass";
 import { num, POOL, setting } from "../lib/pool";
-import { fmtDuration, fmtUsdc, parseUsdc, readCoveredCount, readMyClaim, readMyStake, refreshSoon, settle, stakeBounds, tierRatios, timeGateSecs, withdrawCheck } from "../lib/reads";
+import { fmtDuration, fmtUsdc, parseUsdc, readCoveredCount, readMyClaim, readMyStake, stakedHere, refreshSoon, settle, stakeBounds, tierRatios, timeGateSecs, withdrawCheck } from "../lib/reads";
 import type { MyStake } from "../lib/reads";
 import { usePool } from "../lib/usePool";
 import { toFriendlyError } from "../lib/friendly-error";
@@ -48,6 +48,8 @@ export function StakePanel() {
   const [stakeRead, setStakeRead] = useState(false);
   /** The first read failed: said, never shown as "no stake". */
   const [readFailed, setReadFailed] = useState(false);
+  /** This wallet has staked here: it is a staking wallet, whatever it covers. Known once `stakeRead` is. */
+  const [stakedBefore, setStakedBefore] = useState(false);
   const [claimWaits, setClaimWaits] = useState(false);
   const openTab = useOpenTab();
   // The program's own count (any browser); null = still checking or the read failed, which never shows green.
@@ -64,6 +66,7 @@ export function StakePanel() {
   useEffect(() => {
     setMyStake(null);
     setStakeRead(false);
+    setStakedBefore(false);
     setReadFailed(false);
     setClaimWaits(false);
     setManageOpen(false);
@@ -74,9 +77,11 @@ export function StakePanel() {
     (async () => {
       if (!pool || !staker) return;
       const s = await settle(readMyStake(pool, staker));
+      const past = s.ok && !s.value ? await settle(stakedHere(staker)) : { ok: s.ok, value: true };
       if (cancelled) return;
-      setReadFailed(!s.ok);
-      if (!s.ok) return;
+      setReadFailed(!s.ok || !past.ok);
+      if (!s.ok || !past.ok) return;
+      setStakedBefore(past.value);
       setMyStake(s.value);
       setStakeRead(true);
       const c = await settle(readMyClaim(s.value));
@@ -95,8 +100,8 @@ export function StakePanel() {
   // B66: a first stake goes through quick stake, which makes the staking wallet. Wait for the count: a returning
   // staking wallet must never be sent to make another one.
   const quickStep = useQuickStep();
-  const quick = makesNewWallet(client.walletName, coveredCount);
-  const known = !client.address || coveredCount !== null;
+  const quick = makesNewWallet(client.walletName, coveredCount, stakedBefore);
+  const known = !client.address || (coveredCount !== null && stakeRead);
   const failed = !!staker && (stakeRead ? countFailed && !myStake : readFailed || (poolDown && !pool));
   const elsewhere = useStakeElsewhere("solana", POOL.apiBase,
     client.kind && client.address && client.walletName !== LOCAL_NAME && stakeRead && !myStake && coveredCount === 0 ? { kind: client.kind, address: client.address } : null);
@@ -201,7 +206,7 @@ export function StakePanel() {
                 {blocked ? `${blocked} ` : ""}{fill(T.withdraw.ends, { gate: pool ? fmtDuration(timeGateSecs(pool, null)) : "" })}
               </div>
             </StakeManageStep>
-          ), failed ? "failed" : myStake ? "there" : settling || (client.address && !stakeRead) ? "reading" : "none")}
+          ), failed ? "failed" : myStake ? "there" : settling || (client.address && !stakeRead) ? "reading" : "none", coveredCount, done)}
         />
         {/* Outside the stake's box: that closes as soon as the pool has paid out, and a signature may still be due. */}
         {home && step && (withdrawAction.isRunning || takeYieldAction.isRunning) ? <div className="step-warn-box" role="status">{step}</div> : null}

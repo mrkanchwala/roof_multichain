@@ -14,7 +14,7 @@ phone = "Open {wallet}"
 low = "You need {usdc} USDC and {fee} {coin} in this wallet. It has {has_usdc} USDC and {has} {coin}."
 low_bridge = "You need {usdc} USDC (bridge fee included) and {fee} {coin} in this wallet. It has {has_usdc} USDC and {has} {coin}."
 low_fee = "You need {fee} {coin} in this wallet for network fees. It has {has} {coin}."
-taken = "This wallet is already covered. Connect your payout wallet to see your stake."
+taken = "This wallet is already covered, so it can't start a new stake. Connect your payout wallet instead."
 other = "Your stake is in the {pool} pool."
 other_open = "Open it"
 failed = "Couldn't load your stake."
@@ -124,6 +124,22 @@ approve = "Approve in the wallet you connected"
 auto = "Added when you stake"
 added = "{n}/{max} added"
 another = "Another wallet address (optional)"
+failed = "Your stake is in, but {address} isn't covered yet."
+failed_again = "Cover it now"
+
+# Why a wallet wasn't added, by the server's error_type (backend hq/covered_add.toml).
+[cover.refused]
+taken = "Already covered."
+max = "Your stake already covers the most wallets it can."
+wrong_chain = "Wrong chain for this address."
+staker_wallet = "Your payout wallet can't be covered."
+chain_unavailable = "Couldn't check it. Try again."
+wallet_signature = "The signature wasn't accepted."
+no_stake = "Stake first."
+contract_wallet = "Contract addresses can't be covered."
+duplicate = "Already in your list."
+unknown_address = "Not a wallet address."
+other = "Couldn't add this wallet."
 
 [withdraw]
 button = "Withdraw"
@@ -154,6 +170,18 @@ need_wallet = "You need a stake to file a claim. Connect the wallet you staked w
 need_stake = "You need a stake to file a claim. This wallet has none."
 list = "List every transaction from the same theft, up to {max}. One claim per stake."
 
+# USDC on its way home that still needs one signature (UnfinishedHome).
+[home]
+waiting = "{amount} USDC is waiting at Circle's bridge. It's safe. Receive it in your wallet with one signature."
+waiting_plain = "USDC you took out is waiting at Circle's bridge. It's safe. Receive it in your wallet with one signature."
+button = "Receive my USDC"
+running = "Receiving…"
+cost = "Network fee: up to about {fee} ETH."
+cost_small = "Network fee: a little {coin}."
+low = "Your wallet has {has} ETH and the network fee is up to about {fee} ETH. Add ETH first, or your wallet may take the fee in USDC."
+done = "Done. {amount} USDC is in your wallet."
+done_plain = "Done. Your USDC is in your wallet."
+
 # Back the pool: the same words on every pool.
 [backing]
 connect = "Connect your wallet first."
@@ -165,6 +193,7 @@ what = "Backing adds room for claims to be paid and earns a share of the yield. 
 wait = "New backing waits a while before it counts."
 counting = "Counting"
 waiting = "Waiting to count"
+short = "Your wallet has {has} USDC."
 count = "Count it now"
 request = "Request withdrawal"
 daily = "Paid a little each day, over {min} to {max}."

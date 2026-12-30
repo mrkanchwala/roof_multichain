@@ -33,9 +33,9 @@ export function QuickSlot({ adapter, shown }: { adapter: ChainAdapter; shown: bo
 
   const value = useMemo<QuickStep>(() => ({
     open,
-    step: (own, stake) => (loaded ? (
+    step: (own, stake, covered, onCovered) => (loaded ? (
       <loaded.View key={presses} pool={loaded.pool} back={presses ? null : loaded.back} first={amount} pressed={presses > 0}
-        own={own} stake={stake} />
+        own={own} stake={stake} covered={covered} onCovered={onCovered} />
     ) : (
       <>
         {own}

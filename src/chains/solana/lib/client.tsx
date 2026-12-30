@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useActionFor } from "../../../shell/lib/useAction";
+import type { ActionState } from "../../../shell/lib/useAction";
 import {
   canSignIn,
   connectSolanaWallet,
@@ -271,46 +273,7 @@ export function useOwner(client: AppClient): Owner | null {
   return owner;
 }
 
-type ActionState<T> = {
-  isRunning: boolean;
-  isError: boolean;
-  isSuccess: boolean;
-  error: unknown;
-  data: T | null;
-  dispatch: () => void;
-  reset: () => void;
-};
-
-/** Wraps any async function in running/error/success state. */
+/** One button's action, for the wallet connected here (shell/lib/useAction.ts). */
 export function useAction<T = string>(fn: () => Promise<T>): ActionState<T> {
-  const [isRunning, setIsRunning] = useState(false);
-  const [isError, setIsError] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [data, setData] = useState<T | null>(null);
-
-  const reset = useCallback(() => {
-    setIsError(false);
-    setIsSuccess(false);
-    setError(null);
-    setData(null);
-  }, []);
-
-  const dispatch = useCallback(() => {
-    setIsRunning(true);
-    setIsError(false);
-    setIsSuccess(false);
-    fn()
-      .then((result) => {
-        setData(result);
-        setIsSuccess(true);
-      })
-      .catch((err) => {
-        setError(err);
-        setIsError(true);
-      })
-      .finally(() => setIsRunning(false));
-  }, [fn]);
-
-  return { isRunning, isError, isSuccess, error, data, dispatch, reset };
+  return useActionFor(useClient().address, fn);
 }

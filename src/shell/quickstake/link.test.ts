@@ -5,9 +5,12 @@ import { makesNewWallet, noteFor } from "./link";
 
 describe("the way into quick stake", () => {
   it("only a wallet that covers nothing yet makes a new staking wallet", () => {
-    expect(makesNewWallet("Phantom", 0)).toBe(true);
-    expect(makesNewWallet("Phantom", 1)).toBe(false);
-    expect(makesNewWallet(LOCAL_NAME, 0)).toBe(false);
+    expect(makesNewWallet("Phantom", 0, false)).toBe(true);
+    expect(makesNewWallet("Phantom", 1, false)).toBe(false);
+    expect(makesNewWallet(LOCAL_NAME, 0, false)).toBe(false);
+  });
+  it("a payout wallet that took everything out stakes again itself, also when it never covered a wallet", () => {
+    expect(makesNewWallet("Phantom", 0, true)).toBe(false);
   });
 });
 

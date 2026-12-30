@@ -1,16 +1,21 @@
 // Back the pool: the parts and words both pools share. Each pool's BackPanel owns its data and actions.
 import type { ReactNode } from "react";
-import { T } from "../quickstake/hq";
+import { heldText, toUnits, USDC_DECIMALS } from "../quickstake/amounts";
+import { fill, T } from "../quickstake/hq";
 import { Guide } from "./Guide";
 
 export type BackingRead = "loading" | "ok" | "failed";
 
-export function BackForm({ connected, amount, setAmount, ready, running, busyLabel, onBack, status, bridged }: {
+export function BackForm({ connected, amount, setAmount, ready, running, busyLabel, onBack, status, bridged, has }: {
   connected: boolean; amount: string; setAmount: (v: string) => void; ready: boolean; running: boolean; busyLabel: string;
   onBack: () => void; status: ReactNode;
   /** This wallet's USDC comes from another chain. */
   bridged: boolean;
+  /** The wallet's USDC (6 decimals); null = not known, which never blocks. */
+  has: bigint | null;
 }) {
+  const wants = toUnits(amount, USDC_DECIMALS);
+  const short = has !== null && wants !== null && wants > has;
   return (
     <>
       <div className="field-group">
@@ -21,7 +26,8 @@ export function BackForm({ connected, amount, setAmount, ready, running, busyLab
           <span className="unit">USDC</span>
         </div>
       </div>
-      <button className="primary-action" disabled={!ready || running} onClick={onBack}>{running ? busyLabel : T.backing.title}</button>
+      <button className="primary-action" disabled={!ready || short || running} onClick={onBack}>{running ? busyLabel : T.backing.title}</button>
+      {short && !running ? <div className="step-warn-box" role="status">{fill(T.backing.short, { has: heldText(has, USDC_DECIMALS) })}</div> : null}
       {status}
       <div className="step-hint">{T.backing.wait}{bridged ? ` ${T.backing.bridge}` : ""}</div>
     </>

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useAction, useClient, useOwner } from "../lib/client";
 import { back, cancelBackerWithdrawal, claimBackerYield, completeBackerWithdrawal, isHome, matureBacking, requestBackerWithdrawal } from "../lib/cctp/act";
 import type { Owner } from "../lib/cctp/owner";
+import { useWalletPurse } from "../../../shell/quickstake/walletUsdc";
+import { useTick } from "../../../shell/lib/useTick";
 import { HeldHome } from "./HeldHome";
 import { setting } from "../lib/pool";
 import { fmtDuration, fmtUsdc, parseUsdc, readMyBacking, refreshSoon, settle } from "../lib/reads";
@@ -38,6 +40,8 @@ export function BackPanel() {
   const [backing, setBacking] = useState<MyBacking | null>(null);
   // failed = we don't know, which must never read as "no backing".
   const [read, setRead] = useState<BackingRead>("loading");
+
+  const purse = useWalletPurse("solana", client.kind, client.address, `${refreshKey}:${useTick()}`);
 
   // Another wallet: forget the last one's backing.
   useEffect(() => {
@@ -85,7 +89,7 @@ export function BackPanel() {
     <div className="panel">
       <div>
         <BackForm connected={!!client.address} amount={amount} setAmount={setAmount} ready={!!backer && !!units} running={backAction.isRunning}
-          busyLabel={running("Backing...")} onBack={() => backAction.dispatch()} status={<TxStatus action={backAction} />} bridged={home} />
+          busyLabel={running("Backing...")} onBack={() => backAction.dispatch()} status={<TxStatus action={backAction} />} bridged={home} has={purse && purse.usdc6} />
 
         <div className="field-group" style={{ marginTop: 20 }}>
           <div className="field-label">

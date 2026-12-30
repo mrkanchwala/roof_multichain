@@ -56,7 +56,7 @@ async function until(what: () => unknown) {
   while (!what() && Date.now() < deadline) await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
   expect(what(), page()).toBeTruthy();
 }
-const show = (p: QuickPool, first = "", stake: StakeSeen = "there") => act(async () => root.render(<QuickStake pool={p} back={null} first={first} pressed={!!first} own={<b>the pool's step</b>} stake={stake} />));
+const show = (p: QuickPool, first = "", stake: StakeSeen = "there", covered: number | null = null, onCovered: () => void = () => undefined) => act(async () => root.render(<QuickStake pool={p} back={null} first={first} pressed={!!first} own={<b>the pool's step</b>} stake={stake} covered={covered} onCovered={onCovered} />));
 const press = (label: string) => act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
 
 beforeEach(async () => {
@@ -197,6 +197,82 @@ it("right after staking, a network that still says 'no stake' never brings the e
   await until(() => page().includes("the pool's step"));
   await show(p, "", "none"); // withdrawn later: the pool's own form again
   await until(() => page().includes("the pool's step"));
+});
+describe("the stake is in, but the wallet that paid couldn't be covered (30 Dec)", () => {
+  const open = async (addCovered: QuickPool["addCovered"]) => {
+    const words = newWords();
+    const own = await walletFromWords("solana", words);
+    await vault.keep({ pool: "solana", kind: "solana", address: own.address, covered: "PAYER", amount6: "1" }, words);
+    await vault.markImported("solana", own.address);
+    await vault.update("solana", own.address, { stage: "funded" });
+    return pool({ ...as(own), name: LOCAL_NAME }, { native: "solana", isStaked: async () => true, addCovered });
+  };
+  const said = fill(T.cover.failed, { address: shortAddr("PAYER") });
+
+  it("says so with the reason, and one press covers it", async () => {
+    const addCovered = vi.fn(async () => true).mockRejectedValueOnce(new Error("KEYS_REFUSED"));
+    const recount = vi.fn();
+    await show(await open(addCovered), "", "there", 0, recount);
+    await until(() => page().includes(said));
+    expect(page()).toContain(T.errors.KEYS_REFUSED);
+    expect(page()).toContain("the pool's step"); // never looks like a failed stake
+    expect(recount).not.toHaveBeenCalled();
+    await press(T.cover.failed_again);
+    await until(() => !page().includes(said));
+    expect(recount).toHaveBeenCalledTimes(1); // or step 2 still says 0/3 until a reload
+    expect((await vault.kept("solana"))?.stage).toBe("added");
+  });
+  it("covered by hand instead: the warning goes by itself", async () => {
+    const p = await open(vi.fn(async () => true).mockRejectedValueOnce(new Error("down")));
+    await show(p, "", "there", 0);
+    await until(() => page().includes(said));
+    await show(p, "", "there", 1);
+    await until(() => !page().includes(said));
+  });
+  it("another wallet that covers more is connected: nothing runs, and the page never switches back by itself", async () => {
+    const addCovered = vi.fn(async () => { throw new Error("down"); });
+    const adopt = vi.fn();
+    const p = await open(addCovered);
+    let payer = { ...p.usePayer(), adopt } as Payer;
+    p.usePayer = () => payer;
+    await show(p, "", "there", 0);
+    await until(() => page().includes(said));
+    const [adds, adopted] = [addCovered.mock.calls.length, adopt.mock.calls.length];
+    payer = { ...payer, address: "ANOTHER", name: "Phantom" } as Payer;
+    await show(p, "", "there", 2);
+    await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+    expect(addCovered).toHaveBeenCalledTimes(adds);
+    expect(adopt).toHaveBeenCalledTimes(adopted);
+  });
+  it("another tab was busy, then another wallet is connected: the reason and the retry stay", async () => {
+    const p = await open(vi.fn(async () => true));
+    const own = p.usePayer().address!;
+    await vault.update("solana", own, { stage: "staked" });
+    let payer = as({ address: "PAYER" } as LocalWallet);
+    p.usePayer = () => payer;
+    Object.defineProperty(navigator, "locks", { configurable: true, value: { request: async (_: string, __: unknown, job: (l: null) => unknown) => job(null) } });
+    try {
+      await show(p, "", "none");
+      await until(() => page().includes(T.errors.OTHER_TAB));
+      payer = as({ address: "ANOTHER" } as LocalWallet);
+      await show(p, "", "none");
+      expect(page()).toContain(T.errors.OTHER_TAB);
+    } finally {
+      Reflect.deleteProperty(navigator, "locks");
+    }
+  });
+});
+it("a refusal for one wallet isn't shown to the next one, and nothing starts by itself for it", async () => {
+  purse.mockResolvedValue({ usdc6: 50_000_000n, coin: 10n ** 12n, coinNeeded: 1n, fee: 1n });
+  const canAdd = vi.fn(async () => false);
+  const more = { canAdd, bounds: async () => ({ min6: 5_000_000n, max6: 100_000_000n, gateDays: 90 }) };
+  const by = (address: string) => pool({ kind: "solana", address, name: "Phantom" } as unknown as Payer, more);
+  await show(by("PAYER"), "20", "none");
+  await until(() => page().includes(T.start.taken));
+  await show(by("OTHER"), "20", "none");
+  await until(() => !page().includes(T.start.taken));
+  await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+  expect(canAdd).toHaveBeenCalledTimes(1);
 });
 it("another wallet while the last payout wallet isn't saved: says why it comes first, and names both wallets", async () => {
   const words = newWords();

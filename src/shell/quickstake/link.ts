@@ -4,10 +4,10 @@ import { inUsersApp } from "../../keys/protocol";
 import type { Kept } from "../../keys/protocol";
 import { Q } from "./hq";
 
-/** Does a stake from here make a new staking wallet? Not for a wallet that already covers others (it is a staking
- *  wallet coming back), and not for the new wallet itself. */
-export const makesNewWallet = (walletName: string | null, coveredCount: number | null): boolean =>
-  walletName !== LOCAL_NAME && !coveredCount;
+/** Does a stake from here make a new staking wallet? Not for a wallet that covers others or has staked in this pool
+ *  before (it is a staking wallet coming back, also when its cover was never finished), and not for the new wallet itself. */
+export const makesNewWallet = (walletName: string | null, coveredCount: number | null, stakedBefore: boolean): boolean =>
+  walletName !== LOCAL_NAME && !coveredCount && !stakedBefore;
 
 /** /stake (partner links, and the way back from a phone's wallet app) shows the main page with quick stake open. A
  *  wallet made here that isn't finished with opens it too. */

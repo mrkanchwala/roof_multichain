@@ -8,6 +8,8 @@
 // Mirrors the Python that proved each path live on testnet: scripts/e2e/groups_b.py (EVM burn),
 // solana_cctp.burn_with_hook (Solana burn), e2e_lib.EvmOwner / SolanaOwner (owner signatures).
 
+import { homeDetail } from "../../../shell/lib/homeDetail";
+import type { HomeDetail } from "../../../shell/lib/homeDetail";
 import { StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import {
   AccountRole,
@@ -443,13 +445,18 @@ export async function homeArrived(stellarTx: string): Promise<boolean | null> {
   return m.destination_domain === CCTP_DOMAIN.evm ? evmReceived(EVM_NET, m.message) : solanaReceived(m.message);
 }
 
-/** Finish a Stellar -> home transfer in the connected wallet (it pays the gas). */
-export const finishHome = (client: AppClient, stellarTx: string, onWait?: (msg: string) => void): Promise<string> =>
-  finishing("stellar", client.address ?? "", stellarTx, () => receiveHome(client, stellarTx, onWait));
+/** How much one transfer home brings, and what receiving it costs the connected wallet. */
+export const homeAbout = async (client: AppClient, stellarTx: string): Promise<HomeDetail> =>
+  homeDetail(EVM_NET, client.kind ?? "evm", client.address ?? "", (await homeMessage(stellarTx))?.message ?? null);
 
-async function receiveHome(client: AppClient, stellarTx: string, onWait?: (msg: string) => void): Promise<string> {
+/** Finish a Stellar -> home transfer in the connected wallet (it pays the gas). `label`: which signature this is, when
+ *  the user already gave one in the same go. */
+export const finishHome = (client: AppClient, stellarTx: string, onWait?: (msg: string) => void, label = ""): Promise<string> =>
+  finishing("stellar", client.address ?? "", stellarTx, () => receiveHome(client, stellarTx, onWait, label));
+
+async function receiveHome(client: AppClient, stellarTx: string, onWait: ((msg: string) => void) | undefined, label: string): Promise<string> {
   const m = await waitHomeMessage(stellarTx, onWait);
-  onWait?.("Signature 2 of 2: approve receiving the USDC in your wallet (it pays a small network fee).");
+  onWait?.(`${label}Approve receiving the USDC in your wallet (it pays the network fee).`);
   if (m.destination_domain === CCTP_DOMAIN.evm) {
     if (client.kind !== "evm") throw new Error("Connect the Ethereum wallet this money belongs to.");
     return evmReceive(EVM_NET, evmSender(client), m.message, m.attestation);
@@ -468,5 +475,5 @@ export async function relayHomeAction(
   onWait?.("Signature 1 of 2: sign the request in your wallet.");
   const around = await sentHome({ pool: "stellar", address: client.address ?? "", api: "" });
   const stellarTx = await relayAction(client, account, action, extra, around);
-  return finishHome(client, stellarTx, onWait);
+  return finishHome(client, stellarTx, onWait, "Signature 2 of 2: ");
 }

@@ -27,6 +27,17 @@ const SHARED_HINTS: Record<string, string> = {
   CHECK_LIMIT: "You've checked claims too many times today. Try again tomorrow.",
   CLAIM_LIMIT: "You've filed too many claims today. Try again tomorrow.",
   REVIEW_LIMIT: "You've asked for a review too many times today. Try again tomorrow.",
+  RATE_LIMITED: "Too many actions in a short time. Wait a minute and try again.",
+  "Request failed (429)": "Too many tries in a short time. Wait a minute and try again.",
+  INCIDENT_INCOHERENT: "These transactions aren't from one theft. File only transactions from the same theft.",
+  MIXED_LOSS_UNITS: "These losses can't be added up in one claim. Message the ROOF team.",
+  NOTHING_PAYABLE: "There's nothing to pay out for this loss.",
+  NO_ACTIVE_STAKE: "You need an active stake for this. This wallet has none.",
+  SESSION_EXPIRED: "Your sign-in ran out. Try again and approve it in your wallet.",
+  WALLET_CONTRACT: "That's a contract address, so it can't be covered. Use a normal wallet address.",
+  NO_CLAIM: "There's no claim for this wallet.",
+  NO_ACCOUNT: "Nothing has arrived for this wallet yet. Try again in a few minutes.",
+  "BUSY:": "ROOF is busy right now. Nothing was sent. Wait a minute and try again.",
 };
 
 export type FriendlyError = {

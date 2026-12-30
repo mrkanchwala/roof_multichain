@@ -12,6 +12,8 @@ import type { ToSign } from "./protocol";
 
 const TIMEOUT_SECS = 300;
 const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
+/** The data name only our own Stellar question carries. */
+const STELLAR_ASK = "roof_saved";
 /** The proof's fixed first words. */
 const OPENING = T.prove.message.slice(0, T.prove.message.indexOf("{"));
 
@@ -21,7 +23,7 @@ export type Challenge = { address: string; text: string; passphrase: string };
 export function challenge(kind: LocalKind, address: string, passphrase: string): Challenge {
   if (kind !== "stellar") return { address, passphrase, text: fill(T.prove.message, { address, code: toHexString(random(16)) }) };
   const tx = new TransactionBuilder(new Account(address, "-1"), { fee: "100", networkPassphrase: passphrase })
-    .addOperation(Operation.manageData({ name: "roof_saved", value: Buffer.from(random(32)) }))
+    .addOperation(Operation.manageData({ name: STELLAR_ASK, value: Buffer.from(random(32)) }))
     .setTimeout(TIMEOUT_SECS).build();
   return { address, passphrase, text: tx.toXDR() };
 }
@@ -41,12 +43,13 @@ export async function answered(kind: LocalKind, c: Challenge, answer: string): P
   }
 }
 
-/** Is this our own proof question? The words' own key must never answer it: that would delete words nobody saved. */
+/** Is this our own proof question? The words' own key must never answer it: that would delete words nobody saved. Told
+ *  by its name, not by sequence 0: the pool's sign-ins have that too, and refusing them left stakes uncovered (28 Dec). */
 export function isOurProof(s: ToSign): boolean {
   const asks = (b: Uint8Array) => new TextDecoder().decode(b).startsWith(OPENING);
   if (s.what === "message") return asks(s.bytes);
   if (s.what === "solana") return asks(getTransactionDecoder().decode(s.tx).messageBytes as unknown as Uint8Array);
   if (s.what !== "stellar") return false;
   const tx = TransactionBuilder.fromXDR(s.xdr, s.passphrase);
-  return !(tx instanceof FeeBumpTransaction) && tx.sequence === "0";
+  return !(tx instanceof FeeBumpTransaction) && tx.operations.some((o) => o.type === "manageData" && o.name === STELLAR_ASK);
 }

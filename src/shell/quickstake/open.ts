@@ -8,8 +8,8 @@ export type StakeSeen = "reading" | "failed" | "none" | "there";
 export type QuickStep = {
   /** Starts quick stake with the typed amount. */
   open: (amount: string) => void;
-  /** Step 1's body: the pool's own, or quick stake in its place. */
-  step: (own: ReactNode, stake: StakeSeen) => ReactNode;
+  /** Step 1's body: the pool's own, or quick stake in its place. `onCovered`: read the covered count again. */
+  step: (own: ReactNode, stake: StakeSeen, covered: number | null, onCovered: () => void) => ReactNode;
 };
 export const QuickStepContext = createContext<QuickStep>({ open: () => undefined, step: (own) => own });
 export const useQuickStep = () => useContext(QuickStepContext);

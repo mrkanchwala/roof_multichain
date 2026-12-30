@@ -53,8 +53,13 @@ const HASH = "ab".repeat(32);
 const RECEIVE_GAS_USED = 300_000n;
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 
-vi.mock("./stellar/lib/client", async (real) => ({ ...(await real<object>()), useClient: () => world.client }));
-vi.mock("./solana/lib/client", async (real) => ({ ...(await real<object>()), useClient: () => world.client }));
+/** The page's wallet is `world.client`, also for the buttons' actions (they belong to the connected wallet). */
+const fakeClient = vi.hoisted(() => async () => {
+  const { useActionFor } = await import("../shell/lib/useAction");
+  return { useClient: () => world.client, useAction: (fn: () => Promise<unknown>) => useActionFor(world.client.address as string, fn) };
+});
+vi.mock("./stellar/lib/client", async (real) => ({ ...(await real<object>()), ...(await fakeClient()) }));
+vi.mock("./solana/lib/client", async (real) => ({ ...(await real<object>()), ...(await fakeClient()) }));
 vi.mock("./stellar/lib/useStaker", () => ({
   useStaker: () => ({ address: world.client.kind === "stellar" ? world.client.address : `C${"A".repeat(55)}`, crossChain: world.client.kind !== "stellar" }),
 }));
@@ -311,7 +316,7 @@ describe.each(POOLS)("%s pool, an Ethereum wallet short of ETH", (which) => {
     world.refuseReceive = false;
     await press("Receive my USDC");
     await until(() => world.arrived === 1_000_000n);
-    await until(() => page() === "");
+    await until(() => page() === "Done. Your USDC is in your wallet."); // the box is gone, and it says so (30 Dec)
   }, 20_000);
 
   it("asks for at least what it checks for, never a rounded-down amount (review F4)", async () => {

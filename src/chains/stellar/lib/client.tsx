@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useActionFor } from "../../../shell/lib/useAction";
+import type { ActionState } from "../../../shell/lib/useAction";
 import { canSignIn, connectSolanaWallet, letGoSolana, signInSolanaWallet, signSolanaMessage, signSolanaTransaction, solanaWallets } from "../../shared/solana-wallet";
 import type { SolanaWalletOption } from "../../shared/solana-wallet";
 import { clearConnectSignIn, holdConnectSignIn, usableUntil } from "../../../shell/lib/connectSignIn";
@@ -298,51 +300,7 @@ export function usePayer(client: AppClient): { address: string } | null {
   return client.kind === "stellar" && client.address ? { address: client.address } : null;
 }
 
-type ActionState<T> = {
-  isRunning: boolean;
-  isError: boolean;
-  isSuccess: boolean;
-  error: unknown;
-  data: T | null;
-  dispatch: () => void;
-  reset: () => void;
-};
-
-/** Wraps any async function in running/error/success state. Stage 1 passes stubs
- *  (lib/actions.ts); Stage 6 swaps them for real Soroban calls without this hook or any component
- *  needing to change. */
+/** One button's action, for the wallet connected here (shell/lib/useAction.ts). */
 export function useAction<T = string>(fn: (signal?: AbortSignal) => Promise<T>): ActionState<T> {
-  const [isRunning, setIsRunning] = useState(false);
-  const [isError, setIsError] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [data, setData] = useState<T | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-
-  const reset = useCallback(() => {
-    setIsError(false);
-    setIsSuccess(false);
-    setError(null);
-    setData(null);
-  }, []);
-
-  const dispatch = useCallback(() => {
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setIsRunning(true);
-    setIsError(false);
-    setIsSuccess(false);
-    fn(controller.signal)
-      .then((result) => {
-        setData(result);
-        setIsSuccess(true);
-      })
-      .catch((err) => {
-        setError(err);
-        setIsError(true);
-      })
-      .finally(() => setIsRunning(false));
-  }, [fn]);
-
-  return { isRunning, isError, isSuccess, error, data, dispatch, reset };
+  return useActionFor(useClient().address, fn);
 }

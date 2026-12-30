@@ -2,6 +2,13 @@
 import { ApiError, CHECK_MS, postJson } from "./http";
 
 export type ClaimEntry = { chain: string; txHash: string };
+/** The chain a finished transaction id belongs to, read from its shape; null while it is no full id yet. */
+export function chainOfTx(tx: string): "evm" | "solana" | "stellar" | null {
+  const t = tx.trim();
+  if (/^0x[0-9a-f]{64}$/i.test(t)) return "evm";
+  if (/^[0-9a-f]{64}$/i.test(t)) return "stellar";
+  return /^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(t) ? "solana" : null;
+}
 export type CheckStatus = "accepted" | "not_accepted" | "fix_input" | "held" | "try_later";
 export type CheckOutcome = "ready" | "none_accepted" | "fix_input" | "held" | "try_later" | "incoherent" | "refused";
 export type CheckRow = ClaimEntry & { status: CheckStatus; code: string | null };

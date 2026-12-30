@@ -48,9 +48,11 @@ describe("the flow", () => {
     rows = applyBatch(rows, [
       { wallet: EVM, status: "needs_proof", code: "c1", amount: "0.00001", asset: "ETH", expires_at: 100 },
       { wallet: XLM, status: "covered", method: "link" },
-      { wallet: SOL, status: "error", detail: "this wallet is already covered by another staker" },
+      { wallet: SOL, status: "error", error_type: "taken", detail: "0xabc on eth is already covered by another staker" },
     ]);
     expect(rows.map((r) => r.status)).toEqual(["needs_proof", "covered", "error"]);
+    expect(rows[2].error).toBe("Already covered."); // our words, never the server's
+    expect(applyBatch(approving(draftRows([SOL], "eth", [], 3, []).rows), [{ wallet: SOL, status: "error", error_type: "new", detail: "raw" }])[0].error).toBe("Couldn't add this wallet.");
     expect(rowText(rows[1])).toMatch(/^Cover starts \d{1,2} \w+$/);
     expect(rowText(rows[1], Date.now() / 1000 + 8 * 86_400)).toContain("linked to your payout wallet");
     expect(rowText({ ...rows[1], coveredAt: null })).toContain("Covered ✓"); // added earlier: the day isn't known
