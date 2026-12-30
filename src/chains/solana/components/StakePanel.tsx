@@ -148,6 +148,8 @@ export function StakePanel() {
 
   const ratios = pool ? tierRatios(pool, myStake) : null;
 
+  /** Next to the button while its box is open, below the steps once the box is gone with the stake. */
+  const outcome = <><TxStatus action={takeYieldAction} /><TxStatus action={withdrawAction} /></>;
   return (
     <div className="panel">
       <div>
@@ -202,6 +204,7 @@ export function StakePanel() {
               <button className="secondary-action cover-main" disabled={!!blocked || !!withdrawProblem || withdrawAction.isRunning} onClick={() => withdrawAction.dispatch()}>
                 {withdrawAction.isRunning ? "Withdrawing..." : T.withdraw.button}
               </button>
+              {outcome}
               <div className="step-warn">
                 {blocked ? `${blocked} ` : ""}{fill(T.withdraw.ends, { gate: pool ? fmtDuration(timeGateSecs(pool, null)) : "" })}
               </div>
@@ -210,8 +213,7 @@ export function StakePanel() {
         />
         {/* Outside the stake's box: that closes as soon as the pool has paid out, and a signature may still be due. */}
         {home && step && (withdrawAction.isRunning || takeYieldAction.isRunning) ? <div className="step-warn-box" role="status">{step}</div> : null}
-        <TxStatus action={takeYieldAction} />
-        <TxStatus action={withdrawAction} />
+        {live && manageOpen ? null : outcome}
         {took ? <div className="step-hint" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
         <HeldHome client={client} owner={owner} pool={pool} mode="stake" refreshKey={refreshKey} onDone={done} />
       </div>

@@ -66,6 +66,17 @@ proof_window = "30 minutes"
 # 359k (28 Dec 2026).
 receive_gas = 400000
 
+[stellar]
+# The most one transaction may pay to be included, in stroops (0.1 XLM). Stellar charges only the going price. At the
+# 100 minimum a busy network leaves it out: a stake and a withdrawal stopped on 30 Dec 2026. Same as the server's
+# (backend soroban.py inclusion_fee). Not above keep_stellar_xlm (quickstake settings.toml): the payer must hold it.
+max_fee = 1000000
+# A refused or unseen transaction is sent or looked up again this often, until it has expired.
+poll_secs = 2
+# How long a wallet has to approve one, and how much longer to look when the network doesn't answer.
+valid_secs = 60
+grace_secs = 30
+
 [proof]
 # B52 (14 Dec): the covered wallet's send-to-yourself. The page asks "proven yet?" every `poll_secs`
 # after a send it made itself (it holds the transaction id, so the check is one read), and every

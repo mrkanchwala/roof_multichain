@@ -27,6 +27,7 @@ const SHARED_HINTS: Record<string, string> = {
   CHECK_LIMIT: "You've checked claims too many times today. Try again tomorrow.",
   CLAIM_LIMIT: "You've filed too many claims today. Try again tomorrow.",
   REVIEW_LIMIT: "You've asked for a review too many times today. Try again tomorrow.",
+  "expired unseen": "The network didn't take this in time. Nothing was moved. You can try again now.",
   RATE_LIMITED: "Too many actions in a short time. Wait a minute and try again.",
   "Request failed (429)": "Too many tries in a short time. Wait a minute and try again.",
   INCIDENT_INCOHERENT: "These transactions aren't from one theft. File only transactions from the same theft.",

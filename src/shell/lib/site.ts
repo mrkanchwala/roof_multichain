@@ -18,6 +18,8 @@ export interface SiteConfig {
     proof_window: string;
   };
   ethereum: { receive_gas: number };
+  /** What a Stellar transaction may pay and how long it is tried (hq/site.toml [stellar]). */
+  stellar: { max_fee: number; poll_secs: number; valid_secs: number; grace_secs: number };
   /** The covered wallet's send-to-yourself (hq/site.toml [proof], B52). */
   proof: { poll_secs: number; poll_secs_manual: number; path: string };
   /** The covered wallet's send options, in order (hq/site.toml [[wallets]], B52 locked v2 list). */

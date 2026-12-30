@@ -1,8 +1,9 @@
 import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
-import { Account, Asset, BASE_FEE, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Account, Asset, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 
 // The kit is set up (StellarWalletsKit.init) when the Stellar pool's client module loads.
 import "../../chains/stellar/lib/client";
+import { stellarFee } from "../../chains/shared/stellar-fee";
 import { kitNetwork, stellarExtensionModules } from "../../chains/shared/stellar-wallet";
 import type { ProofNet, ProofTarget, ProofWallet } from "./types";
 import { WrongAccount } from "./types";
@@ -31,7 +32,7 @@ export async function submitStellar(horizon: string, signedXdr: string): Promise
 export async function buildStellarSelfSend(target: ProofTarget, net: ProofNet): Promise<string> {
   const stellar = stellarNet(net);
   const account = new Account(target.wallet, await sequence(stellar.horizon, target.wallet));
-  return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: stellar.passphrase })
+  return new TransactionBuilder(account, { fee: stellarFee(), networkPassphrase: stellar.passphrase })
     .addOperation(Operation.payment({ destination: target.wallet, asset: Asset.native(), amount: target.amount }))
     .setTimeout(TX_TIMEOUT_SECS)
     .build()

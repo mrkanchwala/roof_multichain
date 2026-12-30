@@ -34,6 +34,7 @@ const SITE_KEYS = {
   integrate: ['cover_after', 'max_covered', 'max_claim_txs', 'proof_window'],
   chains: ['enabled', 'default'],
   ethereum: ['receive_gas'],
+  stellar: ['max_fee', 'poll_secs', 'valid_secs', 'grace_secs'],
   proof: ['poll_secs', 'poll_secs_manual', 'path'],
   signin: ['domain', 'uri', 'statement', 'nonce_seconds', 'stellar_memo', 'stellar_data_name', 'chain_words'],
   scan: ['label', 'placeholder', 'button', 'button_running', 'protocol_open', 'protocol_close', 'protocol_placeholder',

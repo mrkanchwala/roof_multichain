@@ -1,9 +1,10 @@
 // Stellar: create the account, open its USDC trustline and send the USDC in ONE transaction. The covered wallet
 // pays and approves; the new wallet co-signs its own trustline here, after the covered wallet has signed.
-import { Account, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Account, Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { LocalWallet } from "../../../chains/shared/local-wallet";
 import { otherAccount } from "../../../chains/shared/other-account";
 import { toHexString } from "../../../chains/shared/poll";
+import { stellarFee } from "../../../chains/shared/stellar-fee";
 import { fromUnits, units } from "../amounts";
 import type { FundNet, FundOrder } from "./types";
 
@@ -15,6 +16,8 @@ const TIMEOUT_SECS = 300;
 /** Protocol reserve: 0.5 XLM per entry, two entries for the account itself. */
 const RESERVE = 5_000_000n;
 const ACCOUNT_ENTRIES = 2n;
+/** Open the account, its USDC line, and the payment. */
+const FUNDING_OPERATIONS = 3;
 
 type Balance = { asset_type: string; asset_code?: string; asset_issuer?: string; balance: string; selling_liabilities?: string };
 type HorizonAccount = { sequence: string; subentry_count: number; num_sponsoring?: number; num_sponsored?: number; balances: Balance[] };
@@ -44,7 +47,7 @@ export async function buildStellarFunding(net: Net, o: FundOrder): Promise<strin
   const payer = await readAccount(net, o.from);
   if (!payer) throw new Error("NOT_ENOUGH");
   const usdc = new Asset("USDC", net.usdcIssuer);
-  return new TransactionBuilder(new Account(o.from, payer.sequence), { fee: BASE_FEE, networkPassphrase: net.passphrase })
+  return new TransactionBuilder(new Account(o.from, payer.sequence), { fee: stellarFee(FUNDING_OPERATIONS), networkPassphrase: net.passphrase })
     .addOperation(Operation.createAccount({ destination: o.to, startingBalance: fromUnits(o.fee, DECIMALS) }))
     .addOperation(Operation.changeTrust({ asset: usdc, source: o.to }))
     .addOperation(Operation.payment({ destination: o.to, asset: usdc, amount: fromUnits(o.usdc6 * PER_USDC6, DECIMALS) }))

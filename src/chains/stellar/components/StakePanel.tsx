@@ -186,6 +186,8 @@ export function StakePanel() {
     crossChain ? "Stake first: your ROOF account covers the wallets." : "Connect a wallet first.");
 
   const recount = () => setRefreshKey((k) => k + 1);
+  /** Next to the button while its box is open, below the steps once the box is gone with the stake. */
+  const outcome = <><TxStatus action={takeYieldAction} /><TxStatus action={withdrawAction} /></>;
   return (
     <div className="panel">
       <div>
@@ -230,14 +232,14 @@ export function StakePanel() {
                 onClick={() => withdrawAction.dispatch()}>
                 {withdrawAction.isRunning ? "Withdrawing..." : T.withdraw.all}
               </button>
+              {outcome}
               <div className="step-warn">{blocked ?? fill(T.withdraw.ends, { gate: `${TIME_GATE_DAYS} days` })}</div>
             </StakeManageStep>
           ), failed ? "failed" : staked || stakeUsed ? "there" : settling || (client.address && stakeUsed === null) ? "reading" : "none", coveredCount, recount)}
         />
         {/* Outside the stake's box: that closes as soon as the pool has paid out, and a signature may still be due. */}
         {homeStep ? <div className="step-warn-box" role="status">{homeStep}</div> : null}
-        <TxStatus action={takeYieldAction} />
-        <TxStatus action={withdrawAction} />
+        {staked && manageOpen ? null : outcome}
         {took ? <div className="step-hint" role="status">{fill(T.withdraw.done, { amount: took })}</div> : null}
       </div>
 
